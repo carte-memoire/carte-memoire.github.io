@@ -2963,6 +2963,9 @@ button.cover { padding: 0; font: inherit; color: inherit; }
 
 /* ---------- Proposer une jaquette : photo, cadre du boîtier, recadrage ---------- */
 .cover-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+/* « Depuis un site » : cadre où coller ou déposer l'image copiée sur un autre site */
+.cover-drop { display: grid; gap: 10px; justify-items: start; padding: 14px; border: 1.5px dashed var(--border, rgba(255, 255, 255, 0.25)); border-radius: 10px; margin: 10px 0; }
+.cover-paste-target { width: 100%; min-height: 3.2em; resize: none; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border, rgba(255, 255, 255, 0.2)); border-radius: 8px; padding: 8px 10px; caret-color: transparent; }
 .cover-source {
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px;
   font: inherit; color: var(--text); text-align: left; cursor: pointer;

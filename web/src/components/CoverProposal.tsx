@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent } from 'react';
+import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../auth/AuthContext';
@@ -15,11 +15,15 @@ import { Dialog } from './Dialog';
 import { QrImage } from './Scanner';
 import { siteUrl, tr } from '../lib/i18n';
 
-type Step = 'choose' | 'camera' | 'phone' | 'edit' | 'done';
+type Step = 'choose' | 'camera' | 'phone' | 'web' | 'edit' | 'done';
 
 // Proposer la jaquette d'une version : une image (ordinateur, téléphone, ou collée),
-// ou une photo (appareil photo du téléphone ; depuis un ordinateur, par un QR code),
-// recadrée et redressée ici, puis envoyée aux modérateurs.
+// une image d'un autre site (copiée là-bas, collée ou déposée ici), ou une photo (appareil
+// photo du téléphone ; depuis un ordinateur, par un QR code), recadrée et redressée ici, puis
+// envoyée aux modérateurs.
+// Pas de champ « adresse de l'image » : la politique de sécurité du site (vite.config.ts) ne
+// laisse la page se connecter qu'au site et à Supabase (protection contre le vol de session) ;
+// copier-coller l'image passe, lui, par le presse-papiers, sans connexion.
 export function CoverProposal({ open, onClose, release, gameTitle }: {
   open: boolean;
   onClose: () => void;
@@ -56,7 +60,7 @@ function ProposalBody({ release, gameTitle, hasCover, onClose }: {
     setStep('edit');
   });
 
-  async function openFile(file: File | null | undefined) {
+  async function openFile(file: Blob | null | undefined) {
     if (!file) return;
     setError('');
     try {
@@ -68,12 +72,39 @@ function ProposalBody({ release, gameTitle, hasCover, onClose }: {
   }
 
   function paste(e: ClipboardEvent) {
-    if (step !== 'choose') return;
+    if (step !== 'choose' && step !== 'web') return;
     const file = imageFromClipboard(e.clipboardData);
     if (file) {
       e.preventDefault();
       openFile(file);
+    } else if (step === 'web' && /^\s*https?:\/\//i.test(e.clipboardData.getData('text'))) {
+      // Une adresse collée au lieu de l'image : on ne peut pas aller la chercher (voir plus haut)
+      e.preventDefault();
+      setError(tr("C'est l'adresse de l'image, pas l'image : sur le site, choisis « Copier l'image » (et non « Copier l'adresse de l'image »)."));
     }
+  }
+
+  // « Coller l'image » : l'image copiée sur un autre site, lue dans le presse-papiers (le
+  // navigateur peut demander la permission)
+  async function pasteFromClipboard() {
+    setError('');
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) return await openFile(await item.getType(type));
+      }
+      setError(tr("Pas d'image dans le presse-papiers : sur le site, fais d'abord un clic droit (ou un appui long) sur l'image, puis « Copier l'image »."));
+    } catch {
+      setError(tr("Ton navigateur n'a pas laissé lire le presse-papiers : colle l'image avec Ctrl+V (ou appui long, puis « Coller ») dans le cadre ci-dessous."));
+    }
+  }
+
+  // Image déposée (glissée depuis un autre onglet ou depuis l'ordinateur)
+  function drop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    const file = imageFromClipboard(e.dataTransfer);
+    if (file) return openFile(file);
+    setError(tr("Ce site ne laisse pas glisser ses images : fais plutôt un clic droit sur l'image, « Copier l'image », puis colle-la ici."));
   }
 
   function takePhoto() {
@@ -122,9 +153,34 @@ function ProposalBody({ release, gameTitle, hasCover, onClose }: {
               <strong>{tr('Choisir une image')}</strong>
               <span className="muted small">{isTouchDevice() ? tr('Dans les photos de ce téléphone') : tr('Un scan ou une photo de ton ordinateur (ou colle-la avec Ctrl+V)')}</span>
             </button>
+            <button type="button" className="cover-source" onClick={() => { setError(''); setStep('web'); }}>
+              <span className="cover-source-icon" aria-hidden="true">🌐</span>
+              <strong>{tr('Depuis un site')}</strong>
+              <span className="muted small">{tr('Une image trouvée sur internet : copie-la là-bas, colle-la ici')}</span>
+            </button>
           </div>
           <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { openFile(e.target.files?.[0]); e.target.value = ''; }} />
-          <p className="hint">{tr('Uniquement ta propre photo ou ton scan de la boîte (pas une image prise sur un autre site). Elle est redimensionnée et convertie ici, sans les informations cachées de la photo (lieu, appareil).')}</p>
+          <p className="hint">{tr("Ta photo ou ton scan de la boîte, ou une image d'un site que son auteur permet de réutiliser. Elle est redimensionnée et convertie ici, sans les informations cachées de la photo (lieu, appareil).")}</p>
+        </>
+      )}
+
+      {step === 'web' && (
+        <>
+          <ol className="steps small">
+            <li>{isTouchDevice()
+              ? tr("Sur le site, appuie longuement sur l'image de la jaquette, puis « Copier l'image ».")
+              : tr("Sur le site, fais un clic droit sur l'image de la jaquette, puis « Copier l'image ».")}</li>
+            <li>{tr("Reviens ici et colle-la : tu la recadreras avant de l'envoyer.")}</li>
+          </ol>
+          <div className="cover-drop" onDragOver={(e) => e.preventDefault()} onDrop={drop}>
+            <button type="button" className="button button-primary" onClick={pasteFromClipboard}>{tr("Coller l'image")}</button>
+            {/* Cadre où coller à la main (appui long, puis « Coller » sur téléphone ; Ctrl+V) :
+                rien ne s'y écrit, le collage est repris plus haut (paste) */}
+            <textarea className="cover-paste-target" value="" onChange={() => undefined} rows={2} aria-label={tr("Coller l'image ici")}
+              placeholder={isTouchDevice() ? tr('ou appuie longuement ici, puis « Coller »') : tr('ou Ctrl+V ici, ou fais glisser l’image dans ce cadre')} />
+          </div>
+          <p className="hint">{tr("Seulement une image que son auteur permet de réutiliser (une image libre, ta propre annonce…). Un modérateur la vérifiera avant qu'elle apparaisse.")}</p>
+          <button type="button" className="link-button small" onClick={() => { setError(''); setStep('choose'); }}>{tr('Retour')}</button>
         </>
       )}
 
