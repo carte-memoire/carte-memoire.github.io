@@ -5,21 +5,25 @@ import { editionLabel, genreDetail, genreName, LANGUAGES, ZONES, zoneLabel, zone
 import { preferredZone } from '../lib/preferences';
 import { errorMessage } from '../lib/errors';
 import { gameChanges, PRODUCT_CODE, releaseChanges, type CorrectionChanges } from '../lib/corrections';
+import { submissionStatus } from '../lib/submissions';
 import { useCompanies } from '../lib/useCompanies';
 import type { DatePrecision, Game, GenreInfo, Release, Zone } from '../lib/types';
 import { Combobox } from './Combobox';
 import { Dialog } from './Dialog';
+import { useAuth } from '../auth/AuthContext';
 import { tr } from '../lib/i18n';
 
 // « Suggérer une correction » : la date, les genres et les studios du jeu, ou la zone,
 // le code produit et les langues d'une version. Seuls les champs changés partent ; un
-// modérateur les vérifie (un membre de confiance les voit appliqués tout de suite).
+// modérateur les vérifie (un membre de confiance ou un modérateur les voit appliqués tout
+// de suite : 20261128100000_moderator_edits_direct.sql).
 export function SuggestCorrection({ game, initialReleaseId, onClose, onApplied }: {
   game: Game;
   initialReleaseId: number | null;
   onClose: () => void;
   onApplied: () => void;
 }) {
+  const { isModerator } = useAuth();
   const [target, setTarget] = useState(initialReleaseId ? String(initialReleaseId) : 'game');
   const [sent, setSent] = useState<'pending' | 'approved' | null>(null);
   const release = target === 'game' ? null : game.release.find((r) => r.id === Number(target)) ?? null;
@@ -32,11 +36,13 @@ export function SuggestCorrection({ game, initialReleaseId, onClose, onApplied }
     .filter(Boolean).join(' · ');
 
   return (
-    <Dialog open onClose={onClose} title={tr('Suggérer une correction')} wide>
+    <Dialog open onClose={onClose} title={isModerator ? tr('Corriger la fiche') : tr('Suggérer une correction')} wide>
       {sent ? (
         <div className="stack">
           {sent === 'approved'
-            ? <p className="success">{tr('Merci ! Ta correction est déjà en ligne : tu es membre de confiance. Elle reste dans l’historique, où un modérateur peut la revoir.')}</p>
+            ? <p className="success">{isModerator
+              ? tr('C’est en ligne : tu es modérateur, ta correction s’applique tout de suite. Elle reste dans l’historique, où elle peut être annulée.')
+              : tr('Merci ! Ta correction est déjà en ligne : tu es membre de confiance. Elle reste dans l’historique, où un modérateur peut la revoir.')}</p>
             : <p className="success">{tr('Merci ! Un modérateur va la vérifier. Tu suivras sa décision dans ')}<Link to="/mes-propositions" onClick={onClose}>{tr('Mes propositions')}</Link>.</p>}
           <div className="actions">
             <button type="button" className="button button-primary" onClick={onClose}>{tr('Fermer')}</button>
@@ -44,7 +50,8 @@ export function SuggestCorrection({ game, initialReleaseId, onClose, onApplied }
         </div>
       ) : (
         <>
-          <p className="hint">{tr('Corrige ce qui est faux, directement dans les champs : seuls les champs que tu changes sont envoyés. Pour autre chose (titre, doublon…), utilise « Signaler une erreur ».')}</p>
+          <p className="hint">{tr('Corrige ce qui est faux, directement dans les champs : seuls les champs que tu changes sont envoyés. Pour autre chose (titre, doublon…), utilise « Signaler une erreur ».')}
+            {isModerator && tr(' Tu es modérateur : ta correction s’appliquera tout de suite, sans passer par la modération.')}</p>
           <label className="field">
             <span className="field-label">{tr('Que veux-tu corriger ?')}</span>
             <select value={target} onChange={(e) => setTarget(e.target.value)}>
@@ -68,9 +75,9 @@ type OnSent = (status: 'pending' | 'approved') => void;
 async function send(target: 'game' | 'release', id: number, changes: CorrectionChanges, sources: string): Promise<'pending' | 'approved'> {
   const { data, error } = await supabase.from('submission')
     .insert({ action: 'update', target, target_id: id, data: { changes }, sources: sources.trim() })
-    .select('status').single();
+    .select('id').single();
   if (error) throw error;
-  return (data as { status: string }).status === 'approved' ? 'approved' : 'pending';
+  return submissionStatus((data as { id: number }).id);
 }
 
 function SourcesField({ value, onChange }: { value: string; onChange: (v: string) => void }) {

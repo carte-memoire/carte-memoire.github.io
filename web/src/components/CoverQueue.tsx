@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { CATALOG_ZONES, editionClass, editionLabel, formatNumber, gamePath, zoneLabel } from '../lib/format';
 import { errorMessage } from '../lib/errors';
 import { ACCEPT_ATTRIBUTE, imageFromClipboard, uploadReleaseImage } from '../lib/images';
+import { fetchWebImage, imageFromTransfer, imageUrlFromText, isImageDrag } from '../lib/webImage';
 import { ALL_PLATFORMS, DEFAULT_PLATFORM, rememberedPageSize, rememberPageSize } from '../lib/preferences';
 import type { EditionType, Zone } from '../lib/types';
 import { useAuth } from '../auth/AuthContext';
@@ -119,7 +120,9 @@ export function CoverQueue({ onCount, active, platform }: { onCount: (n: number)
     }
   }
 
-  async function send(row: CoverRow, file: File | null) {
+  // Un fichier, ou une image d'un autre site (glissée, ou son adresse collée : téléchargée
+  // par le relais du serveur)
+  async function send(row: CoverRow, file: File | Promise<File> | null) {
     if (!file) {
       setError(tr("Le presse-papiers ne contient pas d'image : sur l'autre site, fais un clic droit sur l'image puis « Copier l'image »."));
       return;
@@ -129,7 +132,7 @@ export function CoverQueue({ onCount, active, platform }: { onCount: (n: number)
     setError('');
     setMessage('');
     try {
-      const { id, path } = await uploadReleaseImage(row.id, 'front', file, session!.user.id);
+      const { id, path } = await uploadReleaseImage(row.id, 'front', await file, session!.user.id);
       setLast({ row, imageId: id, path });
       setMessage(tr('Jaquette ajoutée à « {0} » ({1}, {2}).', row.local_title, zoneLabel(row.zone), label(row)));
       done(row.id, true);
@@ -148,6 +151,8 @@ export function CoverQueue({ onCount, active, platform }: { onCount: (n: number)
       for (const item of await navigator.clipboard.read()) {
         const type = item.types.find((t) => t.startsWith('image/'));
         if (type) return send(row, new File([await item.getType(type)], 'jaquette', { type }));
+        const url = item.types.includes('text/plain') ? imageUrlFromText(await (await item.getType('text/plain')).text()) : null;
+        if (url) return send(row, fetchWebImage(url));
       }
       send(row, null);
     } catch {
@@ -174,7 +179,9 @@ export function CoverQueue({ onCount, active, platform }: { onCount: (n: number)
     const el = e.target as HTMLElement | null;
     if (!target || el?.closest('input, textarea, select, [contenteditable="true"]')) return;
     e.preventDefault();
-    send(target, imageFromClipboard(e.clipboardData));
+    const file = imageFromClipboard(e.clipboardData);
+    const url = file ? null : imageUrlFromText(e.clipboardData?.getData('text'));
+    send(target, file ?? (url ? fetchWebImage(url) : null));
   });
   useEffect(() => {
     if (!active) return;
@@ -258,11 +265,13 @@ function CoverCard({ row, platform, isTarget, busy, onTarget, onFile, onPaste, o
   isTarget: boolean;
   busy: boolean;
   onTarget: () => void;
-  onFile: (file: File | null) => void;
+  onFile: (file: File | Promise<File> | null) => void;
   onPaste: () => void;
   onSkip: () => void;
 }) {
   const edition = label(row, platform);
+  // Une image passe au-dessus de la carte : elle s'éclaire pour montrer où la lâcher
+  const [dragging, setDragging] = useState(false);
   const search = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(
     `"${row.local_title}" ${row.edition_type === 'standard' ? '' : edition} ${platform} ${row.zone ?? ''} cover`.replace(/\s+/g, ' '),
   )}`;
@@ -272,10 +281,11 @@ function CoverCard({ row, platform, isTarget, busy, onTarget, onFile, onPaste, o
 
   return (
     <li
-      className={['panel queue-card cover-queue-card', isTarget && 'is-target', busy && 'is-busy'].filter(Boolean).join(' ')}
+      className={['panel queue-card cover-queue-card', isTarget && 'is-target', busy && 'is-busy', dragging && 'is-dragover'].filter(Boolean).join(' ')}
       onClick={onTarget}
-      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
-      onDrop={(e) => { e.preventDefault(); onTarget(); onFile(imageFromClipboard(e.dataTransfer)); }}
+      onDragOver={(e) => { if (isImageDrag(e.dataTransfer)) { e.preventDefault(); setDragging(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={(e) => { setDragging(false); e.preventDefault(); onTarget(); onFile(imageFromTransfer(e.dataTransfer)); }}
     >
       <Cover images={[]} standIn={standIn} title={row.local_title} size="small" platform={platform} />
       <div className="queue-body">

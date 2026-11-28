@@ -15,6 +15,8 @@ import { tr } from './i18n';
 // Verso, notice, disque… : plus grands (1000 px), pour pouvoir lire le texte.
 
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
+// Lus aussi quand ils arrivent d'un autre site (relais, lib/webImage.ts), puis convertis
+const DECODABLE = [...ACCEPTED, 'image/gif', 'image/avif', 'image/bmp'];
 const MAX_INPUT = 15 * 1024 * 1024;
 const MAX_OUTPUT = 5 * 1024 * 1024; // limite du stockage Supabase
 const FRONT_BOX = { width: 480, height: 672, quality: 0.72 };
@@ -28,7 +30,7 @@ export const extensionOf = (blob: Blob) => (blob.type === 'image/webp' ? 'webp' 
 
 // `quality` : pour réencoder une image déjà compressée une fois (moins de perte), sinon celle du format
 export async function prepareCover(file: Blob, type: ImageType = 'front', quality?: number): Promise<Blob> {
-  if (!ACCEPTED.includes(file.type)) throw new Error(tr('Formats acceptés : JPEG, PNG ou WebP.'));
+  if (!DECODABLE.includes(file.type)) throw new Error(tr('Formats acceptés : JPEG, PNG ou WebP.'));
   if (file.size > MAX_INPUT) throw new Error(tr('Image trop lourde (15 Mo maximum).'));
 
   let bitmap: ImageBitmap;

@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useEffectEvent, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { coverUrl, supabase } from '../lib/supabase';
+import { submissionStatus } from '../lib/submissions';
 import { errorMessage } from '../lib/errors';
 import { Dialog } from '../components/Dialog';
 import { GAME_FIELDS } from '../lib/queries';
@@ -435,7 +436,7 @@ export function GamePage() {
               <Link to={`/jeu/${game.id}/modifier`} className="button button-primary">{tr('Modifier ce jeu')}</Link>
             </div>
           )}
-          <SummaryProposal open={proposeSummary} onClose={() => setProposeSummary(false)} game={game} />
+          <SummaryProposal open={proposeSummary} onClose={() => setProposeSummary(false)} game={game} onApplied={() => setRetry((n) => n + 1)} />
           <ReportDialog open={reporting} onClose={() => setReporting(false)} game={game} />
           <AddToCollection open={adding !== null} initialReleaseId={adding} onClose={() => setAdding(null)} onSaved={(saved) => {
             showToast({ text: savedText(saved), saved: true });
@@ -573,13 +574,13 @@ export function GamePage() {
                       <details className="version-more">
                         <summary className="link-button small">{tr('Contribuer')}</summary>
                         <span className="version-more-actions">
-                          <button type="button" className="link-button small" onClick={() => proposeCover(r)}>{tr('Proposer une meilleure jaquette')}</button>
+                          <button type="button" className="link-button small" onClick={() => proposeCover(r)}>{isModerator ? tr('Remplacer la jaquette') : tr('Proposer une meilleure jaquette')}</button>
                           <button type="button" className="link-button small" onClick={() => suggestCorrection(r.id)}>{tr('Corriger cette version')}</button>
                         </span>
                       </details>
                     ) : (
                       <>
-                        <button type="button" className="button button-small" onClick={() => proposeCover(r)}>{tr('Proposer une jaquette')}</button>
+                        <button type="button" className="button button-small" onClick={() => proposeCover(r)}>{isModerator ? tr('Ajouter une jaquette') : tr('Proposer une jaquette')}</button>
                         <button type="button" className="link-button small" onClick={() => suggestCorrection(r.id)}>{tr('Corriger cette version')}</button>
                       </>
                     )}
@@ -594,14 +595,16 @@ export function GamePage() {
       {/* Contribuer : après les versions, l'essentiel pour qui consulte la fiche */}
       <section className="panel contribute">
         <h2>{tr('Une info manque ou est fausse ?')}</h2>
-        <p className="muted small">{tr("La base est collaborative : chaque proposition est relue par un modérateur avant d'apparaître.")}</p>
+        <p className="muted small">{isModerator
+          ? tr('Tu es modérateur : tes corrections, résumés et jaquettes s’appliquent tout de suite, sans passer par la modération.')
+          : tr("La base est collaborative : chaque proposition est relue par un modérateur avant d'apparaître.")}</p>
         <div className="actions">
           <button type="button" className="button button-primary" onClick={() => suggestCorrection(null)}>
-            {tr('Suggérer une correction')}
+            {isModerator ? tr('Corriger la fiche') : tr('Suggérer une correction')}
           </button>
           <Link to={`/proposer?jeu=${game.id}`} className="button">{tr('Proposer une version manquante')}</Link>
           <button type="button" className="button" onClick={() => (session ? setProposeSummary(true) : navigate(`/connexion?next=${encodeURIComponent(location.pathname)}`))}>
-            {game.summary ? tr('Proposer un meilleur résumé') : tr('Proposer un résumé')}
+            {isModerator ? (game.summary ? tr('Réécrire le résumé') : tr('Écrire le résumé')) : game.summary ? tr('Proposer un meilleur résumé') : tr('Proposer un résumé')}
           </button>
         </div>
         {/* Un problème qui ne se corrige pas par un champ (doublon, jeu qui n'existe pas…) */}
@@ -620,7 +623,7 @@ export function GamePage() {
       {viewing && <CaseViewer pulled={viewing} onClose={() => setViewing(null)} />}
       {coverFor && (
         <Suspense fallback={null}>
-          <CoverProposal open release={coverFor} gameTitle={game.title} onClose={() => setCoverFor(null)} />
+          <CoverProposal open release={coverFor} gameTitle={game.title} onClose={() => setCoverFor(null)} onApplied={() => setRetry((n) => n + 1)} />
         </Suspense>
       )}
       {toast}
@@ -650,13 +653,15 @@ function StudioLinks({ companies }: { companies: { id: number; name: string }[] 
   );
 }
 
-// Proposer un résumé écrit par soi-même (validé ensuite par un modérateur)
-function SummaryProposal({ open, onClose, game }: { open: boolean; onClose: () => void; game: Game }) {
+// Proposer un résumé écrit par soi-même (validé ensuite par un modérateur ; celui d'un
+// modérateur est publié tout de suite)
+function SummaryProposal({ open, onClose, game, onApplied }: { open: boolean; onClose: () => void; game: Game; onApplied: () => void }) {
+  const { isModerator } = useAuth();
   const [text, setText] = useState('');
   const [sources, setSources] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<'pending' | 'approved' | null>(null);
   const length = text.trim().length;
 
   async function submit(e: FormEvent) {
@@ -664,35 +669,42 @@ function SummaryProposal({ open, onClose, game }: { open: boolean; onClose: () =
     if (length < 20) return setError(tr('Le résumé doit faire au moins 20 caractères.'));
     setBusy(true);
     setError('');
-    const { error } = await supabase.from('submission').insert({
+    const { data, error } = await supabase.from('submission').insert({
       action: 'update',
       target: 'game',
       target_id: game.id,
       data: { summary: text.trim() },
       sources: sources.trim() || null,
-    });
+    }).select('id').single();
+    if (error) {
+      setBusy(false);
+      return setError(errorMessage(error));
+    }
+    const status = await submissionStatus((data as { id: number }).id);
     setBusy(false);
-    if (error) return setError(errorMessage(error));
-    setSent(true);
+    setSent(status);
+    if (status === 'approved') onApplied();
   }
 
   function close() {
     onClose();
-    setTimeout(() => { setSent(false); setText(''); setSources(''); setError(''); }, 250);
+    setTimeout(() => { setSent(null); setText(''); setSources(''); setError(''); }, 250);
   }
 
   return (
     <Dialog open={open} onClose={close} title={tr('Résumé de « {0} »', game.title)}>
       {sent ? (
         <>
-          <p className="success">{tr('Merci ! Ton résumé sera publié après validation par un modérateur.')}</p>
+          <p className="success">{sent === 'approved'
+            ? tr('C’est en ligne : tu es modérateur, ton résumé remplace l’ancien tout de suite.')
+            : tr('Merci ! Ton résumé sera publié après validation par un modérateur.')}</p>
           <div className="actions"><button type="button" className="button" onClick={close}>{tr('Fermer')}</button></div>
         </>
       ) : (
         <form onSubmit={submit} className="form">
           <p className="muted small">
             {tr("Écris avec tes propres mots : pas de copier-coller d'un autre site (droits d'auteur).")}
-            {game.summary_source && tr(' Une fois validé, ton texte remplacera celui de Wikipédia.')}
+            {game.summary_source && (isModerator ? tr(' Ton texte remplacera celui de Wikipédia.') : tr(' Une fois validé, ton texte remplacera celui de Wikipédia.'))}
           </p>
           <label className="field">
             <span className="field-label">{tr('Résumé ({0} / 3000 caractères)', length)}</span>

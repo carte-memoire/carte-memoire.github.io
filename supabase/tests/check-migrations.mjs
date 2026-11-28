@@ -1435,5 +1435,28 @@ await egal('…une jaquette ou un résumé, eux, attendent toujours un modérate
 await egal('la liste des membres de l\'admin dit qui est de confiance', lignes(en(ADMIN, `select trusted from public.admin_members() where id = $1`, [MEMBRE])), [{ trusted: true }]);
 await ok('l\'admin lui retire la confiance', en(ADMIN, `select public.admin_set_trusted($1, false)`, [MEMBRE]));
 
+console.log('\nLes modifications d\'un modérateur ne passent pas par la modération');
+const corrModo = (await ok('un modérateur (double authentification) corrige la date d\'un jeu', corriger(ADMIN, 'game', autreJeu, { first_release_date: '1996-12-20', first_release_precision: 'day' })))?.rows[0];
+await egal('…appliquée tout de suite, acceptée à son nom', val(`
+  select s.status, s.review_note, s.moderator_id = s.author_id as lui, g.first_release_date::text as date
+  from public.submission s join public.game g on g.id = s.target_id where s.id = $1`, [corrModo?.id]),
+  [{ status: 'approved', review_note: 'Appliquée directement : modérateur', lui: true, date: '1996-12-20' }]);
+await egal('…et elle entre dans l\'historique, au nom du modérateur', val(`
+  select (count(*) > 0) as ok from public.catalog_change where game_id = $1 and changed_by = $2 and new_values ->> 'first_release_date' = '1996-12-20'`, [autreJeu, ADMIN]), [{ ok: true }]);
+const resumeModo = 'Un résumé écrit par un modérateur, assez long pour la base.';
+const resModo = (await ok('un modérateur écrit le résumé d\'un jeu', en(ADMIN, `insert into public.submission (action, target, target_id, data) values ('update', 'game', $1, $2::jsonb) returning id`,
+  [jeu, JSON.stringify({ summary: resumeModo })])))?.rows[0];
+await egal('…il remplace l\'ancien tout de suite, sans source Wikipédia', val(`
+  select s.status, g.summary, g.summary_source from public.submission s join public.game g on g.id = s.target_id where s.id = $1`, [resModo?.id]),
+  [{ status: 'approved', summary: resumeModo, summary_source: null }]);
+await egal('un modérateur sans double authentification : sa correction attend, comme celle d\'un membre', en(AUTRE,
+  `insert into public.submission (action, target, target_id, data, sources) values ('update', 'release', $1, $2::jsonb, 'x') returning id`,
+  [ff7fr, JSON.stringify({ changes: { product_code: 'SCES-00867' } })], 'aal1')
+  .then((r) => val(`select status from public.submission where id = $1`, [r.rows[0].id])), [{ status: 'pending' }]);
+await egal('…en double authentification, la sienne passe directement', en(AUTRE,
+  `insert into public.submission (action, target, target_id, data, sources) values ('update', 'release', $1, $2::jsonb, 'x') returning id`,
+  [ff7platinum, JSON.stringify({ changes: { languages: ['fr', 'en'] } })], 'aal2')
+  .then((r) => val(`select status from public.submission where id = $1`, [r.rows[0].id])), [{ status: 'approved' }]);
+
 console.log(echecs ? `\n${echecs} test(s) en échec` : '\nTous les tests passent');
 process.exit(echecs ? 1 : 0);

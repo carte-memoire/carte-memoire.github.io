@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { BOX_REGIONS, boxRegionName, EDITION_TYPES, LANGUAGES, slugify, ZONES, zoneLabel } from '../../lib/format';
 import { errorMessage } from '../../lib/errors';
 import { ACCEPT_ATTRIBUTE, imageFromClipboard, uploadReleaseImage } from '../../lib/images';
+import { fetchWebImage, imageFromTransfer, imageUrlFromText, isImageDrag } from '../../lib/webImage';
 import type { EditionType, ImageType, Release, Zone } from '../../lib/types';
 import { useAuth } from '../../auth/AuthContext';
 import { useRegions } from '../../lib/useRegions';
@@ -53,6 +54,8 @@ export function ReleaseEditor({ release, siblings, onSaved, canDelete, possibleD
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Une image passe au-dessus du cadre des images : il s'éclaire pour montrer où la lâcher
+  const [dragging, setDragging] = useState(false);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -78,13 +81,14 @@ export function ReleaseEditor({ release, siblings, onSaved, canDelete, possibleD
     onSaved();
   }
 
-  async function uploadImage(file: File | undefined | null) {
+  // Un fichier, ou une image d'un autre site (téléchargée par le relais du serveur)
+  async function uploadImage(file: File | Promise<File> | undefined | null) {
     if (!file || busy) return;
     setBusy(true);
     setError('');
     setMessage('');
     try {
-      await uploadReleaseImage(release.id, imageType, file, session!.user.id);
+      await uploadReleaseImage(release.id, imageType, await file, session!.user.id);
       setMessage(tr('Image ajoutée ({0}).', IMAGE_TYPES.find((t) => t.value === imageType)?.label.toLowerCase()));
       onSaved();
     } catch (err) {
@@ -145,19 +149,29 @@ export function ReleaseEditor({ release, siblings, onSaved, canDelete, possibleD
         </p>
       )}
 
-      {/* Clic sur cette zone, puis Ctrl+V : colle une image copiée sur un autre site ;
-          on peut aussi y déposer un fichier. Elle prend le type choisi dans la liste. */}
+      {/* Clic sur cette zone, puis Ctrl+V : colle une image copiée sur un autre site (ou son
+          adresse) ; on peut aussi y déposer un fichier, ou une image glissée depuis un autre
+          site. Elle prend le type choisi dans la liste. */}
       <div
-        className="images-editor paste-target"
+        className={dragging ? 'images-editor paste-target is-dragover' : 'images-editor paste-target'}
         tabIndex={0}
-        aria-label={tr('Images de {0} : clique ici puis colle une image (Ctrl+V), ou dépose un fichier', release.local_title)}
+        aria-label={tr('Images de {0} : clique ici puis colle une image ou son adresse (Ctrl+V), ou dépose une image', release.local_title)}
         onPaste={(e) => {
           const file = imageFromClipboard(e.clipboardData);
-          if (file) { e.preventDefault(); uploadImage(file); }
+          const url = file ? null : imageUrlFromText(e.clipboardData.getData('text'));
+          if (file || url) { e.preventDefault(); uploadImage(file ?? fetchWebImage(url!)); }
           else setError(tr("Le presse-papiers ne contient pas d'image : sur l'autre site, fais un clic droit sur l'image puis « Copier l'image »."));
         }}
-        onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
-        onDrop={(e) => { const file = imageFromClipboard(e.dataTransfer); if (file) { e.preventDefault(); uploadImage(file); } }}
+        onDragOver={(e) => { if (isImageDrag(e.dataTransfer)) { e.preventDefault(); setDragging(true); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+        onDrop={(e) => {
+          setDragging(false);
+          if (!isImageDrag(e.dataTransfer)) return;
+          e.preventDefault();
+          const pending = imageFromTransfer(e.dataTransfer);
+          if (pending) uploadImage(pending);
+          else setError(tr("Ce site ne laisse pas glisser ses images : fais plutôt un clic droit sur l'image, « Copier l'image », puis colle-la ici."));
+        }}
       >
         {release.image.map((img) => (
           <figure key={img.id} className="image-tile">
@@ -178,7 +192,7 @@ export function ReleaseEditor({ release, siblings, onSaved, canDelete, possibleD
             <input type="file" accept={ACCEPT_ATTRIBUTE} className="sr-only" disabled={busy}
               onChange={(e) => { uploadImage(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
-          <span className="muted small">{tr('ou clique dans ce cadre et colle (Ctrl+V)')}</span>
+          <span className="muted small">{tr('ou fais glisser ici une image d’un autre site, ou clique dans ce cadre et colle (Ctrl+V) l’image ou son adresse')}</span>
         </div>
       </div>
 

@@ -2572,6 +2572,12 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 /* ---------- Modération : jaquettes manquantes (coller une image) ---------- */
 .cover-queue-card { cursor: pointer; }
 .cover-queue-card.is-target { outline: 2px solid var(--cross); outline-offset: -2px; }
+/* Image glissée au-dessus de la carte (ou du cadre des images d'une version) : là où la lâcher */
+.cover-queue-card.is-dragover, .images-editor.is-dragover {
+  outline: 2px dashed var(--cross); outline-offset: -2px;
+  background: color-mix(in srgb, var(--cross) 12%, var(--bg-2));
+}
+.images-editor.is-dragover { outline-offset: 6px; }
 .paste-hint { color: #c9d3ff; }
 .paste-target { border-radius: var(--radius); }
 .paste-target:focus { outline: 2px dashed var(--cross); outline-offset: 6px; }
@@ -2966,6 +2972,16 @@ button.cover { padding: 0; font: inherit; color: inherit; }
 /* « Depuis un site » : cadre où coller ou déposer l'image copiée sur un autre site */
 .cover-drop { display: grid; gap: 10px; justify-items: start; padding: 14px; border: 1.5px dashed var(--border, rgba(255, 255, 255, 0.25)); border-radius: 10px; margin: 10px 0; }
 .cover-paste-target { width: 100%; min-height: 3.2em; resize: none; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border, rgba(255, 255, 255, 0.2)); border-radius: 8px; padding: 8px 10px; caret-color: transparent; }
+/* Adresse de l'image (téléchargée par le relais du serveur) */
+.cover-address { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0 0 10px; }
+.cover-address .field { flex: 1 1 260px; margin: 0; }
+/* Image glissée au-dessus de la fenêtre : toute la fenêtre accepte le dépôt */
+.cover-proposal { position: relative; }
+.cover-drop-overlay {
+  position: absolute; inset: -6px; z-index: 5; display: grid; place-items: center; pointer-events: none;
+  font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--bg-2) 88%, transparent);
+  border: 2px dashed var(--cross); border-radius: var(--radius);
+}
 .cover-source {
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px;
   font: inherit; color: var(--text); text-align: left; cursor: pointer;

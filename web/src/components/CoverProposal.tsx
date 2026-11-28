@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../auth/AuthContext';
@@ -6,11 +6,13 @@ import { errorMessage } from '../lib/errors';
 import { cameraAvailable, isTouchDevice } from '../lib/barcode';
 import { caseFormatFor, type CaseFormat, type Quad } from '../lib/coverPhoto';
 import { extensionOf, imageFromClipboard, loadPhoto } from '../lib/images';
+import { fetchWebImage, imageFromTransfer, imageUrlFromText, isImageDrag } from '../lib/webImage';
 import { usePhotoReceiver } from '../lib/photoLink';
 import { editionLabel, zoneLabel } from '../lib/format';
 import type { Release } from '../lib/types';
 import { CoverCamera } from './CoverCamera';
 import { CoverEditor } from './CoverEditor';
+import { publishProposedCover } from './ProposedCover';
 import { Dialog } from './Dialog';
 import { QrImage } from './Scanner';
 import { siteUrl, tr } from '../lib/i18n';
@@ -18,40 +20,56 @@ import { siteUrl, tr } from '../lib/i18n';
 type Step = 'choose' | 'camera' | 'phone' | 'web' | 'edit' | 'done';
 
 // Proposer la jaquette d'une version : une image (ordinateur, téléphone, ou collée),
-// une image d'un autre site (copiée là-bas, collée ou déposée ici), ou une photo (appareil
-// photo du téléphone ; depuis un ordinateur, par un QR code), recadrée et redressée ici, puis
-// envoyée aux modérateurs.
-// Pas de champ « adresse de l'image » : la politique de sécurité du site (vite.config.ts) ne
-// laisse la page se connecter qu'au site et à Supabase (protection contre le vol de session) ;
-// copier-coller l'image passe, lui, par le presse-papiers, sans connexion.
-export function CoverProposal({ open, onClose, release, gameTitle }: {
+// une image d'un autre site (glissée depuis son onglet, copiée là-bas puis collée ici, ou
+// son adresse), ou une photo (appareil photo du téléphone ; depuis un ordinateur, par un QR
+// code), recadrée et redressée ici, puis envoyée aux modérateurs. Celle d'un modérateur est
+// publiée tout de suite.
+// L'image d'un autre site passe par le relais du serveur (lib/webImage.ts) : la politique de
+// sécurité du site (vite.config.ts) ne laisse la page se connecter qu'au site et à Supabase.
+// Une image copiée (« Copier l'image »), elle, arrive par le presse-papiers, sans connexion.
+export function CoverProposal({ open, onClose, onApplied, release, gameTitle }: {
   open: boolean;
   onClose: () => void;
+  // Jaquette publiée tout de suite (modérateur) : la fiche se recharge
+  onApplied?: () => void;
   release: Pick<Release, 'id' | 'local_title' | 'zone' | 'edition_type' | 'edition_name' | 'image'> & { platform: { short_name: string } };
   gameTitle: string;
 }) {
+  const { isModerator } = useAuth();
   const hasCover = release.image.some((i) => i.type === 'front');
+  const title = isModerator
+    ? (hasCover ? tr('Remplacer la jaquette') : tr('Ajouter une jaquette'))
+    : (hasCover ? tr('Proposer une meilleure jaquette') : tr('Proposer une jaquette'));
   return (
-    <Dialog open={open} onClose={onClose} title={hasCover ? tr('Proposer une meilleure jaquette') : tr('Proposer une jaquette')} wide>
-      <ProposalBody release={release} gameTitle={gameTitle} hasCover={hasCover} onClose={onClose} />
+    <Dialog open={open} onClose={onClose} title={title} wide>
+      <ProposalBody release={release} gameTitle={gameTitle} hasCover={hasCover} onClose={onClose} onApplied={onApplied} />
     </Dialog>
   );
 }
 
-function ProposalBody({ release, gameTitle, hasCover, onClose }: {
+function ProposalBody({ release, gameTitle, hasCover, onClose, onApplied }: {
   release: Pick<Release, 'id' | 'local_title' | 'zone' | 'edition_type' | 'edition_name'> & { platform: { short_name: string } };
   gameTitle: string;
   hasCover: boolean;
   onClose: () => void;
+  onApplied?: () => void;
 }) {
-  const { session } = useAuth();
+  const { session, isModerator } = useAuth();
   const [step, setStep] = useState<Step>('choose');
   const [format, setFormat] = useState<CaseFormat>(() => caseFormatFor(release.platform.short_name, release.edition_type, release.zone, release.edition_name));
   const [photo, setPhoto] = useState<{ image: HTMLCanvasElement; quad?: Quad } | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [sent, setSent] = useState('');
+  // Jaquette déjà en ligne (envoyée par un modérateur)
+  const [published, setPublished] = useState(false);
+  // Image d'un autre site en cours de téléchargement (relais du serveur)
+  const [loading, setLoading] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [address, setAddress] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+  // Étapes où une image collée ou déposée est reprise
+  const accepting = step === 'choose' || step === 'web';
 
   // Photo prise sur le téléphone relié : le recadrage s'ouvre ici
   const receiver = usePhotoReceiver(step === 'phone' ? link : null, (p) => {
@@ -71,27 +89,45 @@ function ProposalBody({ release, gameTitle, hasCover, onClose }: {
     }
   }
 
-  function paste(e: ClipboardEvent) {
-    if (step !== 'choose' && step !== 'web') return;
-    const file = imageFromClipboard(e.clipboardData);
-    if (file) {
-      e.preventDefault();
-      openFile(file);
-    } else if (step === 'web' && /^\s*https?:\/\//i.test(e.clipboardData.getData('text'))) {
-      // Une adresse collée au lieu de l'image : on ne peut pas aller la chercher (voir plus haut)
-      e.preventDefault();
-      setError(tr("C'est l'adresse de l'image, pas l'image : sur le site, choisis « Copier l'image » (et non « Copier l'adresse de l'image »)."));
+  // Image d'un autre site, par son adresse ou glissée : téléchargée par le relais du serveur
+  async function openRemote(pending: Promise<File>) {
+    setError('');
+    setLoading(true);
+    try {
+      await openFile(await pending);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setLoading(false);
     }
   }
 
-  // « Coller l'image » : l'image copiée sur un autre site, lue dans le presse-papiers (le
-  // navigateur peut demander la permission)
+  // Ctrl+V (ou appui long, « Coller ») n'importe où dans la fenêtre : l'image copiée sur un
+  // autre site (« Copier l'image »), ou son adresse (« Copier l'adresse de l'image »)
+  function paste(e: ClipboardEvent) {
+    if (!accepting || loading) return;
+    const file = imageFromClipboard(e.clipboardData);
+    const url = file ? null : imageUrlFromText(e.clipboardData.getData('text'));
+    if (file) {
+      e.preventDefault();
+      openFile(file);
+    } else if (url) {
+      e.preventDefault();
+      setStep('web');
+      openRemote(fetchWebImage(url));
+    }
+  }
+
+  // « Coller l'image » : l'image (ou son adresse) copiée sur un autre site, lue dans le
+  // presse-papiers (le navigateur peut demander la permission)
   async function pasteFromClipboard() {
     setError('');
     try {
       for (const item of await navigator.clipboard.read()) {
         const type = item.types.find((t) => t.startsWith('image/'));
         if (type) return await openFile(await item.getType(type));
+        const url = item.types.includes('text/plain') ? imageUrlFromText(await (await item.getType('text/plain')).text()) : null;
+        if (url) return await openRemote(fetchWebImage(url));
       }
       setError(tr("Pas d'image dans le presse-papiers : sur le site, fais d'abord un clic droit (ou un appui long) sur l'image, puis « Copier l'image »."));
     } catch {
@@ -99,12 +135,65 @@ function ProposalBody({ release, gameTitle, hasCover, onClose }: {
     }
   }
 
-  // Image déposée (glissée depuis un autre onglet ou depuis l'ordinateur)
-  function drop(e: DragEvent<HTMLDivElement>) {
+  // Image déposée n'importe où dans la fenêtre : un fichier de l'ordinateur, ou une image
+  // glissée depuis la page d'un autre site (son adresse, téléchargée par le relais)
+  function dragOver(e: DragEvent<HTMLDivElement>) {
+    if (!accepting || loading || !isImageDrag(e.dataTransfer)) return;
     e.preventDefault();
-    const file = imageFromClipboard(e.dataTransfer);
-    if (file) return openFile(file);
+    e.dataTransfer.dropEffect = 'copy';
+    setDragging(true);
+  }
+
+  function drop(e: DragEvent<HTMLDivElement>) {
+    setDragging(false);
+    if (!accepting || loading) return;
+    e.preventDefault();
+    dropped(e.dataTransfer);
+  }
+
+  function dropped(data: DataTransfer | null) {
+    const pending = imageFromTransfer(data);
+    if (pending) return openRemote(pending);
     setError(tr("Ce site ne laisse pas glisser ses images : fais plutôt un clic droit sur l'image, « Copier l'image », puis colle-la ici."));
+  }
+
+  // Dès qu'une image arrive au-dessus de la page (même à côté de la fenêtre), la fenêtre se
+  // couvre du cadre « Dépose l'image ici » ; lâchée à côté (titre, fond de la page), elle est
+  // prise quand même, plutôt que de laisser le navigateur quitter le site pour l'afficher
+  const outside = useEffectEvent((e: globalThis.DragEvent) => {
+    if (e.type === 'dragleave') {
+      if (!e.relatedTarget) setDragging(false); // sortie de la fenêtre du navigateur
+      return;
+    }
+    if (e.type === 'dragend') return setDragging(false);
+    if (e.defaultPrevented || !isImageDrag(e.dataTransfer)) return;
+    e.preventDefault();
+    if (e.type === 'dragover') {
+      if (accepting && !loading) {
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        setDragging(true);
+      } else if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'none';
+      }
+      return;
+    }
+    setDragging(false);
+    if (accepting && !loading) dropped(e.dataTransfer);
+  });
+  useEffect(() => {
+    const listener = (e: globalThis.DragEvent) => outside(e);
+    const types = ['dragover', 'dragleave', 'dragend', 'drop'] as const;
+    for (const type of types) document.addEventListener(type, listener);
+    return () => {
+      for (const type of types) document.removeEventListener(type, listener);
+    };
+  }, []);
+
+  function loadAddress(e: FormEvent) {
+    e.preventDefault();
+    const url = imageUrlFromText(address);
+    if (!url) return setError(tr("Ce n'est pas l'adresse d'une image : elle doit commencer par https://."));
+    openRemote(fetchWebImage(url));
   }
 
   function takePhoto() {
@@ -119,28 +208,56 @@ function ProposalBody({ release, gameTitle, hasCover, onClose }: {
     const path = `${session!.user.id}/${crypto.randomUUID()}.${extensionOf(blob)}`;
     const { error: uploadError } = await supabase.storage.from('submission-images').upload(path, blob, { contentType: blob.type, upsert: false });
     if (uploadError) throw uploadError;
-    const { error: insertError } = await supabase.from('submission')
-      .insert({ action: 'create', target: 'image', target_id: release.id, data: { cover_path: path } });
+    const { data, error: insertError } = await supabase.from('submission')
+      .insert({ action: 'create', target: 'image', target_id: release.id, data: { cover_path: path } })
+      .select('id').single();
     if (insertError) {
       await supabase.storage.from('submission-images').remove([path]);
       throw insertError;
     }
+    setPublished(isModerator && await publishNow((data as { id: number }).id, path));
     setSent(URL.createObjectURL(blob));
     setStep('done');
+  }
+
+  // Modérateur : sa jaquette est acceptée tout de suite, comme il l'aurait fait dans la
+  // modération (Moderation.tsx, CoverSubmissionCard). En cas d'échec (double authentification
+  // à revalider…), elle reste simplement en attente dans la file de modération.
+  async function publishNow(submissionId: number, path: string): Promise<boolean> {
+    let publicCover = '';
+    try {
+      publicCover = await publishProposedCover(path, null, `releases/${release.id}/${crypto.randomUUID()}`);
+      const { data, error: reviewError } = await supabase.rpc('review_submission', { submission_id: submissionId, approve: true, cover_path: publicCover });
+      if (reviewError) throw reviewError;
+      const replaced = (data as { replaced?: string[] }).replaced ?? [];
+      if (replaced.length) await supabase.storage.from('covers').remove(replaced);
+      await supabase.storage.from('submission-images').remove([path]);
+      onApplied?.();
+      return true;
+    } catch {
+      if (publicCover) await supabase.storage.from('covers').remove([publicCover]);
+      return false;
+    }
   }
 
   const what = [release.local_title, zoneLabel(release.zone), editionLabel(release)].filter(Boolean).join(' · ');
 
   return (
-    <div className="cover-proposal" onPaste={paste}>
+    <div className={dragging ? 'cover-proposal is-dragover' : 'cover-proposal'} onPaste={paste}
+      onDragOver={dragOver} onDrop={drop}>
+      {dragging && <div className="cover-drop-overlay" aria-hidden="true">{tr("Dépose l'image ici")}</div>}
       <p className="muted small">{gameTitle !== release.local_title ? `${gameTitle} — ` : ''}{what}</p>
 
       {step === 'choose' && (
         <>
           <p>
-            {hasCover
-              ? tr('La jaquette actuelle est floue, abîmée ou pas celle de cette version ? Envoie la tienne : un modérateur la comparera avant de la remplacer.')
-              : tr("Cette version n'a pas encore de jaquette. Envoie la tienne : un modérateur la vérifiera avant qu'elle apparaisse.")}
+            {isModerator
+              ? (hasCover
+                ? tr('Tu es modérateur : la jaquette que tu envoies remplace tout de suite l’actuelle.')
+                : tr('Tu es modérateur : la jaquette que tu envoies est publiée tout de suite.'))
+              : hasCover
+                ? tr('La jaquette actuelle est floue, abîmée ou pas celle de cette version ? Envoie la tienne : un modérateur la comparera avant de la remplacer.')
+                : tr("Cette version n'a pas encore de jaquette. Envoie la tienne : un modérateur la vérifiera avant qu'elle apparaisse.")}
           </p>
           <div className="cover-sources">
             <button type="button" className="cover-source" onClick={takePhoto}>
@@ -156,7 +273,7 @@ function ProposalBody({ release, gameTitle, hasCover, onClose }: {
             <button type="button" className="cover-source" onClick={() => { setError(''); setStep('web'); }}>
               <span className="cover-source-icon" aria-hidden="true">🌐</span>
               <strong>{tr('Depuis un site')}</strong>
-              <span className="muted small">{tr('Une image trouvée sur internet : copie-la là-bas, colle-la ici')}</span>
+              <span className="muted small">{isTouchDevice() ? tr('Une image trouvée sur internet : copie-la là-bas, colle-la ici') : tr('Une image trouvée sur internet : fais-la glisser ici, ou copie-la et colle-la')}</span>
             </button>
           </div>
           <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { openFile(e.target.files?.[0]); e.target.value = ''; }} />
@@ -167,19 +284,36 @@ function ProposalBody({ release, gameTitle, hasCover, onClose }: {
       {step === 'web' && (
         <>
           <ol className="steps small">
-            <li>{isTouchDevice()
-              ? tr("Sur le site, appuie longuement sur l'image de la jaquette, puis « Copier l'image ».")
-              : tr("Sur le site, fais un clic droit sur l'image de la jaquette, puis « Copier l'image ».")}</li>
-            <li>{tr("Reviens ici et colle-la : tu la recadreras avant de l'envoyer.")}</li>
+            {isTouchDevice() ? (
+              <>
+                <li>{tr("Sur le site, appuie longuement sur l'image de la jaquette, puis « Copier l'image » (ou « Copier l'adresse de l'image »).")}</li>
+                <li>{tr("Reviens ici et colle-la : tu la recadreras avant de l'envoyer.")}</li>
+              </>
+            ) : (
+              <>
+                <li>{tr("Ouvre le site dans une autre fenêtre, à côté de celle-ci, et fais glisser l'image de la jaquette dans ce cadre.")}</li>
+                <li>{tr("Ou fais un clic droit sur l'image, « Copier l'image » (ou « Copier l'adresse de l'image »), puis colle-la ici avec Ctrl+V.")}</li>
+              </>
+            )}
           </ol>
-          <div className="cover-drop" onDragOver={(e) => e.preventDefault()} onDrop={drop}>
-            <button type="button" className="button button-primary" onClick={pasteFromClipboard}>{tr("Coller l'image")}</button>
+          <div className="cover-drop">
+            <button type="button" className="button button-primary" onClick={pasteFromClipboard} disabled={loading}>{tr("Coller l'image")}</button>
             {/* Cadre où coller à la main (appui long, puis « Coller » sur téléphone ; Ctrl+V) :
                 rien ne s'y écrit, le collage est repris plus haut (paste) */}
-            <textarea className="cover-paste-target" value="" onChange={() => undefined} rows={2} aria-label={tr("Coller l'image ici")}
+            <textarea className="cover-paste-target" value="" onChange={() => undefined} rows={2} aria-label={tr("Coller l'image ici")} disabled={loading}
               placeholder={isTouchDevice() ? tr('ou appuie longuement ici, puis « Coller »') : tr('ou Ctrl+V ici, ou fais glisser l’image dans ce cadre')} />
           </div>
-          <p className="hint">{tr("Seulement une image que son auteur permet de réutiliser (une image libre, ta propre annonce…). Un modérateur la vérifiera avant qu'elle apparaisse.")}</p>
+          <form className="cover-address" onSubmit={loadAddress}>
+            <label className="field">
+              <span className="field-label">{tr("Ou l'adresse de l'image")}</span>
+              <input type="url" inputMode="url" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://…/jaquette.jpg" disabled={loading} />
+            </label>
+            <button type="submit" className="button" disabled={loading || !address.trim()}>{tr('Charger')}</button>
+          </form>
+          {loading && <p className="notice" role="status">{tr("Chargement de l'image…")}</p>}
+          <p className="hint">{isModerator
+            ? tr('Seulement une image que son auteur permet de réutiliser (une image libre, ta propre annonce…).')
+            : tr("Seulement une image que son auteur permet de réutiliser (une image libre, ta propre annonce…). Un modérateur la vérifiera avant qu'elle apparaisse.")}</p>
           <button type="button" className="link-button small" onClick={() => { setError(''); setStep('choose'); }}>{tr('Retour')}</button>
         </>
       )}
@@ -217,8 +351,17 @@ function ProposalBody({ release, gameTitle, hasCover, onClose }: {
       {step === 'done' && (
         <div className="scan-done" role="status">
           {sent && <img className="cover-sent" src={sent} alt={tr('Ta jaquette recadrée')} />}
-          <h2>{tr('Merci, ta jaquette est envoyée !')}</h2>
-          <p>{tr('Un modérateur va la vérifier. Tu suivras sa décision dans ')}<Link to="/mes-propositions" onClick={onClose}>{tr('Mes propositions')}</Link>.</p>
+          {published ? (
+            <>
+              <h2>{tr('C’est en ligne !')}</h2>
+              <p>{hasCover ? tr('Ta jaquette remplace l’ancienne sur la fiche.') : tr('Ta jaquette est sur la fiche.')}</p>
+            </>
+          ) : (
+            <>
+              <h2>{tr('Merci, ta jaquette est envoyée !')}</h2>
+              <p>{tr('Un modérateur va la vérifier. Tu suivras sa décision dans ')}<Link to="/mes-propositions" onClick={onClose}>{tr('Mes propositions')}</Link>.</p>
+            </>
+          )}
           <button type="button" className="button button-primary" onClick={onClose}>{tr('Fermer')}</button>
         </div>
       )}

@@ -445,6 +445,11 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# Relais « image d'un site » (supabase/functions/fetch-image) : il vérifie lui-même le
+# membre connecté auprès du service d'authentification (compatible avec les nouvelles clés)
+[functions.fetch-image]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
