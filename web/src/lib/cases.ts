@@ -6,7 +6,7 @@
 // boîtier CD et l'édition « Standard ».
 import { tr } from './i18n';
 
-export type CaseFormat = 'cd' | 'dvd' | 'carton' | 'carton-jp' | 'carton-snes' | 'carton-sfc' | 'carton-gb' | 'carton-gb-jp' | 'disquette' | 'boitier-md' | 'carton-n64-jp' | 'carton-gba-jp' | 'carton-multitap' | 'free';
+export type CaseFormat = 'cd' | 'dvd' | 'carton' | 'carton-jp' | 'carton-snes' | 'carton-sfc' | 'carton-gb' | 'carton-gb-jp' | 'disquette' | 'boitier-md' | 'carton-n64-jp' | 'carton-gba-jp' | 'carton-multitap' | 'boitier-gc-jp' | 'free';
 export type BoxFormat = Exclude<CaseFormat, 'free'>;
 
 // Largeur / hauteur du recto : boîtier CD 120 × 120 mm, boîtier DVD 135 × 190 mm, boîte en
@@ -22,11 +22,15 @@ export type BoxFormat = Exclude<CaseFormat, 'free'>;
 // de la Game Boy en Amérique du Nord et en Europe (les mêmes protections de collectionneurs, 125 × 125
 // mm ; scans 1,0), une petite boîte couchée au Japon (137 × 87 mm, mesures des fabricants de
 // protections japonais ; scans 1,57) ; pack PlayStation avec Multitap : grande boîte
-// en carton couchée, 378 × 234 mm (mesurée sur celle de Crash Team Racing)
+// en carton couchée, 378 × 234 mm (mesurée sur celle de Crash Team Racing) ; GameCube : le
+// boîtier DVD en Amérique du Nord et en Europe (mêmes protections de collectionneurs que la PS2 et
+// la Wii ; boîtiers de rechange 135 × 190 × 14 mm), et au Japon un petit boîtier transparent,
+// 106 × 148 mm (147 × 105 × 15 mm d'après le fabricant japonais de protections 3A, 149 × 107 × 17
+// mm d'après Wikipédia) ; les scans des trois régions ont le même rapport, 0,71 à 0,72
 export const CASE_RATIO: Record<BoxFormat, number> = {
   cd: 1, dvd: 135 / 190, carton: 127 / 178, 'carton-jp': 142 / 98, 'carton-snes': 179 / 127, 'carton-sfc': 105 / 190,
   'carton-gb': 1, 'carton-gb-jp': 98 / 114, disquette: 88 / 98, 'boitier-md': 133 / 187, 'carton-n64-jp': 127 / 179, 'carton-gba-jp': 137 / 87,
-  'carton-multitap': 378 / 234,
+  'carton-multitap': 378 / 234, 'boitier-gc-jp': 106 / 148,
 };
 
 interface ConsoleTraits {
@@ -64,6 +68,9 @@ const CONSOLE_TRAITS: Record<string, ConsoleTraits> = {
   // Nintendo 64 : la boîte en carton couchée de la Super Nintendo (Amérique du Nord, Europe), debout
   // au Japon ; cartouche
   N64: { box: 'carton-snes', boxJapan: 'carton-n64-jp', cartridge: true },
+  // GameCube : boîtier DVD noir (Amérique du Nord, Europe), petit boîtier transparent au Japon ; le
+  // mini-DVD de 8 cm
+  GC: { box: 'dvd', boxJapan: 'boitier-gc-jp' },
 };
 
 // Boîtier d'une console connue (selon la zone de la version, si on la connaît), sinon rien

@@ -295,8 +295,12 @@ const LEGAL_FORM = /,?\s+(?:Co\.,?\s*Ltd\.?|Co\.\s*Limited|Ltd\.?|Limited|Inc\.?
 // Un même studio sous son ancien nom, sans fiche Wikidata pour les relier (Wikipédia renvoie les
 // deux vers la même section de la liste des filiales d'Acclaim) : un seul studio chez nous
 const COMPANY_RENAMES = { 'Probe Software': 'Probe Entertainment' };
+// Liste de sociétés en modèle (« {{hlist|[[EA Canada]]|[[Tose (company)|Tose]]}} », GameCube) :
+// une société par ligne, comme avec <br />
+const unfoldLists = (s) => s.replace(/\{\{\s*(?:hlist|plainlist|ubl|unbulleted list)\s*\|((?:[^{}]|\{\{[^{}]*\}\})*)\}\}/gi,
+  (_, inner) => splitTopLevel(inner, ['|']).filter((p) => !/^\s*[a-z_]+\s*=/i.test(p)).join('\n'));
 function parseCompanies(cell) {
-  const text = stripRefs(cell).replace(/<br\s*\/?\s*>/gi, '\n').replace(/,(\s*(?:Ltd\.?|Inc\.?|LLC|Limited)\b)/gi, '$1');
+  const text = unfoldLists(stripRefs(cell)).replace(/<br\s*\/?\s*>/gi, '\n').replace(/,(\s*(?:Ltd\.?|Inc\.?|LLC|Limited)\b)/gi, '$1');
   return splitTopLevel(text, [',', '\n', ';'])
     .map((part) => ({ name: clean(part).replace(/\s*\([A-Z]{2,4}(?:\s*[,/]\s*[A-Z]{2,4})*\)$/, '').replace(LEGAL_FORM, ''), article: linkTarget(part), tags: tagsOf(part) }))
     .map((c) => (COMPANY_RENAMES[c.name] ? { ...c, name: COMPANY_RENAMES[c.name] } : c))
@@ -976,6 +980,19 @@ begin
         select id into v_release from public.release
         where game_id = v_game and platform_id = v_platform and zone = v_zone and edition_type = 'standard'
         order by id limit 1;
+        -- Version créée par l'import Wikidata sous le libellé de l'élément (« Bloody Roar
+        -- Extreme », « Skies of Arcadia ») : elle prend le titre de la liste, celui de la boîte sur
+        -- cette console (« Bloody Roar: Primal Fury »). Au Japon, un titre en japonais est gardé.
+        -- Jamais une version déjà décrite (code, image, exemplaire)
+        if v_release is not null then
+          update public.release rel set local_title = r ->> 'title'
+          where rel.id = v_release
+            and public.normalize_name(rel.local_title) <> public.normalize_name(r ->> 'title')
+            and (v_zone <> 'NTSC-J' or rel.local_title !~ '[\\u3040-\\u30ff\\u4e00-\\u9fff]')
+            and rel.product_code is null
+            and not exists (select 1 from public.collection_item ci where ci.release_id = rel.id)
+            and not exists (select 1 from public.image i where i.release_id = rel.id);
+        end if;
         if v_release is null then
           select rel.id into v_release from public.release rel
           where rel.game_id = v_game and rel.platform_id = v_platform and rel.zone is null

@@ -1273,6 +1273,8 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 .shelf .spine-gb { --spine-w: 41px; height: 225px; border-block: 2px solid rgba(0, 0, 0, 0.35); }
 .shelf .spine-md { --spine-w: 41px; height: 337px; border-block: 2px solid #0b0b0d; }
 .shelf .spine-n64 { --spine-w: 59px; height: 229px; border-block: 2px solid rgba(0, 0, 0, 0.4); }
+/* GameCube : le boîtier DVD noir (Amérique du Nord, Europe), 14 × 190 mm sur la tranche */
+.shelf .spine-gc { --spine-w: 25px; height: 342px; border-block: 2px solid #0b0b0d; }
 /* Pack PlayStation avec Multitap : la grande boîte en carton, 45 × 234 mm sur la tranche */
 .shelf .spine-ps1.is-multitap { --spine-w: 81px; height: 421px; border-block: 2px solid rgba(0, 0, 0, 0.4); }
 @media (max-width: 640px) {
@@ -1285,6 +1287,7 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
   .shelf .spine-gb { --spine-w: 34px; height: 185px; }
   .shelf .spine-md { --spine-w: 33px; height: 270px; }
   .shelf .spine-n64 { --spine-w: 48px; height: 188px; }
+  .shelf .spine-gc { --spine-w: 20px; height: 272px; }
   .shelf .spine-ps1.is-multitap { --spine-w: 66px; height: 342px; }
 }
 .shelf-spine.is-wanted .spine-face { opacity: 0.5; outline: 1px dashed rgba(255, 255, 255, 0.55); outline-offset: -1px; }
@@ -2338,6 +2341,42 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.7), inset -1px 0 0 rgba(0, 0, 0, 0.2);
 }
 .spine-n64.spine-region-jp .spine-title { text-transform: none; text-shadow: none; font-family: system-ui, 'Arial Black', sans-serif; }
+/* GameCube, PROVISOIRE (à refaire d'après de vraies boîtes, comme les autres consoles) :
+   boîtier DVD noir (CaseViewer.tsx : 135 × 190 × 14 mm) en Amérique du Nord et en Europe, la
+   jaquette sous la pochette transparente ; au Japon, un petit boîtier transparent (106 × 148 ×
+   16 mm). La tranche : noire, le nom de la console en haut (texte simple, sans le logo), le titre
+   en blanc de haut en bas ; claire au Japon */
+.spine-gc { background: linear-gradient(90deg, #1c1c20, #0d0d10 45%, #17171b); color: #f4f4f6; }
+.spine-gc .spine-band { height: auto; padding: calc(var(--spine-w) * 0.32) 0 calc(var(--spine-w) * 0.2); }
+.spine-gc .spine-mark {
+  writing-mode: vertical-rl; color: #b9b4dd;
+  font: 800 calc(var(--spine-w) * 0.3) / 1 system-ui, 'Arial Black', sans-serif; letter-spacing: 0.12em;
+}
+.spine-gc .spine-title {
+  flex: 1 1 auto; padding-top: calc(var(--spine-w) * 0.2);
+  font-family: system-ui, 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-weight: 800;
+  font-size: calc(var(--spine-w) * 0.5 * var(--fit, 1)); letter-spacing: 0.02em;
+}
+.spine-gc .spine-code { display: none; }
+.spine-gc.spine-region-jp {
+  background: linear-gradient(90deg, #dcdde2, #f6f6f8 45%, #e6e7eb); color: #1c1c22;
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.7), inset -1px 0 0 rgba(0, 0, 0, 0.2);
+}
+.spine-gc.spine-region-jp .spine-mark { color: #5b54a8; }
+.cv-gc .cv-hinge { display: none; }
+.cv-gc .cv-front, .cv-gc .cv-back { background: linear-gradient(160deg, #26262b, #0d0d10); border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.cv-gc .cv-front .cv-inlay, .cv-gc .cv-back-inlay { left: 1.2%; right: 1%; top: 0.8%; bottom: 0.8%; border-radius: 1.5px; }
+.cv-gc .cv-back-inlay { background: linear-gradient(160deg, #1d1d23, #0e0e11); }
+.cv-gc .cv-spine { background: #0f0f12; }
+.cv-gc .cv-spine .spine-face { top: 0; bottom: 0; height: auto; }
+.cv-gc .cv-side { background: linear-gradient(90deg, #1b1b1f, #0e0e11 50%, #19191d); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.cv-gc .cv-edge { background: linear-gradient(180deg, #26272c, #111114 50%, #1c1c20); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+/* Japon : le plastique transparent laisse voir la jaquette sur toute la face */
+.cv-gc-jp .cv-front, .cv-gc-jp .cv-back { background: rgba(214, 220, 232, 0.28); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), inset 0 0 0 3px rgba(225, 230, 242, 0.2); }
+.cv-gc-jp .cv-front .cv-inlay, .cv-gc-jp .cv-back-inlay { left: 2.5%; right: 2.5%; top: 2%; bottom: 2%; }
+.cv-gc-jp .cv-back-inlay { background: linear-gradient(160deg, #f1f1f4, #d9dae0); color: #1c1c22; }
+.cv-gc-jp .cv-spine { background: rgba(214, 220, 232, 0.4); }
+.cv-gc-jp .cv-side, .cv-gc-jp .cv-edge { background: linear-gradient(180deg, rgba(240, 243, 250, 0.6), rgba(200, 206, 220, 0.42) 50%, rgba(235, 239, 248, 0.55)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
 /* Game Boy : petite boîte en carton, comme la NES (CaseViewer.tsx : 121 × 121 × 24 mm ; au Japon,
    98 × 114 × 22 mm) ; la jaquette sur toute la face, carton clair au dos et sur les bords */
 /* Mega Drive : boîtier en plastique noir (CaseViewer.tsx : 133 × 187 × 23 mm, le même dans les

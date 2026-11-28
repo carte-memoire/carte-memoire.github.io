@@ -17,7 +17,7 @@ export type Quad = [Point, Point, Point, Point];
 // chaque console est dans lib/cases.ts.
 export const CASE_FORMATS: { value: CaseFormat; label: string; ratio: number | null }[] = [
   { value: 'cd', label: tr('Boîtier CD (carré)'), ratio: CASE_RATIO.cd },
-  { value: 'dvd', label: tr('Boîtier DVD (haut)'), ratio: CASE_RATIO.dvd },
+  { value: 'dvd', label: tr('Boîtier DVD (PS2, GameCube)'), ratio: CASE_RATIO.dvd },
   { value: 'carton', label: tr('Boîte en carton (NES)'), ratio: CASE_RATIO.carton },
   { value: 'carton-jp', label: tr('Boîte en carton, en largeur (Famicom)'), ratio: CASE_RATIO['carton-jp'] },
   { value: 'carton-snes', label: tr('Boîte en carton, en largeur (Super Nintendo, Nintendo 64)'), ratio: CASE_RATIO['carton-snes'] },
@@ -29,6 +29,7 @@ export const CASE_FORMATS: { value: CaseFormat; label: string; ratio: number | n
   { value: 'carton-n64-jp', label: tr('Boîte en carton, en hauteur (Nintendo 64 japonaise)'), ratio: CASE_RATIO['carton-n64-jp'] },
   { value: 'carton-gba-jp', label: tr('Petite boîte en largeur (Game Boy Advance japonaise)'), ratio: CASE_RATIO['carton-gba-jp'] },
   { value: 'carton-multitap', label: tr('Grande boîte en carton, en largeur (PlayStation avec Multitap)'), ratio: CASE_RATIO['carton-multitap'] },
+  { value: 'boitier-gc-jp', label: tr('Petit boîtier en plastique (GameCube japonaise)'), ratio: CASE_RATIO['boitier-gc-jp'] },
   { value: 'free', label: tr('Sans cadre (libre)'), ratio: null },
 ];
 export const fixedRatio = (format: CaseFormat): number => CASE_FORMATS.find((f) => f.value === format)?.ratio ?? 1;

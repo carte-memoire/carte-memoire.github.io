@@ -38,10 +38,11 @@ const CONSOLE_TERMS: Record<string, string | Record<string, string>> = {
   NES: { 'NTSC-J': 'Famicom', default: 'NES' },
   SNES: { PAL: 'Super Nintendo', 'NTSC-U': 'SNES', 'NTSC-J': 'Super Famicom', default: 'Super Nintendo' },
   MD: { 'NTSC-U': 'Genesis', default: 'Mega Drive' },
+  GC: 'GameCube',
 };
 const JAPANESE_TERMS: Record<string, string> = {
   PS1: 'PS', PS2: 'PS2', NES: 'ファミコン', FDS: 'ディスクシステム', SNES: 'スーパーファミコン', N64: '64',
-  GB: 'ゲームボーイ', GBC: 'ゲームボーイカラー', MD: 'メガドライブ',
+  GB: 'ゲームボーイ', GBC: 'ゲームボーイカラー', MD: 'メガドライブ', GC: 'ゲームキューブ',
 };
 
 const EBAY_BY_COUNTRY: Record<string, string> = {

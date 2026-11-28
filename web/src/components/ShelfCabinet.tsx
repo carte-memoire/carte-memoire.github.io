@@ -27,8 +27,9 @@ export function ShelfCabinet<T>({ meuble, levels, consoles, renderItem, title, t
   const [zoom, setZoom] = useState(1);
   const style = meuble.style;
   const fixed = meuble.perLevel !== AUTO;
-  const tall = consoles.includes('PS2') || consoles.includes('NES') || consoles.includes('MD');
-  const narrow = consoles.length > 0 && consoles.every((c) => c === 'PS2');
+  // (GameCube : boîtier DVD, comme la PS2, sur l'étagère au format européen)
+  const tall = consoles.includes('PS2') || consoles.includes('GC') || consoles.includes('NES') || consoles.includes('MD');
+  const narrow = consoles.length > 0 && consoles.every((c) => c === 'PS2' || c === 'GC');
   const wide = consoles.includes('NES') || consoles.includes('GB') || consoles.includes('GBC') || consoles.includes('GBA') || consoles.includes('MD');
   const thin = consoles.length > 0 && consoles.every((c) => c === 'FDS');
   // Super Nintendo : boîtes épaisses (33 mm), les places les plus larges

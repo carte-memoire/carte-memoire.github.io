@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caseFormatFor, platformCase } from './cases';
+import { caseFormatFor, isCartridge, platformCase } from './cases';
 
 describe('boîtier selon la console et la zone', () => {
   it('une version japonaise NES (Famicom) prend la boîte en largeur', () => {
@@ -27,6 +27,12 @@ describe('boîtier selon la console et la zone', () => {
     expect(caseFormatFor('MD', 'standard', 'NTSC-J')).toBe('boitier-md');
     expect(caseFormatFor('N64', 'standard', 'PAL')).toBe('carton-snes');
     expect(caseFormatFor('N64', 'standard', 'NTSC-J')).toBe('carton-n64-jp');
+  });
+  it('GameCube : boîtier DVD en Amérique et en Europe, petit boîtier au Japon ; un disque', () => {
+    expect(caseFormatFor('GC', 'standard', 'NTSC-U')).toBe('dvd');
+    expect(caseFormatFor('GC', 'standard', 'PAL')).toBe('dvd');
+    expect(caseFormatFor('GC', 'standard', 'NTSC-J')).toBe('boitier-gc-jp');
+    expect(isCartridge('GC')).toBe(false);
   });
   it('les autres consoles ne changent pas avec la zone', () => {
     expect(caseFormatFor('PS1', 'standard', 'NTSC-J')).toBe('cd');

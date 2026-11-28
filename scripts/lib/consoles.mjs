@@ -349,6 +349,56 @@ export const CONSOLES = {
       'Zool: Majū Tsukai Densetsu': 'Q3576039', 'Super Bowling': 'Q3504117',
     },
   },
+  // GameCube : les mini-DVD (8 cm). Beaucoup de jeux sont sortis aussi sur PlayStation 2, Xbox ou
+  // PC : même élément Wikidata, donc une seule fiche, avec ses versions des différentes consoles
+  GC: {
+    code: 'GC',
+    name: 'GameCube',
+    slug: 'gc',
+    wikidata: 'Q182172',
+    // Liste Wikipédia : titre, studio(s) (parfois en {{hlist}}), éditeur(s), première sortie,
+    // puis une date par zone (Japon, Amérique du Nord, PAL). Le tableau des disques bonus et de
+    // démonstration (offerts, jamais vendus seuls) n'est pas lu
+    wikipediaPages: ['List of GameCube games'],
+    wikipediaFormat: 'first-date-then-dates',
+    dateColumns: ['NTSC-J', 'NTSC-U', 'PAL'],
+    redump: 'Nintendo - GameCube',
+    thumbnails: 'libretro-thumbnails/Nintendo_-_GameCube',
+    jaWikipediaList: 'ニンテンドーゲームキューブのゲームタイトル一覧',
+    confirmWikidata: true,
+    // Wikidata a parfois deux éléments pour un jeu multiplateforme : l'œuvre (que la liste
+    // Wikipédia pointe, et que la fiche PS2 porte déjà) et sa version GameCube. La version GameCube
+    // n'apporte pas de seconde fiche : Ratatouille et Les Sims 2 : Animaux et Cie rejoignent leur
+    // fiche PS2. Écartés aussi : Duel Masters, dont l'élément mêle le jeu PS2 d'Atari (2004) et
+    // le Nettō! Battle Arena japonais de la GameCube (deux jeux différents), et Xeno Crisis, sorti
+    // en 2019 (les sorties tardives ne sont pas importées)
+    wikidataExclude: ['Q137917087', 'Q18281074', 'Q5312167', 'Q104586761'],
+    // Lignes de la liste reliées à l'article d'une série, d'un autre jeu, à une section, ou sans
+    // lien, et lignes écrites sous un autre titre que l'élément Wikidata (transcription du
+    // japonais, titre américain) : l'élément propre au jeu GameCube. Les Sims : la version des
+    // consoles (Edge of Reality), pas celle du PC ; Shrek Extra Large : pas le Shrek de la Xbox ;
+    // Rainbow Six 3 : la fiche PS2 (même élément) ; Bust-a-Move 3000 : le portage de Super Puzzle
+    // Bobble, déjà sur PS2 ; Army Men: Air Combat – The Elite Missions et Smuggler's Run: Warzones,
+    // portages renommés d'Air Attack 2 et de Smuggler's Run 2 (dont la liste pointe l'article) :
+    // leur élément GameCube, une fiche à part
+    wikipediaQids: {
+      'Army Men: Air Combat - The Elite Missions': 'Q56702757', "Smuggler's Run: Warzones": 'Q3487074',
+      'Backyard Sports: Baseball 2007': 'Q4839862', 'Bokujou Monogatari: Shiawase no Uta': 'Q142153226',
+      'Bust-a-Move 3000': 'Q5233501', 'Densetsu no Quiz Ou Ketteisen': 'Q7746833',
+      'Derby Tsuku 3: Derby Uma o Tsukurou!': 'Q56702587', 'Dōbutsu no Mori e+': 'Q7050239',
+      'From TV Animation – One Piece: Treasure Battle!': 'Q3882548',
+      'Generation of Chaos Exceed: Yami no Miko Rose': 'Q5532598', 'Gurando Batoru! 3': 'Q3882539',
+      'Hudson Selection Vol. 1: Lode Runner': 'Q56703189', 'Hudson Selection Vol. 3: PC Genjin': 'Q56703187',
+      'Hudson Selection Vol. 4: Takahashi Meijin no Bōken Jima': 'Q56703001',
+      'Jikkyō Powerful Pro Yakyū 10 Chou Ketteiban': 'Q142153283', 'Jikkyō Powerful Pro Yakyū 11 Chou Ketteiban': 'Q142153285',
+      'Momotarō Dentetsu 11: Black Bombee Shutsugen! No Maki': 'Q11537006',
+      'Momotarō Dentetsu 12: Nishinihon Hen mo ari Masse!': 'Q6897472',
+      'Pokémon Box: Ruby and Sapphire': 'Q2975912', 'Rupan Sansei: Umi ni Kieta Hihou': 'Q3942806',
+      'Shrek: Extra Large': 'Q3959802', 'Skies of Arcadia Legends': 'Q2292272', 'Super Robot Taisen GC': 'Q7642696',
+      'The Baseball 2003: Battle Ballpark Sengen Perfect Play Pro Yakyū': 'Q3023158', 'The Sims': 'Q10695807',
+      "Tom Clancy's Rainbow Six 3": 'Q1441478', 'Virtua Striker 2002': 'Q56696393',
+    },
+  },
   // Famicom Disk System (Japon) : jeux sur disquette. Un jeu sorti aussi en cartouche garde une
   // seule fiche (même identifiant Wikidata), avec ses versions NES et FDS.
   FDS: {

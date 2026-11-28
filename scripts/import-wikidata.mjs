@@ -277,23 +277,28 @@ for (const id of CONSOLE.wikidataExclude ?? []) {
   unconfirmed.push(g);
   games.delete(id);
 }
+// API de Wikipédia en anglais ; serveur occupé (429, 503) : on attend le délai qu'il demande, puis on réessaie
+async function wikipedia(params, label) {
+  const url = `https://en.wikipedia.org/w/api.php?${new URLSearchParams({ ...params, format: 'json', formatversion: '2' })}`;
+  let res;
+  for (let attempt = 1; ; attempt++) {
+    res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
+    if (res.ok || ![429, 503].includes(res.status) || attempt === 6) break;
+    const wait = Math.max(30, Number(res.headers.get('retry-after')) || 0) * attempt;
+    console.log(`  Wikipédia est occupé (${res.status}), nouvel essai dans ${wait} s`);
+    await new Promise((r) => setTimeout(r, wait * 1000));
+  }
+  if (!res.ok) throw new Error(`Wikipédia : ${res.status} pour « ${label} »`);
+  return res.json();
+}
+
 if (CONSOLE.confirmWikidata) {
   console.log('Confirmation par la liste Wikipédia et par Redump…');
   const listLinks = new Set();
   const listTitles = new Set();
   for (const page of CONSOLE.wikipediaPages) {
-    const url = `https://en.wikipedia.org/w/api.php?${new URLSearchParams({ action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main', titles: page, format: 'json', formatversion: '2' })}`;
-    // Serveur occupé (429, 503) : on attend le délai qu'il demande, puis on réessaie
-    let res;
-    for (let attempt = 1; ; attempt++) {
-      res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-      if (res.ok || ![429, 503].includes(res.status) || attempt === 6) break;
-      const wait = Math.max(30, Number(res.headers.get('retry-after')) || 0) * attempt;
-      console.log(`  Wikipédia est occupé (${res.status}), nouvel essai dans ${wait} s`);
-      await new Promise((r) => setTimeout(r, wait * 1000));
-    }
-    if (!res.ok) throw new Error(`Wikipédia : ${res.status} pour « ${page} »`);
-    const text = (await res.json()).query.pages[0].revisions[0].slots.main.content;
+    const text = (await wikipedia({ action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main', titles: page }, page))
+      .query.pages[0].revisions[0].slots.main.content;
     // Le tableau principal : id="softwarelist", ou celui de CONSOLE.tableId (« id = "list" »)
     const start = new RegExp(`id\\s*=\\s*"${CONSOLE.tableId ?? 'softwarelist'}"`).exec(text)?.index ?? -1;
     const tables = [text.slice(start, text.indexOf('\n|}', start))];
@@ -323,6 +328,17 @@ if (CONSOLE.confirmWikidata) {
       }
     }
   }
+  // Lien de la liste vers une redirection (« Beach Spikers: Virtua Beach Volleyball » → « Beach
+  // Spikers », « City Racer » → « Downtown Run ») : l'article visé confirme aussi, sauf une
+  // redirection vers une section (l'article parle alors d'un autre sujet)
+  const links = [...listLinks];
+  for (let i = 0; i < links.length; i += 50) {
+    await new Promise((r) => setTimeout(r, 1000)); // politesse envers les serveurs de Wikipédia
+    const json = await wikipedia({ action: 'query', titles: links.slice(i, i + 50).join('|'), redirects: '1' }, `redirections ${i + 1}`);
+    for (const r of json.query.redirects ?? []) if (!r.tofragment) listLinks.add(articleKey(r.to));
+  }
+  // Lignes de la liste reliées à la main à un élément Wikidata (CONSOLE.wikipediaQids) : confirmé
+  const mapped = new Set(Object.values(CONSOLE.wikipediaQids ?? {}).filter(Boolean));
   const datRes = await fetch(redumpDatUrl(CONSOLE), { headers: { 'User-Agent': USER_AGENT } });
   if (!datRes.ok) throw new Error(`Redump : ${datRes.status}`);
   // Disques vendus seulement : prototypes, démos et disques promotionnels ne confirment rien
@@ -346,7 +362,7 @@ if (CONSOLE.confirmWikidata) {
     const keys = [...new Set(g.labels.map(normalizeTitle))].filter(Boolean);
     const linked = listLinks.has(articleOf.get(g.qid));
     const byTitle = keys.some((k) => holders.get(k) === 1 && (listTitles.has(k) || redumpTitles.has(k)));
-    if (linked || byTitle) continue;
+    if (linked || byTitle || mapped.has(g.qid)) continue;
     unconfirmed.push(g);
     games.delete(g.qid);
   }
@@ -391,6 +407,9 @@ for (const g of games.values()) {
   // Sans lieu de sortie : « à compléter », sauf pour une console sortie dans une seule zone
   // (Famicom Disk System : le Japon)
   if (zones.size === 0) zones.set(CONSOLE.onlyZone ?? null, []);
+  // Une date « mondiale » (zone inconnue) à côté de dates par zone : pas de sortie « à compléter »
+  // en plus (Bloody Roar Extreme, GameCube)
+  if (zones.size > 1) zones.delete(null);
   for (const [zone, regs] of zones) {
     const localTitle = (zone === 'NTSC-J' ? g.ja ?? g.title : g.en ?? g.title);
     releases.push({ game: g.qid, zone, localTitle });

@@ -54,6 +54,12 @@ const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   // Pack PlayStation avec Multitap (Crash Team Racing, Speed Freaks, Le Monde des Bleus) : grande
   // boîte en carton couchée, 378 × 234 × 45 mm (mesurée sur celle de Crash Team Racing)
   'ps1-multitap': { w: 378, h: 234, d: 45 },
+  // GameCube : boîtier DVD noir en Amérique du Nord et en Europe (135 × 190 × 14 mm), petit
+  // boîtier transparent au Japon (106 × 148 × 16 mm : 147 × 105 × 15 mm d'après le fabricant
+  // japonais de protections 3A, 149 × 107 × 17 mm d'après Wikipédia). Boîtier provisoire, à
+  // refaire d'après de vraies photos
+  gc: { w: 135, h: 190, d: 14 },
+  'gc-jp': { w: 106, h: 148, d: 16 },
 };
 
 // Format du boîtier PS2 selon la zone de la version (zone inconnue : européen)
@@ -102,10 +108,11 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
       : kind === 'nes' ? (pulled.release.zone === 'NTSC-J' ? 'nes-jp' : 'nes')
         : kind === 'n64' ? (pulled.release.zone === 'NTSC-J' ? 'n64-jp' : 'n64')
         : kind === 'snes' ? (pulled.release.zone === 'NTSC-J' ? 'snes-jp' : 'snes')
+        : kind === 'gc' ? (pulled.release.zone === 'NTSC-J' ? 'gc-jp' : 'gc')
           : kind === 'gb' ? (pulled.release.zone === 'NTSC-J' ? (pulled.release.platform.short_name === 'GBA' ? 'gba-jp' : 'gb-jp') : 'gb') : kind;
   // Tranche dessinée selon la région du boîtier (sur l'étagère, toujours au format européen)
   const region = format === 'ps2-us' || format === 'ps1-us' || (kind === 'md' && pulled.release.zone === 'NTSC-U') ? 'us'
-    : format === 'ps1-jp' || format === 'ps2-jp' || format === 'nes-jp' || format === 'snes-jp' || format === 'n64-jp' || format === 'gb-jp' || format === 'gba-jp' || (kind === 'md' && pulled.release.zone === 'NTSC-J') ? 'jp' : undefined;
+    : format === 'ps1-jp' || format === 'ps2-jp' || format === 'nes-jp' || format === 'snes-jp' || format === 'n64-jp' || format === 'gb-jp' || format === 'gba-jp' || format === 'gc-jp' || (kind === 'md' && pulled.release.zone === 'NTSC-J') ? 'jp' : undefined;
   // PS1 japonaise : la bande cartonnée (obi) glissée sur la tranche, avec ses rabats sur la face et
   // le dos (sauf si l'exemplaire ne l'a plus)
   const obi = format === 'ps1-jp' && pulled.spineCard !== false;
