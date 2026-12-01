@@ -3542,6 +3542,15 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
   background: var(--bg-2); border: 2px solid var(--line); border-radius: 10px; text-align: center;
 }
 .share-card-theme img, .share-card-theme-wait { display: block; width: 100%; aspect-ratio: 1200 / 630; border-radius: 6px; background: #111; }
+/* Choix des jaquettes de la carte : vignettes à cocher, numérotées dans l'ordre du choix */
+.share-card-picker summary { cursor: pointer; font-weight: 600; }
+.share-card-picker[open] summary { margin-bottom: 6px; }
+.share-card-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; padding: 2px; }
+.share-card-cover { position: relative; padding: 0; border: 2px solid transparent; border-radius: 6px; background: var(--surface); cursor: pointer; overflow: hidden; }
+.share-card-cover img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+.share-card-cover.is-picked { border-color: var(--triangle); }
+.share-card-cover:disabled { opacity: 0.4; cursor: not-allowed; }
+.share-card-cover-rank { position: absolute; top: 3px; left: 3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--triangle); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
 .share-card-theme:hover { color: var(--text); border-color: var(--cross); }
 .share-card-theme.is-active { color: var(--text); border-color: var(--triangle); }
 .share-card-theme:focus-visible { outline: 2px solid var(--triangle); outline-offset: 2px; }

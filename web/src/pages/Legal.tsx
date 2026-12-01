@@ -164,7 +164,7 @@ export function Privacy() {
 
       <h2>{tr('Cookies')}</h2>
       <p>
-        {tr("Pas de cookies publicitaires, ni de mesure d'audience. Ton navigateur garde seulement ta session de connexion, tes préférences d'affichage (console, région, liste ou jaquettes, animations, design de ta carte de collection), la liste des trophées déjà annoncés et, si tu l'as demandé, sa marque de « navigateur de confiance » (30 jours sans code à 6 chiffres) : c'est indispensable au fonctionnement du site, donc aucun consentement n'est demandé.")}
+        {tr("Pas de cookies publicitaires, ni de mesure d'audience. Ton navigateur garde seulement ta session de connexion, tes préférences d'affichage (console, région, liste ou jaquettes, animations, design et jaquettes de ta carte de collection), la liste des trophées déjà annoncés et, si tu l'as demandé, sa marque de « navigateur de confiance » (30 jours sans code à 6 chiffres) : c'est indispensable au fonctionnement du site, donc aucun consentement n'est demandé.")}
         {tr(" La vérification anti-robots de Cloudflare n'est faite que pour la sécurité du site, pas pour te suivre.")}
         {tr(' Les polices des cartes de collection sont hébergées par le site lui-même : aucun service de polices extérieur n\'est appelé.')}
       </p>

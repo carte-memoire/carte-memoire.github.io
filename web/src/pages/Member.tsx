@@ -24,9 +24,9 @@ import { ShelfFurniture } from '../components/ShelfFurniture';
 import { ALL_CONSOLES, cleanRoom, compareShelfTitles, distribute, startingRoom, type Meuble, type Room } from '../lib/room';
 import { exhibitBox, exhibitSpan, isMultitapPack, MULTITAP_PLACES } from '../lib/cases';
 import { ExhibitCover } from '../components/ExhibitCover';
-import { coverUrl } from '../lib/supabase';
+import { coverThumbUrl, coverUrl } from '../lib/supabase';
 import { avatarUrl } from '../lib/avatar';
-import { ShareCardButton, type CardData } from '../components/ShareCard';
+import { ShareCardButton, type CardData, type CoverChoice } from '../components/ShareCard';
 
 interface PublicProfile {
   username: string;
@@ -77,7 +77,7 @@ const monthYear = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeri
 // jaquettes, jeux recherchés et à échanger. Jamais les prix, lieux, dates ni notes.
 export function MemberPage() {
   const { pseudo = '' } = useParams();
-  const { session, refresh } = useAuth();
+  const { session, refresh, profile: me } = useAuth();
   const [profile, setProfile] = useState<PublicProfile | null | undefined>(undefined);
   const [items, setItems] = useState<PublicItem[]>([]);
   usePageTitle(profile === null ? tr('Membre introuvable') : profile ? tr('Collection de ') + profile.username : null);
@@ -258,18 +258,20 @@ export function MemberPage() {
   }
 
   // La carte de collection à partager (ShareCard.tsx) : ses chiffres, ses consoles (les plus
-  // fournies d'abord), ses trophées et neuf jaquettes de jeux différents
+  // fournies d'abord), ses trophées et neuf jaquettes de jeux différents (au choix, pour le
+  // propriétaire de la page seulement, comme dans Ma collection)
   const cardData = (): CardData => {
     const owned = items.filter((i) => i.status === 'owned');
     const byConsole = new Map<string, Set<number>>();
     for (const i of owned) byConsole.set(i.platform, (byConsole.get(i.platform) ?? new Set()).add(i.game_id));
     const seen = new Set<number>();
-    const covers: string[] = [];
+    const choices: CoverChoice[] = [];
     for (const i of owned) {
       if (!i.cover_path || seen.has(i.game_id)) continue;
       seen.add(i.game_id);
-      covers.push(coverUrl(i.cover_path));
+      choices.push({ key: String(i.game_id), url: coverUrl(i.cover_path), thumb: coverThumbUrl(i.cover_path), title: i.game_title });
     }
+    const covers = choices.map((c) => c.url);
     const trophies = trophyStats ? computeTrophies(trophyStats) : [];
     return {
       username: profile.username,
@@ -282,6 +284,7 @@ export function MemberPage() {
       trophiesTotal: trophies.length,
       consoles: [...byConsole].map(([code, games]) => ({ name: platformName(code), count: games.size })).sort((a, b) => b.count - a.count),
       covers: covers.slice(0, 9),
+      choices: me?.username === profile.username ? choices : undefined,
       url,
       memberSince: monthYear.format(new Date(`${profile.member_since}T00:00:00Z`)),
     };

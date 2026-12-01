@@ -21,11 +21,29 @@ export interface CardData {
   covers: string[];
   url: string;
   memberSince: string; // « octobre 2026 »
+  // Jaquettes au choix (sa propre collection) : une par jeu ; sans cela, `covers` d'office
+  choices?: CoverChoice[];
+}
+
+export interface CoverChoice {
+  key: string;   // le jeu (une jaquette par jeu)
+  url: string;   // l'image dessinée sur la carte
+  thumb: string; // la vignette du sélecteur
+  title: string;
 }
 
 const W = 1200;
 const H = 630;
 const THEME_KEY = 'carte-memoire:carte-design';
+const MAX_COVERS = 9;
+// Jaquettes choisies, par pseudo, sur cet appareil (comme le design)
+const coversKey = (username: string) => `carte-memoire:carte-jaquettes:${username}`;
+function savedCovers(username: string): string[] | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(coversKey(username)) ?? 'null');
+    return Array.isArray(v) && v.length > 0 ? v.filter((k) => typeof k === 'string').slice(0, MAX_COVERS) : null;
+  } catch { return null; }
+}
 
 // Images d'un autre site (jaquettes, photo de profil) : le stockage autorise la lecture
 // (CORS), sinon on s'en passe. Chargées une fois pour tous les designs.
@@ -285,24 +303,37 @@ function savedTheme(): string {
 
 // Le bouton et sa fenêtre : la carte dans le design choisi, les autres designs en
 // vignettes, « Télécharger » et, sur téléphone, « Partager »
-export function ShareCardButton({ data }: { data: () => CardData }) {
+export function ShareCardButton({ data, label }: { data: () => CardData; label?: string }) {
   const [open, setOpen] = useState(false);
   const [themeId, setThemeId] = useState(savedTheme);
   const [cards, setCards] = useState<Record<string, { url: string; file: File }>>({});
   const [error, setError] = useState('');
   const snapshot = useRef<CardData | null>(null);
+  // Jaquettes choisies (clés des jeux) ; null : les premières de la collection, d'office
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [choices, setChoices] = useState<CoverChoice[]>([]);
 
-  // À l'ouverture : le design choisi d'abord, puis les autres pour les vignettes
+  function openCard() {
+    const d = data();
+    snapshot.current = d;
+    setChoices(d.choices ?? []);
+    setPicked(d.choices ? savedCovers(d.username) : null);
+    setOpen(true);
+  }
+
+  // À l'ouverture (et après un choix de jaquettes) : le design choisi d'abord, puis les autres
+  // pour les vignettes ; un petit délai évite de tout redessiner à chaque clic du sélecteur
   useEffect(() => {
-    if (!open) return;
+    if (!open || !snapshot.current) return;
     let active = true;
     const urls: string[] = [];
-    snapshot.current = data();
-    setCards({});
+    const base = snapshot.current;
+    const chosen = (picked ?? []).map((k) => base.choices?.find((c) => c.key === k)?.url).filter((u): u is string => Boolean(u));
+    const d = chosen.length > 0 ? { ...base, covers: chosen } : base;
     setError('');
-    const d = snapshot.current;
     const order = [...CARD_THEMES].sort((a, b) => Number(b.id === themeId) - Number(a.id === themeId));
-    (async () => {
+    const timer = setTimeout(async () => {
+      if (active) setCards({});
       for (const theme of order) {
         try {
           const blob = await drawCard(d, theme);
@@ -314,15 +345,32 @@ export function ShareCardButton({ data }: { data: () => CardData }) {
           if (active && theme.id === themeId) setError(e instanceof Error ? e.message : String(e));
         }
       }
-    })();
-    return () => { active = false; urls.forEach((u) => URL.revokeObjectURL(u)); };
-    // data() lit l'état de la page au moment d'ouvrir la fenêtre ; changer de design ne redessine rien
+    }, picked === null ? 0 : 350);
+    return () => { active = false; clearTimeout(timer); urls.forEach((u) => URL.revokeObjectURL(u)); };
+    // data() est lu à l'ouverture de la fenêtre ; changer de design ne redessine rien
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, picked]);
 
   function choose(id: string) {
     setThemeId(id);
     try { localStorage.setItem(THEME_KEY, id); } catch { /* préférence non gardée */ }
+  }
+
+  // Le choix est gardé sur l'appareil, pour ce pseudo (rien n'est envoyé)
+  useEffect(() => {
+    const username = snapshot.current?.username;
+    if (!open || !username || !snapshot.current?.choices) return;
+    try {
+      if (picked) localStorage.setItem(coversKey(username), JSON.stringify(picked));
+      else localStorage.removeItem(coversKey(username));
+    } catch { /* préférence non gardée */ }
+  }, [open, picked]);
+  function toggleCover(key: string) {
+    setPicked((before) => {
+      const now = before ?? [];
+      const next = now.includes(key) ? now.filter((k) => k !== key) : now.length < MAX_COVERS ? [...now, key] : now;
+      return next.length > 0 ? next : null;
+    });
   }
 
   const card = cards[themeId];
@@ -336,7 +384,7 @@ export function ShareCardButton({ data }: { data: () => CardData }) {
 
   return (
     <>
-      <button type="button" className="button" onClick={() => setOpen(true)}>{tr('Image à partager')}</button>
+      <button type="button" className="button" onClick={openCard}>{label ?? tr('Image à partager')}</button>
       <Dialog open={open} onClose={() => setOpen(false)} title={tr('Ta carte de collection')} wide>
         <div className="share-card">
           {card ? <img src={card.url} alt={tr('Carte de la collection : chiffres, consoles, trophées et jaquettes')} className="share-card-preview" />
@@ -351,6 +399,28 @@ export function ShareCardButton({ data }: { data: () => CardData }) {
               </button>
             ))}
           </div>
+          {choices.length > 1 && (
+            <details className="share-card-picker">
+              <summary>{picked ? tr('Jaquettes choisies : {0} sur {1}', picked.length, MAX_COVERS) : tr('Choisir les jaquettes (jusqu’à {0})', MAX_COVERS)}</summary>
+              <p className="muted small">
+                {tr('Touche une jaquette pour la mettre sur la carte, dans l’ordre de tes choix ; touche-la à nouveau pour la retirer.')}
+                {picked && <> <button type="button" className="link-button" onClick={() => setPicked(null)}>{tr('Revenir aux jaquettes automatiques')}</button></>}
+              </p>
+              <div className="share-card-covers">
+                {choices.map((c) => {
+                  const rank = picked?.indexOf(c.key) ?? -1;
+                  const full = (picked?.length ?? 0) >= MAX_COVERS && rank < 0;
+                  return (
+                    <button key={c.key} type="button" aria-pressed={rank >= 0} disabled={full} title={c.title}
+                      className={rank >= 0 ? 'share-card-cover is-picked' : 'share-card-cover'} onClick={() => toggleCover(c.key)}>
+                      <img src={c.thumb} alt={c.title} loading="lazy" decoding="async" onError={(e) => { if (e.currentTarget.src !== c.url) e.currentTarget.src = c.url; }} />
+                      {rank >= 0 && <span className="share-card-cover-rank">{rank + 1}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </details>
+          )}
           <p className="muted small">{tr('Une image à poster sur Discord, un forum ou un réseau social, avec l’adresse de ta page. Elle est dessinée sur ton appareil.')}</p>
           {card && (
             <div className="actions">

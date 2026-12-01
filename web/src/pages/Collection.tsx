@@ -1,7 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { coverUrl, supabase } from '../lib/supabase';
+import { coverThumbUrl, coverUrl, supabase } from '../lib/supabase';
 import { COLLECTION_FIELDS } from '../lib/queries';
 import { standInFor, type CoverSource, type StandIn } from '../lib/images';
 import { exhibitBox, exhibitSpan, isMultitapPack, mediaName, MULTITAP_PLACES } from '../lib/cases';
@@ -39,9 +39,11 @@ import { TradeMatches, useTradeMatches } from '../components/TradeMatches';
 import type { ValueMonth } from '../components/TimeCharts';
 import { formatEuros } from '../lib/prices';
 import { useToast } from '../components/Toast';
-import { notifyCollectionChanged } from '../lib/trophies';
+import { computeTrophies, notifyCollectionChanged, type TrophyStats } from '../lib/trophies';
+import { avatarUrl } from '../lib/avatar';
+import { ShareCardButton, type CardData, type CoverChoice } from '../components/ShareCard';
 import { usePlatforms } from '../lib/usePlatforms';
-import { tr } from '../lib/i18n';
+import { locale, siteUrl, tr } from '../lib/i18n';
 import { loadOrReload } from '../lib/reload';
 
 // Fenêtre « Proposer une jaquette » : chargée seulement quand on s'en sert
@@ -368,6 +370,55 @@ export function Collection() {
     .map((code) => ({ code, name: platforms.find((p) => p.short_name === code)?.name ?? code }))
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })), [items, platforms]);
   const multiPlatform = consoles.length > 1;
+
+  // La carte de collection à partager (ShareCard.tsx), même pour une collection privée : ses
+  // chiffres, ses consoles (les plus fournies d'abord), ses trophées et neuf jaquettes au choix
+  // (une par jeu ; d'office, les premières de la collection)
+  const [trophyStats, setTrophyStats] = useState<TrophyStats | null>(null);
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    supabase.rpc('trophy_stats', { member: null }).then(({ data, error }) => {
+      if (active) setTrophyStats(error ? null : ((data as TrophyStats[] | null) ?? [])[0] ?? null);
+    });
+    return () => { active = false; };
+  }, [session]);
+  const cardData = (): CardData => {
+    const byConsole = new Map<string, Set<number>>();
+    const choices: CoverChoice[] = [];
+    const seen = new Set<number>();
+    for (const i of owned) {
+      const game = i.release.game.id;
+      const code = i.release.platform.short_name;
+      byConsole.set(code, (byConsole.get(code) ?? new Set()).add(game));
+      const front = i.release.image.find((im) => im.type === 'front');
+      if (!front || seen.has(game)) continue;
+      seen.add(game);
+      choices.push({ key: String(game), url: coverUrl(front.path), thumb: coverThumbUrl(front.path), title: i.release.game.title });
+    }
+    const trophies = trophyStats ? computeTrophies(trophyStats) : [];
+    const username = profile?.username ?? '';
+    return {
+      username,
+      avatarUrl: profile?.avatar ? avatarUrl(profile.avatar) : null,
+      ownedGames: new Set(owned.map((i) => i.release.game.id)).size,
+      copies: owned.length,
+      complete: owned.filter((i) => i.has_box && i.has_manual && i.has_media).length,
+      sealed: owned.filter((i) => i.condition === 'sealed').length,
+      trophies: trophies.filter((t) => t.unlocked).length,
+      trophiesTotal: trophies.length,
+      consoles: [...byConsole].map(([code, games]) => ({ name: platforms.find((p) => p.short_name === code)?.name ?? code, count: games.size }))
+        .sort((a, b) => b.count - a.count),
+      covers: choices.slice(0, 9).map((c) => c.url),
+      choices,
+      // Collection privée : l'adresse du site, pas celle d'une page que personne ne peut voir
+      url: profile?.public_collection ? siteUrl(`/membre/${encodeURIComponent(username)}`) : siteUrl('/'),
+      memberSince: session?.user.created_at
+        ? new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(session.user.created_at))
+        : '',
+    };
+  };
+
   const consoleName = (code: string) => (code === ALL_CONSOLES ? tr('Ma collection') : platforms.find((p) => p.short_name === code)?.name ?? code);
   // La pièce du collectionneur : ses meubles (une bibliothèque par console tant qu'il n'a rien réglé)
   const { room, save: saveRoom } = useRoom(consoles);
@@ -515,6 +566,7 @@ export function Collection() {
         {/* Téléphone : « Ajouter un jeu » sur toute la largeur, les autres en barre d'outils */}
         <div className="actions collection-actions">
           <Link to="/trophees" className="button" title={tr('Tes trophées de collectionneur')}><TrophyIcon tier="gold" className="button-icon" />{tr(' Trophées')}</Link>
+          {owned.length > 0 && profile && <ShareCardButton data={cardData} label={tr('Ma carte')} />}
           <Link to="/catalogue" className="button" title={tr('Cocher dans le catalogue')}>
             <span className="label-long">{tr('Cocher dans le catalogue')}</span><span className="label-short">{tr('Catalogue')}</span>
           </Link>
