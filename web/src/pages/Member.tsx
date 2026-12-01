@@ -25,6 +25,8 @@ import { ALL_CONSOLES, cleanRoom, compareShelfTitles, distribute, startingRoom, 
 import { exhibitBox, exhibitSpan, isMultitapPack, MULTITAP_PLACES } from '../lib/cases';
 import { ExhibitCover } from '../components/ExhibitCover';
 import { coverUrl } from '../lib/supabase';
+import { avatarUrl } from '../lib/avatar';
+import { ShareCardButton, type CardData } from '../components/ShareCard';
 
 interface PublicProfile {
   username: string;
@@ -255,6 +257,35 @@ export function MemberPage() {
     setVersion((v) => v + 1);
   }
 
+  // La carte de collection à partager (ShareCard.tsx) : ses chiffres, ses consoles (les plus
+  // fournies d'abord), ses trophées et neuf jaquettes de jeux différents
+  const cardData = (): CardData => {
+    const owned = items.filter((i) => i.status === 'owned');
+    const byConsole = new Map<string, Set<number>>();
+    for (const i of owned) byConsole.set(i.platform, (byConsole.get(i.platform) ?? new Set()).add(i.game_id));
+    const seen = new Set<number>();
+    const covers: string[] = [];
+    for (const i of owned) {
+      if (!i.cover_path || seen.has(i.game_id)) continue;
+      seen.add(i.game_id);
+      covers.push(coverUrl(i.cover_path));
+    }
+    const trophies = trophyStats ? computeTrophies(trophyStats) : [];
+    return {
+      username: profile.username,
+      avatarUrl: profile.avatar ? avatarUrl(profile.avatar) : null,
+      ownedGames: profile.owned_games ?? 0,
+      copies: profile.owned_copies ?? 0,
+      complete: profile.complete_copies ?? 0,
+      sealed: profile.sealed_copies ?? 0,
+      trophies: trophies.filter((t) => t.unlocked).length,
+      trophiesTotal: trophies.length,
+      consoles: [...byConsole].map(([code, games]) => ({ name: platformName(code), count: games.size })).sort((a, b) => b.count - a.count),
+      covers: covers.slice(0, 9),
+      url,
+    };
+  };
+
   return (
     <section className="stack page-wide">
       <div className="page-head">
@@ -269,6 +300,7 @@ export function MemberPage() {
         {profile.is_public && (
           <div className="actions">
             <button type="button" className="button button-primary" onClick={share}>{tr('Partager cette collection')}</button>
+            <ShareCardButton data={cardData} />
           </div>
         )}
       </div>
