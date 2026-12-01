@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caseFormatFor, isCartridge, platformCase } from './cases';
+import { BOX_MM, CASE_RATIO, caseFormatFor, exhibitBox, exhibitSpan, isCartridge, platformCase } from './cases';
 
 describe('boîtier selon la console et la zone', () => {
   it('une version japonaise NES (Famicom) prend la boîte en largeur', () => {
@@ -47,5 +47,28 @@ describe('boîtier selon la console et la zone', () => {
     expect(caseFormatFor('PS1', 'bundle', 'PAL', 'Multitap')).toBe('carton-multitap');
     expect(caseFormatFor('PS1', 'bundle', 'PAL', 'Multi Tap')).toBe('carton-multitap');
     expect(caseFormatFor('PS1', 'standard', 'PAL', 'Multitap')).toBe('cd');
+  });
+});
+
+describe('exposition : les vraies dimensions des boîtes', () => {
+  it('chaque format a ses millimètres, et sa forme en découle', () => {
+    for (const [format, { w, h }] of Object.entries(BOX_MM)) expect(CASE_RATIO[format as keyof typeof BOX_MM]).toBeCloseTo(w / h);
+    expect(CASE_RATIO.dvd).toBeCloseTo(135 / 190);
+  });
+  it('le pack avec Multitap est bien plus grand qu’un boîtier PS1, dans le sens de lecture', () => {
+    const pack = exhibitBox('PS1', 'bundle', 'PAL', 'Multitap');
+    const ps1 = exhibitBox('PS1', 'standard', 'PAL');
+    expect(pack).toEqual({ format: 'carton-multitap', w: 378, h: 234 });
+    expect(pack.w * pack.h).toBeGreaterThan(4 * ps1.w * ps1.h);
+    expect(exhibitSpan(pack)).toBeGreaterThan(2.5 * exhibitSpan(ps1));
+  });
+  it('une boîte couchée reste couchée (Super Nintendo européenne), une Super Famicom debout', () => {
+    expect(exhibitBox('SNES', 'standard', 'PAL')).toEqual({ format: 'carton-snes', w: 179, h: 127 });
+    expect(exhibitBox('SNES', 'standard', 'NTSC-J')).toEqual({ format: 'carton-sfc', w: 105, h: 190 });
+  });
+  it('un collector ou une console inconnue : la largeur du boîtier habituel, sans format imposé', () => {
+    expect(exhibitBox('PS2', 'collector', 'PAL')).toEqual({ format: null, w: 135, h: 190 });
+    expect(exhibitBox('PS1', 'bundle', 'PAL', 'Pack console')).toEqual({ format: null, w: 130, h: 130 });
+    expect(exhibitBox('PS5', 'standard', 'PAL').format).toBeNull();
   });
 });

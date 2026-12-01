@@ -82,6 +82,15 @@ function n64Spine(title: string): CSSProperties {
   return { ['--n64-back' as string]: back, ['--n64-text' as string]: text, ['--ink' as string]: nesInk(title) } as CSSProperties;
 }
 
+// GameCube, d'après des photos de rayons et de collections : la tranche prolonge les couleurs de
+// l'illustration, le titre en grand de haut en bas, et en bas un bloc avec le nom de la console :
+// noir en Amérique du Nord et en Europe, bleu indigo sur l'étui en carton japonais (texte simple,
+// sans le logo cube)
+function gcSpine(title: string): CSSProperties {
+  const [back, text] = GB_SPINES[titleHash(title) % GB_SPINES.length];
+  return { ['--gc-back' as string]: back, ['--gc-text' as string]: text } as CSSProperties;
+}
+
 // Pack PlayStation avec Multitap : la grande boîte en carton (45 mm d'épaisseur) aux couleurs du
 // jeu, comme les autres boîtes en carton (un fond et un titre bien lisible, toujours les mêmes
 // pour un même titre), puis « + MULTI TAP » en bas, à la place du code produit
@@ -186,17 +195,18 @@ export function SpineFace({ release, region }: { release: SpineRelease; region?:
   return (
     <span className={`spine-face spine-${kind}${release.platform.short_name === 'GBC' ? ' is-gbc' : ''}${release.platform.short_name === 'GBA' ? ' is-gba' : ''}${reissue ? ' is-reissue' : ''}${pack ? ' is-multitap' : ''}${region ? ` spine-region-${region}` : ''}`} aria-hidden="true"
       style={pack ? packSpine(release.local_title) : kind === 'gb' ? gbSpine(release.local_title) : kind === 'md' ? mdSpine(release.local_title) : kind === 'n64' ? n64Spine(release.local_title)
+        : kind === 'gc' ? gcSpine(release.local_title)
         : kind === 'nes' || kind === 'snes' ? ({ ['--ink' as string]: nesInk(release.local_title) } as CSSProperties)
           : kind === 'ps1' && region === 'us' ? ({ ['--ink' as string]: ps1UsInk(release.local_title) } as CSSProperties) : undefined}>
       <span className="spine-band">
         {/* Super Nintendo : le nom de la console en texte simple, à la place de son logo
             (Super Famicom au Japon) */}
         {/* Mega Drive : « GENESIS » sur un boîtier américain */}
-        {/* GameCube (tranche provisoire, en attendant celle d'après de vraies boîtes) : le nom de
-            la console en texte simple, sans le logo */}
+        {/* GameCube : le bloc du bas (placé en bas par styles.css), « NINTENDO GAMECUBE » en
+            texte simple sans le logo ; au Japon, en katakana */}
         {/* PS1 américaine : l'étiquette blanche « NTSC U/C » en haut, ou l'étiquette verte
             « GREATEST HITS » d'une réédition */}
-        <span className="spine-mark">{kind === 'ps1' && region === 'us' ? (reissue ? 'GREATEST HITS' : 'NTSC U/C') : kind === 'snes' ? (region === 'jp' ? 'SUPER FAMICOM' : 'SUPER NES') : kind === 'n64' ? 'NINTENDO 64' : kind === 'gb' ? ({ GBC: 'GAME BOY COLOR', GBA: 'GAME BOY ADVANCE' }[release.platform.short_name] ?? 'GAME BOY') : kind === 'md' ? (region === 'us' ? 'GENESIS' : 'MEGA DRIVE') : kind === 'gc' ? 'GAMECUBE' : release.platform.short_name}</span>
+        <span className="spine-mark">{kind === 'ps1' && region === 'us' ? (reissue ? 'GREATEST HITS' : 'NTSC U/C') : kind === 'snes' ? (region === 'jp' ? 'SUPER FAMICOM' : 'SUPER NES') : kind === 'n64' ? 'NINTENDO 64' : kind === 'gb' ? ({ GBC: 'GAME BOY COLOR', GBA: 'GAME BOY ADVANCE' }[release.platform.short_name] ?? 'GAME BOY') : kind === 'md' ? (region === 'us' ? 'GENESIS' : 'MEGA DRIVE') : kind === 'gc' ? (region === 'jp' ? <>ニンテンドー<br />ゲームキューブ</> : <><small>NINTENDO</small><br />GAMECUBE</>) : release.platform.short_name}</span>
         {/* PS2 : sous la marque, l'étiquette PAL (en Europe seulement) puis le nom de la
             console à la verticale, en texte simple (pas de logo) */}
         {kind === 'ps2' && <>{!region && <span className="spine-pal">PAL</span>}<span className="spine-console">PlayStation 2</span></>}

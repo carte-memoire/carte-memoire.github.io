@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
@@ -7,7 +7,6 @@ import {
 } from '../lib/format';
 import type { EditionType, ItemCondition, ItemStatus, ProgressRow, TradeStatus, Zone } from '../lib/types';
 import { useAuth } from '../auth/AuthContext';
-import { Cover } from '../components/Cover';
 import { MemoryBar } from '../components/MemoryBar';
 import { PageSizeSelect, Pagination } from '../components/Pagination';
 import { DEFAULT_PLATFORM } from '../lib/preferences';
@@ -23,7 +22,8 @@ import { CaseViewer, type Pulled } from '../components/CaseViewer';
 import { RoomBox, ShelfCabinet } from '../components/ShelfCabinet';
 import { ShelfFurniture } from '../components/ShelfFurniture';
 import { ALL_CONSOLES, cleanRoom, compareShelfTitles, distribute, startingRoom, type Meuble, type Room } from '../lib/room';
-import { isMultitapPack, MULTITAP_PLACES } from '../lib/cases';
+import { exhibitBox, exhibitSpan, isMultitapPack, MULTITAP_PLACES } from '../lib/cases';
+import { ExhibitCover } from '../components/ExhibitCover';
 import { coverUrl } from '../lib/supabase';
 
 interface PublicProfile {
@@ -379,12 +379,14 @@ export function MemberPage() {
               ))}
             </div>
           ) : (
-            <ShelfFurniture style={room.exposition} lines=".cover-tile .cover" refresh={shown.length} title={<h2 className="shelf-name">{tr('Collection de ')}{profile.username}</h2>}>
-            <ul className="cover-grid">
+            <ShelfFurniture style={room.exposition} lines=".cover-tile .cover-slot" refresh={shown.length} title={<h2 className="shelf-name">{tr('Collection de ')}{profile.username}</h2>}>
+            <ul className="cover-grid is-to-scale">
               {shown.map(({ item: i, count }) => (
-                <li key={`${i.release_id}|${i.condition}|${i.trade_status}`} className="cover-tile">
+                <li key={`${i.release_id}|${i.condition}|${i.trade_status}`} className="cover-tile"
+                  style={{ ['--span' as string]: exhibitSpan(exhibitBox(i.platform, i.edition_type, i.zone, i.edition_name)) } as CSSProperties}>
                   <Link to={`${gamePath({ id: i.game_id, title: i.game_title, slug: i.game_slug })}?version=${i.release_id}`} className="cover-tile-link" title={i.local_title}>
-                    <Cover images={i.cover_path ? [{ id: 0, type: 'front', path: i.cover_path }] : []} title={i.local_title} size="medium" platform={i.platform} />
+                    <ExhibitCover box={exhibitBox(i.platform, i.edition_type, i.zone, i.edition_name)} images={i.cover_path ? [{ id: 0, type: 'front', path: i.cover_path }] : []}
+                      title={i.local_title} platform={i.platform} zone={i.zone} />
                     <span className="cover-tile-title">{i.local_title}{count > 1 && <span className="chip-copies"> ×{count}</span>}</span>
                   </Link>
                   <span className="cover-tile-meta">

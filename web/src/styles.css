@@ -1175,16 +1175,40 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
     display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 4px; align-content: start; margin-bottom: 14px;
   }
   .cover-grid .cover-tile-link { grid-row: span 2; display: grid; grid-template-rows: subgrid; row-gap: 6px; }
-  .cover-grid .cover-tile-link .cover { align-self: end; }
+  .cover-grid .cover-tile-link .cover-slot { align-self: end; }
   .cover-grid > .cover-tile > .link-button { grid-row: 5; justify-self: start; }
 }
 /* Animations (voir lib/motion.ts : réglage de l'appareil, ou choix fait dans Mon compte) */
 .motion .cover-grid > li { animation: fade-up 240ms ease-out both; }
-.motion .cover-tile .cover { transition: border-color 150ms ease, transform 150ms ease; }
-.motion .cover-tile-link:hover .cover { transform: translateY(-3px); }
+.motion .cover-tile .cover-slot { transition: border-color 150ms ease, transform 150ms ease; }
+.motion .cover-tile-link:hover .cover-slot { transform: translateY(-3px); }
 @media (max-width: 640px) {
   .cover-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 }
+/* L'exposition à l'échelle (ExhibitCover.tsx, lib/cases.ts : exhibitBox) : chaque boîte de face,
+   dans le sens de lecture, à ses vraies dimensions, toutes au même nombre de pixels par millimètre (--mm : un boîtier PS1 de
+   130 mm fait 137 px, 101 px sur téléphone). La grille a des colonnes fines (5 mm) ; chaque
+   boîte en prend autant qu'il lui faut, espace avec la suivante compris (--span). Un étage est
+   aussi haut que sa plus grande boîte : les boîtes sont posées sur la même ligne. */
+.cover-grid.is-to-scale {
+  --mm: 1.05px;
+  grid-template-columns: repeat(auto-fill, calc(5 * var(--mm))); column-gap: 0; justify-content: start;
+}
+.cover-grid.is-to-scale > .cover-tile { grid-column: span var(--span, 29); padding-right: calc(14 * var(--mm)); }
+@media (max-width: 640px) {
+  .cover-grid.is-to-scale { --mm: 0.78px; }
+}
+/* La place de la boîte, à ses dimensions ; la jaquette la remplit */
+.cover-slot { position: relative; display: block; flex: none; width: calc(var(--box-w) * var(--mm, 1.05px)); height: calc(var(--box-h) * var(--mm, 1.05px)); }
+.cover-slot > .cover { width: 100%; height: 100%; }
+/* Boîte inconnue (collector, bundle) : la largeur du boîtier habituel de la console, la forme de
+   son image */
+.cover-slot.is-free { height: auto; }
+.cover-slot.is-free > .cover { height: auto; }
+/* Jaquette d'une autre forme que sa boîte : elle la remplit, rognée ; imprimée de côté : redressée */
+.cover-crop img { object-fit: cover; }
+.cover-sideways { position: relative; container-type: size; }
+.cover-sideways img { position: absolute; left: 50%; top: 50%; width: 100cqh; height: 100cqw; max-width: none; object-fit: fill; transform: translate(-50%, -50%) rotate(-90deg); }
 
 /* ---------- Ma collection : l'étagère (vue « Jaquettes ») ----------
    Les boîtiers sont posés sur une tablette sombre qui court d'une jaquette à l'autre (un
@@ -1195,8 +1219,11 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
   gap: 30px 18px;
   --board-h: 9px; --board-bg: linear-gradient(#2a2a31, #121215); --board-light: rgba(255, 255, 255, 0.18); --board-shade: rgba(0, 0, 0, 0.6);
 }
-.cover-grid .cover { position: relative; z-index: 1; border: 0; border-radius: 3px; box-shadow: 0 14px 18px -8px rgba(0, 0, 0, 0.85); }
-.cover-grid .cover::after {
+.cover-grid .cover { position: relative; z-index: 1; border: 0; border-radius: 3px; }
+.cover-grid .cover-slot { z-index: 1; border-radius: 3px; box-shadow: 0 14px 18px -8px rgba(0, 0, 0, 0.85); }
+.cover-grid .cover-slot.is-free { box-shadow: none; }
+.cover-grid .cover-slot.is-free .cover { box-shadow: 0 14px 18px -8px rgba(0, 0, 0, 0.85); }
+.cover-grid .cover-slot::after {
   content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
   background:
@@ -1204,12 +1231,12 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
     linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.1) 48%, transparent 58%);
   transition: opacity 0.4s;
 }
-.cover-tile-link:hover .cover::after, .cover-tile-link:focus-visible .cover::after { opacity: 1; }
+.cover-tile-link:hover .cover-slot::after, .cover-tile-link:focus-visible .cover-slot::after { opacity: 1; }
 .cover-tile-link:hover { color: #fff; }
 .cover-tile-link:hover .cover { border-color: transparent; }
 @supports (grid-template-rows: subgrid) {
   .cover-grid .cover-tile-link { row-gap: calc(9px + var(--board-h)); }
-  .cover-grid .cover-tile-link .cover { grid-row: 1; grid-column: 1; }
+  .cover-grid .cover-tile-link .cover-slot { grid-row: 1; grid-column: 1; }
   .cover-grid .cover-tile-title { grid-row: 2; }
   .cover-grid .cover-tile-link::before {
     content: ''; grid-row: 1; grid-column: 1; align-self: end; height: var(--board-h); margin: 0 -9px calc(-1 * var(--board-h));
@@ -1230,18 +1257,18 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
   .cover-grid .cover-tile-link::after { margin-inline: -5px; }
 }
 .motion .cover-grid > li { animation: none; }
-.motion .cover-grid .cover {
+.motion .cover-grid .cover-slot {
   animation: wall-in 0.6s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 28ms);
   transform: perspective(700px) rotateX(0deg) rotateY(0deg);
   transition: transform 0.6s var(--ease), box-shadow 0.6s var(--ease), opacity 0.4s, filter 0.4s;
 }
-.motion .cover-tile-link:hover .cover, .motion .cover-tile-link:focus-visible .cover {
+.motion .cover-tile-link:hover .cover-slot, .motion .cover-tile-link:focus-visible .cover-slot {
   transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(-8px) scale(1.05);
   box-shadow: 0 28px 40px -12px rgba(0, 0, 0, 0.9);
   transition-duration: 0.18s, 0.4s, 0.4s, 0.4s;
 }
 @media (hover: hover) {
-  .cover-grid:has(.cover-tile-link:hover) .cover-tile-link:not(:hover) .cover { opacity: 0.4; filter: saturate(0.35); }
+  .cover-grid:has(.cover-tile-link:hover) .cover-tile-link:not(:hover) .cover-slot { opacity: 0.4; filter: saturate(0.35); }
 }
 
 /* ---------- Ma collection : l'étagère de tranches (Spine.tsx) ----------
@@ -1273,10 +1300,13 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 .shelf .spine-gb { --spine-w: 41px; height: 225px; border-block: 2px solid rgba(0, 0, 0, 0.35); }
 .shelf .spine-md { --spine-w: 41px; height: 337px; border-block: 2px solid #0b0b0d; }
 .shelf .spine-n64 { --spine-w: 59px; height: 229px; border-block: 2px solid rgba(0, 0, 0, 0.4); }
-/* GameCube : le boîtier DVD noir (Amérique du Nord, Europe), 14 × 190 mm sur la tranche */
+/* GameCube : le boîtier DVD noir (Amérique du Nord, Europe), 14 × 190 mm sur la tranche ; l'étagère est
+   toujours au format européen */
 .shelf .spine-gc { --spine-w: 25px; height: 342px; border-block: 2px solid #0b0b0d; }
 /* Pack PlayStation avec Multitap : la grande boîte en carton, 45 × 234 mm sur la tranche */
-.shelf .spine-ps1.is-multitap { --spine-w: 81px; height: 421px; border-block: 2px solid rgba(0, 0, 0, 0.4); }
+/* Pack avec Multitap (378 × 234 × 45 mm) : rangé debout, plus haut que large, sa grande tranche
+   devant (45 × 378 mm) ; sorti de l'étagère, il se tourne dans le sens de lecture (CaseViewer.tsx) */
+.shelf .spine-ps1.is-multitap { --spine-w: 81px; height: 680px; border-block: 2px solid rgba(0, 0, 0, 0.4); }
 @media (max-width: 640px) {
   .shelf > li { padding-right: 4px; }
   .shelf .spine-ps1 { --spine-w: 25px; height: 190px; }
@@ -1288,7 +1318,7 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
   .shelf .spine-md { --spine-w: 33px; height: 270px; }
   .shelf .spine-n64 { --spine-w: 48px; height: 188px; }
   .shelf .spine-gc { --spine-w: 20px; height: 272px; }
-  .shelf .spine-ps1.is-multitap { --spine-w: 66px; height: 342px; }
+  .shelf .spine-ps1.is-multitap { --spine-w: 66px; height: 555px; }
 }
 .shelf-spine.is-wanted .spine-face { opacity: 0.5; outline: 1px dashed rgba(255, 255, 255, 0.55); outline-offset: -1px; }
 
@@ -2309,6 +2339,9 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 }
 .cv-pack .cv-gloss { opacity: 0.5; }
 .cv-pack .cv-front, .cv-pack .cv-spine, .cv-pack .cv-side { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 0 0 2px rgba(0, 0, 0, 0.35); }
+/* La grande tranche (sur le dessus) : celle de l'étagère, tournée d'un quart de tour */
+.cv-pack .cv-long-spine { position: absolute; left: 50%; top: 50%; z-index: 1; transform: translate(-50%, -50%) rotate(-90deg); }
+.cv-pack .cv-long-spine .spine-face { height: 100%; }
 .cv-pack .cv-edge-label {
   position: absolute; inset: 0; display: flex; align-items: center; padding-left: 4%; pointer-events: none;
   color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); text-transform: uppercase;
@@ -2341,28 +2374,37 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.7), inset -1px 0 0 rgba(0, 0, 0, 0.2);
 }
 .spine-n64.spine-region-jp .spine-title { text-transform: none; text-shadow: none; font-family: system-ui, 'Arial Black', sans-serif; }
-/* GameCube, PROVISOIRE (à refaire d'après de vraies boîtes, comme les autres consoles) :
-   boîtier DVD noir (CaseViewer.tsx : 135 × 190 × 14 mm) en Amérique du Nord et en Europe, la
-   jaquette sous la pochette transparente ; au Japon, un petit boîtier transparent (106 × 148 ×
-   16 mm). La tranche : noire, le nom de la console en haut (texte simple, sans le logo), le titre
-   en blanc de haut en bas ; claire au Japon */
-.spine-gc { background: linear-gradient(90deg, #1c1c20, #0d0d10 45%, #17171b); color: #f4f4f6; }
-.spine-gc .spine-band { height: auto; padding: calc(var(--spine-w) * 0.32) 0 calc(var(--spine-w) * 0.2); }
-.spine-gc .spine-mark {
-  writing-mode: vertical-rl; color: #b9b4dd;
-  font: 800 calc(var(--spine-w) * 0.3) / 1 system-ui, 'Arial Black', sans-serif; letter-spacing: 0.12em;
+/* GameCube, d'après des photos de rayons et de collections (Amérique du Nord, Europe, Japon).
+   Tranche (Spine.tsx, --gc-back / --gc-text) : les couleurs de l'illustration, le titre en grand
+   de haut en bas, et en bas (≈ 27 % de la hauteur) le bloc de la console : noir, séparé du titre
+   par un filet argenté, « NINTENDO GAMECUBE » en blanc (texte simple, sans le logo cube) ; au
+   Japon, le bloc est bleu indigo, « ニンテンドー ゲームキューブ » */
+.spine-gc {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.26), rgba(0, 0, 0, 0.03) 32%, rgba(0, 0, 0, 0.05) 68%, rgba(0, 0, 0, 0.28)), var(--gc-back, #2f56c9);
+  color: var(--gc-text, #ffffff); box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.2), inset -1px 0 0 rgba(0, 0, 0, 0.5);
 }
 .spine-gc .spine-title {
-  flex: 1 1 auto; padding-top: calc(var(--spine-w) * 0.2);
-  font-family: system-ui, 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-weight: 800;
-  font-size: calc(var(--spine-w) * 0.5 * var(--fit, 1)); letter-spacing: 0.02em;
+  order: 1; flex: 1 1 auto; padding: calc(var(--spine-w) * 0.5) 0 calc(var(--spine-w) * 0.3);
+  font-family: 'Arial Black', Montserrat, 'Helvetica Neue', Arial, sans-serif; font-weight: 900;
+  font-size: calc(var(--spine-w) * 0.52 * var(--fit, 1)); letter-spacing: 0.02em; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
 }
+.spine-gc .spine-band {
+  order: 2; height: 27%; align-items: flex-start; padding-top: calc(var(--spine-w) * 0.35);
+  background: linear-gradient(90deg, #17171a, #070708 45%, #121215); box-shadow: 0 -1px 0 #9a9aa4, 0 -2px 0 rgba(0, 0, 0, 0.4);
+}
+.spine-gc .spine-mark {
+  writing-mode: vertical-rl; color: #f4f4f6; white-space: nowrap; text-align: start;
+  font: 800 calc(var(--spine-w) * 0.36) / 1.15 system-ui, 'Arial Black', sans-serif; letter-spacing: 0.06em;
+}
+/* « NINTENDO » en petit, sur la colonne d'à côté, aussi long que « GAMECUBE » */
+.spine-gc .spine-mark small { font-size: 0.6em; font-weight: 700; letter-spacing: 0.3em; color: #c9c9d1; }
 .spine-gc .spine-code { display: none; }
-.spine-gc.spine-region-jp {
-  background: linear-gradient(90deg, #dcdde2, #f6f6f8 45%, #e6e7eb); color: #1c1c22;
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.7), inset -1px 0 0 rgba(0, 0, 0, 0.2);
-}
-.spine-gc.spine-region-jp .spine-mark { color: #5b54a8; }
+.spine-gc.spine-region-jp .spine-title { text-transform: none; font-family: system-ui, 'Arial Black', sans-serif; text-shadow: none; }
+.spine-gc.spine-region-jp .spine-band { background: linear-gradient(90deg, #262c86, #2f379e 45%, #252b80); box-shadow: none; }
+.spine-gc.spine-region-jp .spine-mark { font-size: calc(var(--spine-w) * 0.27); line-height: 1.25; letter-spacing: 0; }
+/* Le boîtier 3D, Amérique du Nord et Europe : boîtier DVD en plastique noir (CaseViewer.tsx : 135 ×
+   190 × 14 mm), la jaquette sous la pochette transparente qui couvre la face, la tranche et le
+   dos ; un liseré de plastique noir tout autour */
 .cv-gc .cv-hinge { display: none; }
 .cv-gc .cv-front, .cv-gc .cv-back { background: linear-gradient(160deg, #26262b, #0d0d10); border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
 .cv-gc .cv-front .cv-inlay, .cv-gc .cv-back-inlay { left: 1.2%; right: 1%; top: 0.8%; bottom: 0.8%; border-radius: 1.5px; }
@@ -2371,12 +2413,15 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .cv-gc .cv-spine .spine-face { top: 0; bottom: 0; height: auto; }
 .cv-gc .cv-side { background: linear-gradient(90deg, #1b1b1f, #0e0e11 50%, #19191d); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
 .cv-gc .cv-edge { background: linear-gradient(180deg, #26272c, #111114 50%, #1c1c20); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
-/* Japon : le plastique transparent laisse voir la jaquette sur toute la face */
-.cv-gc-jp .cv-front, .cv-gc-jp .cv-back { background: rgba(214, 220, 232, 0.28); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), inset 0 0 0 3px rgba(225, 230, 242, 0.2); }
-.cv-gc-jp .cv-front .cv-inlay, .cv-gc-jp .cv-back-inlay { left: 2.5%; right: 2.5%; top: 2%; bottom: 2%; }
-.cv-gc-jp .cv-back-inlay { background: linear-gradient(160deg, #f1f1f4, #d9dae0); color: #1c1c22; }
-.cv-gc-jp .cv-spine { background: rgba(214, 220, 232, 0.4); }
-.cv-gc-jp .cv-side, .cv-gc-jp .cv-edge { background: linear-gradient(180deg, rgba(240, 243, 250, 0.6), rgba(200, 206, 220, 0.42) 50%, rgba(235, 239, 248, 0.55)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+/* Japon : petit boîtier en plastique glissé dans un étui en carton imprimé (106 × 148 × 16 mm) :
+   l'illustration sur toute la face, la tranche en carton, le carton clair sur les autres côtés */
+.cv-gc-jp .cv-front, .cv-gc-jp .cv-back { background: #f1f0ec; border-radius: 1px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 0 0 0 2px rgba(0, 0, 0, 0.2); }
+.cv-gc-jp .cv-front .cv-inlay, .cv-gc-jp .cv-back-inlay { inset: 0; border-radius: 0; }
+.cv-gc-jp .cv-back-inlay { background: linear-gradient(160deg, #f5f4f0, #dcd9d2); color: #1c1c22; }
+.cv-gc-jp .cv-spine { background: #f1f0ec; }
+.cv-gc-jp .cv-side { background: linear-gradient(90deg, #e6e4de, #f4f3ef 45%, #dedbd4); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); }
+.cv-gc-jp .cv-edge { background: linear-gradient(180deg, #f2f1ed, #d9d6cf 50%, #e9e7e1); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.cv-gc-jp .cv-gloss { opacity: 0.45; }
 /* Game Boy : petite boîte en carton, comme la NES (CaseViewer.tsx : 121 × 121 × 24 mm ; au Japon,
    98 × 114 × 22 mm) ; la jaquette sur toute la face, carton clair au dos et sur les bords */
 /* Mega Drive : boîtier en plastique noir (CaseViewer.tsx : 133 × 187 × 23 mm, le même dans les

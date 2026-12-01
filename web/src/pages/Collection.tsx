@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { coverUrl, supabase } from '../lib/supabase';
 import { COLLECTION_FIELDS } from '../lib/queries';
 import { standInFor, type CoverSource, type StandIn } from '../lib/images';
-import { isMultitapPack, mediaName, MULTITAP_PLACES } from '../lib/cases';
+import { exhibitBox, exhibitSpan, isMultitapPack, mediaName, MULTITAP_PLACES } from '../lib/cases';
 import {
   acquisitionLabel, CATALOG_ZONES, CONDITIONS, conditionLabel, editionClass, editionLabel, formatNumber, formatPrice, gamePath, languagesLong, languagesShort, searchKey, TRADE_STATUSES, tradeStatusLabel, zoneLabel, boxRegionName,
 } from '../lib/format';
@@ -24,6 +24,7 @@ import { CollectionImport } from '../components/CollectionImport';
 import { CollectionProgress } from '../components/CollectionProgress';
 import { ProgressStrip } from '../components/ProgressStrip';
 import { CameraIcon, Cover, tilt, untilt } from '../components/Cover';
+import { ExhibitCover } from '../components/ExhibitCover';
 import { travel, type Voyage } from '../lib/voyage';
 import { SpineFace } from '../components/Spine';
 import { CaseViewer, type Pulled } from '../components/CaseViewer';
@@ -714,9 +715,9 @@ export function Collection() {
                     onApplyAll={() => { saveRoom(styleEverywhere(room, room.exposition)); showToast({ text: tr('Tous tes meubles ont maintenant cet aspect.') }); }}
                     onClose={() => setStyling(null)} />
                 )}
-                <ShelfFurniture style={room.exposition} lines=".cover-tile .cover" refresh={visible.length}
+                <ShelfFurniture style={room.exposition} lines=".cover-tile .cover-slot" refresh={visible.length}
                   title={<h2 className="shelf-name">{tr('Ma collection')}</h2>} tune={tuneButton('exposition', tr('Exposition'))}>
-                  <ul className="cover-grid">
+                  <ul className="cover-grid is-to-scale">
                     {visible.map((item, index) => (
                       <ItemTile key={item.id} index={index} item={item} fresh={item.release.id === justSaved} showPlatform={multiPlatform} standIn={standInOf(item)} onEdit={() => setDialog({ open: true, item })} onPhoto={item.status === 'owned' && !hasOwnCover(item) ? () => setCoverFor(item) : undefined} />
                     ))}
@@ -833,15 +834,17 @@ function ItemTile({ item, index, fresh, showPlatform, standIn, onEdit, onPhoto }
   const complete = item.has_box && item.has_manual && item.has_media;
   const navigate = useNavigate();
   const coverPath = r.image.find((i) => i.type === 'front')?.path ?? standIn?.path;
+  // La boîte à ses vraies dimensions, dans le sens de lecture
+  const box = exhibitBox(r.platform.short_name, r.edition_type, r.zone, r.edition_name);
   return (
-    <li className={fresh ? 'cover-tile just-saved' : 'cover-tile'} style={{ ['--i' as string]: Math.min(index, 16) } as CSSProperties}>
+    <li className={fresh ? 'cover-tile just-saved' : 'cover-tile'} style={{ ['--i' as string]: Math.min(index, 16), ['--span' as string]: exhibitSpan(box) } as CSSProperties}>
       <Link to={gamePath(r.game)} className="cover-tile-link" title={r.local_title} onPointerMove={tilt} onPointerLeave={untilt}
         onClick={(event) => {
           if (!coverPath) return;
           const voyage: Voyage = { releaseId: r.id, path: coverPath, platform: r.platform.short_name, title: r.local_title };
           travel(event, event.currentTarget.querySelector<HTMLElement>('.cover'), () => navigate(gamePath(r.game), { state: { voyage } }));
         }}>
-        <Cover images={r.image} title={r.local_title} size="medium" platform={r.platform.short_name} zone={r.zone} standIn={standIn} />
+        <ExhibitCover box={box} images={r.image} title={r.local_title} platform={r.platform.short_name} zone={r.zone} standIn={standIn} />
         <span className="cover-tile-title">{r.local_title}</span>
       </Link>
       <span className="cover-tile-meta">

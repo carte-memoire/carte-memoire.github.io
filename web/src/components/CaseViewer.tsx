@@ -54,10 +54,10 @@ const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   // Pack PlayStation avec Multitap (Crash Team Racing, Speed Freaks, Le Monde des Bleus) : grande
   // boîte en carton couchée, 378 × 234 × 45 mm (mesurée sur celle de Crash Team Racing)
   'ps1-multitap': { w: 378, h: 234, d: 45 },
-  // GameCube : boîtier DVD noir en Amérique du Nord et en Europe (135 × 190 × 14 mm), petit
-  // boîtier transparent au Japon (106 × 148 × 16 mm : 147 × 105 × 15 mm d'après le fabricant
-  // japonais de protections 3A, 149 × 107 × 17 mm d'après Wikipédia). Boîtier provisoire, à
-  // refaire d'après de vraies photos
+  // GameCube : boîtier DVD noir en Amérique du Nord et en Europe (135 × 190 × 14 mm) ; au Japon,
+  // petit boîtier en plastique glissé dans un étui en carton imprimé (106 × 148 × 16 mm : 147 × 105
+  // × 15 mm d'après le fabricant japonais de protections 3A, 149 × 107 × 17 mm d'après Wikipédia ;
+  // épaisseur ≈ 1/9 de la hauteur sur la photo d'une collection japonaise complète)
   gc: { w: 135, h: 190, d: 14 },
   'gc-jp': { w: 106, h: 148, d: 16 },
 };
@@ -103,6 +103,10 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   const spot = useRef(pulled.source);
   const kind = spineKind(pulled.release.platform.short_name) ?? 'ps1';
   const pack = isMultitapPack(pulled.release.platform.short_name, pulled.release.edition_type, pulled.release.edition_name);
+  // Le pack avec Multitap est rangé debout sur l'étagère (plus haut que large, sa grande tranche
+  // devant : styles.css, .spine-ps1.is-multitap) : sorti, il se tourne dans le sens de lecture ;
+  // rangé, il se remet debout
+  const upright = pack && !pulled.fromCover;
   const format = pack ? 'ps1-multitap' : kind === 'ps1' ? (pulled.release.zone === 'NTSC-U' ? 'ps1-us' : pulled.release.zone === 'NTSC-J' ? 'ps1-jp' : 'ps1-pal')
     : kind === 'ps2' ? ps2Format(pulled.release.zone)
       : kind === 'nes' ? (pulled.release.zone === 'NTSC-J' ? 'nes-jp' : 'nes')
@@ -140,8 +144,9 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
     const { from } = pulled;
     const dx = from.left + from.width / 2 - window.innerWidth / 2;
     const dy = from.top + from.height / 2 - window.innerHeight * 0.4;
-    const s = pulled.fromCover ? from.width / w : from.height / h;
-    const start = pulled.fromCover ? 0 : 90;
+    // Debout, la tranche visible sur l'étagère est la grande (sa hauteur y est la largeur w)
+    const s = pulled.fromCover ? from.width / w : from.height / (upright ? w : h);
+    const start = pulled.fromCover || upright ? 0 : 90;
     const reach = pulled.fromCover ? 0.15 : 0.4;
     // Un seul mouvement continu, calculé image par image (pas d'étapes qui marquent un
     // temps d'arrêt) : le jeu glisse hors de l'étagère vers soi, tranche en avant, et
@@ -156,7 +161,11 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
       const scale = s * (1 + reach * pull) * (1 - travel) + travel;
       const lift = Math.sin(Math.PI * travel) * 28;
       const angle = start + (24 - start) * smooth(0.2, 1, t);
-      frames.push({ transform: `translate(${(dx * (1 - travel)).toFixed(1)}px, ${(dy * (1 - travel) - lift).toFixed(1)}px) scale(${scale.toFixed(4)}) rotateY(${angle.toFixed(2)}deg)`, offset: t });
+      // Debout : le dessus de la boîte (sa grande tranche) face à soi, en hauteur (rotateX, rotateZ),
+      // qui se redresse en chemin jusqu'au sens de lecture
+      const stand = upright ? 1 - smooth(0.12, 0.85, t) : 0;
+      const tumble = upright ? ` rotateZ(${(90 * stand).toFixed(2)}deg) rotateX(${(-90 * stand).toFixed(2)}deg)` : '';
+      frames.push({ transform: `translate(${(dx * (1 - travel)).toFixed(1)}px, ${(dy * (1 - travel) - lift).toFixed(1)}px) scale(${scale.toFixed(4)}) rotateY(${angle.toFixed(2)}deg)${tumble}`, offset: t });
     }
     return frames;
   }
@@ -269,10 +278,18 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
               {/* Nintendo 64 (Europe, Amérique) : le nom de la console en grand, en blanc, sur le long
                   côté du dessus (texte simple, à la place du logo) */}
               {format === 'n64' && <span className="cv-edge-label">NINTENDO 64</span>}
-              {/* Pack avec Multitap : l'illustration continue sur les côtés, et l'adaptateur nommé (texte simple) */}
+              {/* Pack avec Multitap : sa grande tranche, celle qu'on voit quand il est rangé debout sur
+                  l'étagère (la même que sur l'étagère, tournée d'un quart de tour sur ce côté) */}
+              {pack && (
+                <span className="cv-long-spine" style={{ width: d, height: w - 2 * round, ['--spine-w' as string]: `${d}px` } as CSSProperties}>
+                  <SpineFace release={pulled.release} region={region} />
+                </span>
+              )}
+            </div>
+            <div className="cv-face cv-edge cv-bottom" style={face({ width: w - 2 * round, left: round, height: d, top: (h - d) / 2, transform: `rotateX(-90deg) translateZ(${h / 2}px)` })}>
+              {/* Pack avec Multitap : l'illustration continue sur ce côté, et l'adaptateur nommé (texte simple) */}
               {pack && <span className="cv-edge-label">+ Multi Tap</span>}
             </div>
-            <div className="cv-face cv-edge cv-bottom" style={face({ width: w - 2 * round, left: round, height: d, top: (h - d) / 2, transform: `rotateX(-90deg) translateZ(${h / 2}px)` })} />
             {round > 0 && cornerFacets(w, h, round).map((c, i) => (
               <div key={i} className="cv-face cv-round" style={face({ width: facet, height: d, left: (w - facet) / 2, top: (h - d) / 2,
                 transform: `translate(${c.x}px, ${c.y}px) rotateZ(${c.angle}deg) rotateX(90deg) translateZ(${round * Math.cos(Math.PI / 8)}px)` })} />

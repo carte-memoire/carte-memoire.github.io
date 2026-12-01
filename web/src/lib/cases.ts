@@ -24,14 +24,20 @@ export type BoxFormat = Exclude<CaseFormat, 'free'>;
 // protections japonais ; scans 1,57) ; pack PlayStation avec Multitap : grande boîte
 // en carton couchée, 378 × 234 mm (mesurée sur celle de Crash Team Racing) ; GameCube : le
 // boîtier DVD en Amérique du Nord et en Europe (mêmes protections de collectionneurs que la PS2 et
-// la Wii ; boîtiers de rechange 135 × 190 × 14 mm), et au Japon un petit boîtier transparent,
-// 106 × 148 mm (147 × 105 × 15 mm d'après le fabricant japonais de protections 3A, 149 × 107 × 17
+// la Wii ; boîtiers de rechange 135 × 190 × 14 mm), et au Japon un petit boîtier glissé dans un
+// étui en carton, 106 × 148 mm (147 × 105 × 15 mm d'après le fabricant japonais de protections 3A, 149 × 107 × 17
 // mm d'après Wikipédia) ; les scans des trois régions ont le même rapport, 0,71 à 0,72
-export const CASE_RATIO: Record<BoxFormat, number> = {
-  cd: 1, dvd: 135 / 190, carton: 127 / 178, 'carton-jp': 142 / 98, 'carton-snes': 179 / 127, 'carton-sfc': 105 / 190,
-  'carton-gb': 1, 'carton-gb-jp': 98 / 114, disquette: 88 / 98, 'boitier-md': 133 / 187, 'carton-n64-jp': 127 / 179, 'carton-gba-jp': 137 / 87,
-  'carton-multitap': 378 / 234, 'boitier-gc-jp': 106 / 148,
+// Le recto en millimètres, largeur × hauteur, dans le sens où il se lit (boîtier CD : la face
+// sans la charnière, carrée comme sa jaquette, à la hauteur d'un boîtier PAL)
+export const BOX_MM: Record<BoxFormat, { w: number; h: number }> = {
+  cd: { w: 130, h: 130 }, dvd: { w: 135, h: 190 }, carton: { w: 127, h: 178 }, 'carton-jp': { w: 142, h: 98 },
+  'carton-snes': { w: 179, h: 127 }, 'carton-sfc': { w: 105, h: 190 }, 'carton-gb': { w: 125, h: 125 }, 'carton-gb-jp': { w: 98, h: 114 },
+  disquette: { w: 88, h: 98 }, 'boitier-md': { w: 133, h: 187 }, 'carton-n64-jp': { w: 127, h: 179 }, 'carton-gba-jp': { w: 137, h: 87 },
+  'carton-multitap': { w: 378, h: 234 }, 'boitier-gc-jp': { w: 106, h: 148 },
 };
+export const CASE_RATIO = Object.fromEntries(
+  (Object.entries(BOX_MM) as [BoxFormat, { w: number; h: number }][]).map(([format, { w, h }]) => [format, w / h]),
+) as Record<BoxFormat, number>;
 
 interface ConsoleTraits {
   box: BoxFormat;
@@ -68,7 +74,7 @@ const CONSOLE_TRAITS: Record<string, ConsoleTraits> = {
   // Nintendo 64 : la boîte en carton couchée de la Super Nintendo (Amérique du Nord, Europe), debout
   // au Japon ; cartouche
   N64: { box: 'carton-snes', boxJapan: 'carton-n64-jp', cartridge: true },
-  // GameCube : boîtier DVD noir (Amérique du Nord, Europe), petit boîtier transparent au Japon ; le
+  // GameCube : boîtier DVD noir (Amérique du Nord, Europe), petit étui en carton au Japon ; le
   // mini-DVD de 8 cm
   GC: { box: 'dvd', boxJapan: 'boitier-gc-jp' },
 };
@@ -98,6 +104,25 @@ export function isMultitapPack(platform?: string | null, editionType?: string | 
   return platform === 'PS1' && editionType === 'bundle' && /multi\s*-?\s*tap/i.test(editionName ?? '');
 }
 export const MULTITAP_PLACES = 3;
+
+// La boîte telle qu'elle est posée, de face et dans le sens de lecture, dans l'exposition de Ma
+// collection : ses vraies dimensions (en mm). Collector, bundle ou console inconnue (`format`
+// null) : la boîte n'est pas connue, elle a la largeur du boîtier habituel de la console et la
+// forme de son image.
+export interface ExhibitBox { format: BoxFormat | null; w: number; h: number }
+export function exhibitBox(platform?: string | null, editionType?: string | null, zone?: string | null, editionName?: string | null): ExhibitBox {
+  const standard = platformCase(platform, zone);
+  const format = isMultitapPack(platform, editionType, editionName) ? 'carton-multitap'
+    : editionType === 'collector' || editionType === 'bundle' ? null : standard;
+  const { w, h } = BOX_MM[format ?? standard ?? 'dvd'];
+  return { format, w, h };
+}
+
+// Le nombre de colonnes de la grille de l'exposition que prend une boîte (colonnes de
+// EXHIBIT_TRACK mm, espace de EXHIBIT_GAP mm avec la suivante compris : styles.css, .is-to-scale)
+export const EXHIBIT_TRACK = 5;
+export const EXHIBIT_GAP = 14;
+export const exhibitSpan = (box: ExhibitBox): number => Math.ceil((box.w + EXHIBIT_GAP) / EXHIBIT_TRACK);
 
 // Une édition collector ou un bundle n'a pas forcément le boîtier standard : sans cadre (sauf
 // les packs avec Multitap, tous dans la même boîte)

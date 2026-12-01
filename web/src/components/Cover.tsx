@@ -4,7 +4,7 @@ import { coverUrl } from '../lib/supabase';
 import type { StandIn } from '../lib/images';
 import { prefersReducedMotion } from '../lib/motion';
 import type { ReleaseImage } from '../lib/types';
-import { CASE_RATIO, platformCase } from '../lib/cases';
+import { CASE_RATIO, platformCase, type BoxFormat } from '../lib/cases';
 import { tr } from '../lib/i18n';
 
 // Forme du cadre, sans jamais de bandes autour de la jaquette :
@@ -15,11 +15,17 @@ import { tr } from '../lib/i18n';
 //   d'une console ont ainsi le même format, sur la fiche comme dans le boîtier 3D ;
 // - celle de l'image elle-même quand elle s'en écarte nettement (collector, boîte en
 //   carton, jaquette avec son bandeau…) ou que la console n'est pas connue.
+// Boîte imposée (`forced` : l'exposition de Ma collection, où chaque boîte a ses vraies
+// dimensions) : le cadre garde toujours sa forme ; une image trop différente la remplit en
+// étant rognée (`crop`), une image imprimée de côté (Super Famicom de Square…) est redressée
+// d'un quart de tour (`sideways`).
 const CLOSE_TO_CASE = 0.2;
-function frameOf(platform: string | null | undefined, zone: string | null | undefined, natural: number | null): { ratio: number; fill: boolean } {
-  const box = platformCase(platform, zone);
+const nearly = (a: number, b: number) => Math.abs(a / b - 1) <= CLOSE_TO_CASE;
+function frameOf(platform: string | null | undefined, zone: string | null | undefined, natural: number | null, forced?: BoxFormat | null): { ratio: number; fill: boolean; crop?: boolean; sideways?: boolean } {
+  const box = forced ?? platformCase(platform, zone);
   const base = box ? CASE_RATIO[box] : null;
-  if (base && natural && Math.abs(natural / base - 1) <= CLOSE_TO_CASE) return { ratio: base, fill: true };
+  if (base && natural && nearly(natural, base)) return { ratio: base, fill: true };
+  if (base && forced) return { ratio: base, fill: false, crop: !!natural && !nearly(1 / natural, base), sideways: !!natural && nearly(1 / natural, base) };
   return { ratio: natural ?? base ?? 1, fill: false };
 }
 
@@ -65,7 +71,7 @@ export function CameraIcon({ size = 18 }: { size?: number }) {
   );
 }
 
-export function Cover({ images, title, size = 'medium', standIn, platform, zone, zoomable = false, onOpen, onPropose }: {
+export function Cover({ images, title, size = 'medium', standIn, platform, zone, box, zoomable = false, onOpen, onPropose }: {
   images: ReleaseImage[];
   title: string;
   size?: 'small' | 'medium' | 'large';
@@ -73,6 +79,8 @@ export function Cover({ images, title, size = 'medium', standIn, platform, zone,
   // Console de la version (PS1, PS2…), si on la connaît, et sa zone (boîte Famicom en largeur)
   platform?: string | null;
   zone?: string | null;
+  // Boîte connue, imposée au cadre (exposition de Ma collection, à l'échelle)
+  box?: BoxFormat | null;
   zoomable?: boolean;
   // Au clic, à la place de l'agrandissement : la fiche y montre le boîtier en 3D (CaseViewer)
   onOpen?: (cover: HTMLElement) => void;
@@ -89,9 +97,9 @@ export function Cover({ images, title, size = 'medium', standIn, platform, zone,
     const { naturalWidth: w, naturalHeight: h } = event.currentTarget;
     if (w && h) setNatural(w / h);
   };
-  const frame = frameOf(platform, zone, natural);
+  const frame = frameOf(platform, zone, natural, box);
   // Cadre en largeur (boîte Famicom) : moins haut, l'emplacement vide y est plus ramassé
-  const className = `cover cover-${size}${frame.fill ? ' cover-fill' : ''}${frame.ratio > 1.15 ? ' cover-wide' : ''}`;
+  const className = `cover cover-${size}${frame.fill ? ' cover-fill' : ''}${frame.crop ? ' cover-crop' : ''}${frame.sideways ? ' cover-sideways' : ''}${frame.ratio > 1.15 ? ' cover-wide' : ''}`;
   const style: CSSProperties = { aspectRatio: String(frame.ratio) };
   const front = images.find((i) => i.type === 'front');
   if (!front && standIn) {
