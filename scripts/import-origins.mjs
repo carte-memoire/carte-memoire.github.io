@@ -74,13 +74,20 @@ console.log(`Lecture des jeux ${CONSOLE.code} et de leurs studios…`);
 const api = publicApi(readEnv());
 const [platform] = await api(`platform?select=id&short_name=eq.${CONSOLE.code}`);
 // Avant l'envoi de la migration game_origin, la colonne origin_country n'existe pas encore
-const fields = 'id,title,wikidata_id,game_developer(company(id,name,wikidata_id,country)),game_genre(genre(families)),release!inner(platform_id)';
+const fields = 'id,title,wikidata_id,game_developer(company(id,name,wikidata_id,country)),game_genre(genre(families))';
 const withOrigin = await api(`game?select=origin_country&limit=1`).then(() => true, () => false);
-const games = [];
+// Les numéros des jeux de la console d'abord, puis les jeux par paquets : une jointure sur
+// toutes les versions dépasse parfois le délai de la base en ligne (erreur 500)
+const gameIds = new Set();
 for (let offset = 0; ; offset += 1000) {
-  const page = await api(`game?select=${fields}${withOrigin ? ',origin_country' : ''}&release.platform_id=eq.${platform.id}&order=id&limit=1000&offset=${offset}`);
-  games.push(...page);
+  const page = await api(`release?select=game_id&platform_id=eq.${platform.id}&order=id&limit=1000&offset=${offset}`);
+  for (const r of page) gameIds.add(r.game_id);
   if (page.length < 1000) break;
+}
+const ids = [...gameIds].sort((a, b) => a - b);
+const games = [];
+for (let i = 0; i < ids.length; i += 150) {
+  games.push(...await api(`game?select=${fields}${withOrigin ? ',origin_country' : ''}&id=in.(${ids.slice(i, i + 150).join(',')})&order=id`));
 }
 const companies = new Map();
 for (const g of games) for (const d of g.game_developer) companies.set(d.company.id, d.company);

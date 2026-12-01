@@ -70,8 +70,9 @@ export function parseName(name, { unlicensed = false } = {}) {
   const tags = [...name.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]);
   if (FAN_TRANSLATION.test(name) || tags.some((t) => EXCLUDED.test(t) || (!unlicensed && UNLICENSED.test(t)))) return null;
   let base = name.replace(/\s*\(.*$/, '').replace(/_/g, ' ').trim();
-  const article = /^(.*), (The|A|An)$/.exec(base); // « Legend of Dragoon, The »
-  if (article) base = `${article[2]} ${article[1]}`;
+  // « Legend of Dragoon, The », et avant un sous-titre « Legend of Zelda, The - Twilight Princess »
+  const article = /^(.*?), (The|A|An)( - .*)?$/.exec(base);
+  if (article) base = `${article[2]} ${article[1]}${article[3] ?? ''}`;
   const places = (tags[0] ?? '').split(/,\s*/);
   const zones = new Set();
   if (places.some((p) => PAL.includes(p))) zones.add('PAL');
