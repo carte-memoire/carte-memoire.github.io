@@ -1527,5 +1527,19 @@ await ok('nettoyage (échanges)', (async () => {
   await db.query(`delete from public.collection_item where profile_id in ($1, $2)`, [VENDEUR, CHERCHEUR]);
 })());
 
+console.log('\nExemplaires : rangement, prêt, contenu en plus, progression ; recherchés : priorité, prix maximum');
+const [vDet1, vDet2] = (await val(`select id from public.release order by id desc limit 2`)).map((r) => r.id);
+await ok('un exemplaire rangé, prêté, avec un poster, terminé', en(VENDEUR, `insert into public.collection_item (release_id, storage_location, loaned_to, extras, play_status)
+  values ($1, 'Meuble salon', 'Paul', array['poster', 'registration_card'], 'finished')`, [vDet1]));
+await ok('un jeu recherché en priorité haute, 30 € au plus', en(VENDEUR, `insert into public.collection_item (release_id, status, wanted_priority, max_price) values ($1, 'wanted', 1, 30)`, [vDet2]));
+await ko('un rangement pour un jeu recherché : refusé', en(VENDEUR, `insert into public.collection_item (release_id, status, storage_location) values ($1, 'wanted', 'Carton')`, [vDet2]), 'collection_item_owned_details');
+await ko('une priorité pour un exemplaire possédé : refusée', en(VENDEUR, `insert into public.collection_item (release_id, wanted_priority) values ($1, 2)`, [vDet1]), 'collection_item_wanted_details');
+await ko('un contenu en plus inconnu : refusé', en(VENDEUR, `insert into public.collection_item (release_id, extras) values ($1, array['figurine'])`, [vDet1]), 'collection_item_extras_known');
+await ko('une priorité de 4 : refusée', en(VENDEUR, `insert into public.collection_item (release_id, status, wanted_priority) values ($1, 'wanted', 4)`, [vDet2]), 'collection_item_wanted_priority_range');
+await ko('un rangement de 61 caractères : refusé', en(VENDEUR, `insert into public.collection_item (release_id, storage_location) values ($1, repeat('x', 61))`, [vDet1]), 'collection_item_storage_location_length');
+await egal('la page publique ne montre ni le rangement ni le prêt', en(null, `select storage_location from public.public_collection('Vendeur')`).then(() => 'lisible', (e) => (/does not exist/.test(e.message) ? 'absent' : e.message)), 'absent');
+await egal('un autre membre ne lit pas ces exemplaires', lignes(en(CHERCHEUR, `select count(*)::int as n from public.collection_item where profile_id = $1`, [VENDEUR])), [{ n: 0 }]);
+await ok('nettoyage (détails)', db.query(`delete from public.collection_item where profile_id = $1`, [VENDEUR]));
+
 console.log(echecs ? `\n${echecs} test(s) en échec` : '\nTous les tests passent');
 process.exit(echecs ? 1 : 0);

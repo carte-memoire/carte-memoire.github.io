@@ -3545,3 +3545,10 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .share-card-theme:hover { color: var(--text); border-color: var(--cross); }
 .share-card-theme.is-active { color: var(--text); border-color: var(--triangle); }
 .share-card-theme:focus-visible { outline: 2px solid var(--triangle); outline-offset: 2px; }
+
+/* Exemplaire : rangement, prêt, contenu en plus, progression (repliés tant qu'ils ne servent pas) */
+.item-more { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-direction: column; gap: 12px; }
+.item-more > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-2); }
+.item-more > summary:hover { color: var(--text); }
+.item-more:not([open]) { gap: 0; }
+.block-loan { color: var(--circle); }

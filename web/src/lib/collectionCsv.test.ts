@@ -73,11 +73,17 @@ describe('parseRow', () => {
 
 describe('toInsert', () => {
   it('ne garde pas les détails d’un exemplaire pour un jeu recherché', () => {
-    const values = parseRow(['', 'recherché', 'Titre', '', '', '', '', '', 'Bon état', 'oui', '', '', '', '', '', '10', '', '', 'note'], mapColumns(EXPORT_HEADERS), 2).values;
+    const values = parseRow(['', 'recherché', 'Titre', '', '', '', '', '', 'Bon état', 'oui', '', '', '', '', '', '10', '', '', 'note', 'Carton 3', 'Paul', 'Poster', 'Terminé', 'Haute', '30'], mapColumns(EXPORT_HEADERS), 2).values;
     expect(toInsert(values, 42)).toEqual({
       release_id: 42, status: 'wanted', condition: null, has_box: null, has_manual: null, has_media: null, has_spine_card: null,
       acquisition: null, purchase_place: null, purchase_price: null, purchase_date: null, trade_status: null, notes: 'note',
+      storage_location: null, loaned_to: null, extras: null, play_status: null, wanted_priority: 1, max_price: 30,
     });
+  });
+  it('lit le rangement, le prêt, le contenu en plus et la progression d’un exemplaire', () => {
+    const values = parseRow(['', 'possédé', 'Titre', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Meuble salon', 'Paul', "Poster, carte d'enregistrement", 'Fini à 100 %', 'Haute', '30'], mapColumns(EXPORT_HEADERS), 2);
+    expect(toInsert(values.values, 7)).toMatchObject({ storage_location: 'Meuble salon', loaned_to: 'Paul', extras: ['poster', 'registration_card'], play_status: 'completed', wanted_priority: null, max_price: null });
+    expect(values.warnings).toEqual([]);
   });
 });
 

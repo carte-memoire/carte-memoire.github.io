@@ -1,5 +1,5 @@
 import { hasBlackLabel } from './cases';
-import type { AcquisitionType, DatePrecision, EditionType, GenreFamily, ItemCondition, Release, ReportKind, TradeStatus, Zone } from './types';
+import type { AcquisitionType, DatePrecision, EditionType, GenreFamily, ItemCondition, Release, ReportKind, TradeStatus, Zone, Extra, PlayStatus } from './types';
 import { tr, locale, lang } from './i18n';
 
 export const ZONES: { value: Zone; label: string }[] = [
@@ -84,6 +84,46 @@ export const TRADE_STATUSES: { value: TradeStatus; label: string }[] = [
 
 export function tradeStatusLabel(value: TradeStatus | null): string {
   return TRADE_STATUSES.find((t) => t.value === value)?.label ?? '';
+}
+
+// Ce que la boîte contient en plus de la boîte, la notice et le jeu
+export const EXTRAS: { value: Extra; label: string }[] = [
+  { value: 'poster', label: tr('Poster') },
+  { value: 'registration_card', label: tr("Carte d'enregistrement") },
+  { value: 'inserts', label: tr('Publicités, catalogue') },
+  { value: 'stickers', label: tr('Autocollants') },
+  { value: 'map', label: tr('Carte du jeu') },
+  { value: 'soundtrack', label: tr('Bande-son') },
+  { value: 'outer_box', label: tr('Fourreau') },
+  { value: 'reversible_cover', label: tr('Jaquette réversible') },
+  { value: 'other', label: tr('Autre') },
+];
+
+export function extrasLabel(extras: Extra[] | null): string {
+  return (extras ?? []).map((e) => EXTRAS.find((x) => x.value === e)?.label ?? e).join(', ');
+}
+
+// Où on en est dans le jeu
+export const PLAY_STATUSES: { value: PlayStatus; label: string }[] = [
+  { value: 'unplayed', label: tr('Pas joué') },
+  { value: 'playing', label: tr('En cours') },
+  { value: 'finished', label: tr('Terminé') },
+  { value: 'completed', label: tr('Fini à 100 %') },
+];
+
+export function playStatusLabel(value: PlayStatus | null): string {
+  return PLAY_STATUSES.find((p) => p.value === value)?.label ?? '';
+}
+
+// Jeu recherché : sa priorité
+export const PRIORITIES: { value: string; label: string }[] = [
+  { value: '1', label: tr('Haute') },
+  { value: '2', label: tr('Moyenne') },
+  { value: '3', label: tr('Basse') },
+];
+
+export function priorityLabel(value: number | null): string {
+  return PRIORITIES.find((p) => p.value === String(value))?.label ?? '';
 }
 
 export const LANGUAGES: { value: string; label: string }[] = [

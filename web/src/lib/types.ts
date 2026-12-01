@@ -7,6 +7,8 @@ export type ItemStatus = 'owned' | 'wanted';
 export type ItemCondition = 'sealed' | 'resealed' | 'like_new' | 'very_good' | 'good' | 'fair' | 'poor';
 export type AcquisitionType = 'new' | 'used' | 'gift' | 'trade';
 export type TradeStatus = 'for_trade' | 'for_sale';
+export type PlayStatus = 'unplayed' | 'playing' | 'finished' | 'completed';
+export type Extra = 'poster' | 'registration_card' | 'inserts' | 'stickers' | 'map' | 'soundtrack' | 'outer_box' | 'reversible_cover' | 'other';
 export type ImageType = 'front' | 'back' | 'spine' | 'disc' | 'manual' | 'screenshot';
 export type UserRole = 'member' | 'moderator' | 'admin';
 export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
@@ -131,6 +133,14 @@ export interface CollectionItem {
   trade_status: TradeStatus | null;
   // Place sur l'étagère, choisie par le collectionneur (null : pas encore placé)
   shelf_position: number | null;
+  // Possédé : où il est rangé, à qui il est prêté, ce que la boîte contient en plus, où on en
+  // est dans le jeu ; recherché : priorité (1 haute à 3 basse) et prix maximum. Tout est privé.
+  storage_location: string | null;
+  loaned_to: string | null;
+  extras: Extra[] | null;
+  play_status: PlayStatus | null;
+  wanted_priority: number | null;
+  max_price: number | null;
   release: {
     id: number;
     zone: Zone | null;

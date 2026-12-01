@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { ACQUISITIONS, CONDITIONS, TRADE_STATUSES, zoneOrderFrom } from '../lib/format';
+import { ACQUISITIONS, CONDITIONS, TRADE_STATUSES, zoneOrderFrom, EXTRAS, PLAY_STATUSES, PRIORITIES } from '../lib/format';
 import { preferredZone } from '../lib/preferences';
 import { errorMessage } from '../lib/errors';
 import { RELEASE_FIELDS } from '../lib/queries';
 import { standInFor } from '../lib/images';
-import type { AcquisitionType, CollectionItem, ItemCondition, ItemStatus, Release, SearchResult, TradeStatus } from '../lib/types';
+import type { AcquisitionType, CollectionItem, ItemCondition, ItemStatus, Release, SearchResult, TradeStatus, Extra, PlayStatus } from '../lib/types';
 import { Dialog } from './Dialog';
 import { GameSearch } from './GameSearch';
 import { Cover } from './Cover';
@@ -156,6 +156,23 @@ function ItemForm({ release, item, onBack, onSaved, onRemoved }: {
   const [hasSpineCard, setHasSpineCard] = useState(item?.has_spine_card ?? false);
   const [today] = useState(() => new Date().toISOString().slice(0, 10)); // date d'achat : pas dans le futur
   const [tradeStatus, setTradeStatus] = useState<TradeStatus | ''>(item?.trade_status ?? '');
+  const [location, setLocation] = useState(item?.storage_location ?? '');
+  const [loanedTo, setLoanedTo] = useState(item?.loaned_to ?? '');
+  const [extras, setExtras] = useState<Extra[]>(item?.extras ?? []);
+  const [playStatus, setPlayStatus] = useState<PlayStatus | ''>(item?.play_status ?? '');
+  const [priority, setPriority] = useState(item?.wanted_priority ? String(item.wanted_priority) : '');
+  const [maxPrice, setMaxPrice] = useState(item?.max_price?.toString() ?? '');
+  // Les rangements déjà utilisés, proposés en tapant (« Meuble salon », « Carton 3 »…)
+  const [locations, setLocations] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    supabase.from('collection_item').select('storage_location').not('storage_location', 'is', null).limit(1000)
+      .then(({ data }) => {
+        if (active) setLocations([...new Set(((data ?? []) as { storage_location: string }[]).map((d) => d.storage_location))].sort((a, b) => a.localeCompare(b, 'fr')));
+      });
+    return () => { active = false; };
+  }, []);
+  const moreDetails = Boolean(item?.storage_location || item?.loaned_to || item?.extras?.length || item?.play_status);
   // La spine card (bande sur la tranche) n'existe que sur les boîtes japonaises
   // La spine card (bande cartonnée des boîtes japonaises) : jeux sur disque seulement
   const spineCard = release.zone === 'NTSC-J' && consoleHasSpineCard(release.platform.short_name);
@@ -182,6 +199,10 @@ function ItemForm({ release, item, onBack, onSaved, onRemoved }: {
     if (priceValue !== null && (Number.isNaN(priceValue) || priceValue < 0 || priceValue > 99999)) {
       return setError(tr('Prix invalide.'));
     }
+    const maxValue = maxPrice.trim() === '' ? null : Number(maxPrice.replace(',', '.'));
+    if (maxValue !== null && (Number.isNaN(maxValue) || maxValue < 0 || maxValue > 99999)) {
+      return setError(tr('Prix maximum invalide.'));
+    }
     setSaving(true);
     setError('');
     const owned = status === 'owned';
@@ -198,6 +219,12 @@ function ItemForm({ release, item, onBack, onSaved, onRemoved }: {
       purchase_place: owned && place.trim() ? place.trim() : null,
       has_spine_card: owned && spineCard ? hasSpineCard : null,
       trade_status: owned && tradeStatus ? tradeStatus : null,
+      storage_location: owned && location.trim() ? location.trim().slice(0, 60) : null,
+      loaned_to: owned && loanedTo.trim() ? loanedTo.trim().slice(0, 60) : null,
+      extras: owned && extras.length ? extras : null,
+      play_status: owned && playStatus ? playStatus : null,
+      wanted_priority: !owned && priority ? Number(priority) : null,
+      max_price: owned ? null : maxValue,
       notes: notes.trim() || null,
     };
     const { error } = item
@@ -291,6 +318,45 @@ function ItemForm({ release, item, onBack, onSaved, onRemoved }: {
       {status === 'owned' && (
         <PillChoice legend={tr('Cet exemplaire')} name="trade" value={tradeStatus} options={TRADE_STATUSES} emptyLabel={tr('Je le garde')}
           onChange={(v) => setTradeStatus(v as TradeStatus | '')} />
+      )}
+
+      {/* Pour les grosses collections : repliés tant qu'ils ne servent pas */}
+      {status === 'owned' && (
+        <details className="item-more" open={moreDetails}>
+          <summary>{tr('Rangement, prêt, contenu en plus, progression')}</summary>
+          <div className="row">
+            <label className="field">
+              <span className="field-label">{tr('Rangé où ?')}</span>
+              <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder={tr('Meuble salon, carton 3…')} maxLength={60} list="item-locations" />
+              <datalist id="item-locations">{locations.map((l) => <option key={l} value={l} />)}</datalist>
+            </label>
+            <label className="field">
+              <span className="field-label">{tr('Prêté à')}</span>
+              <input value={loanedTo} onChange={(e) => setLoanedTo(e.target.value)} placeholder={tr('Personne')} maxLength={60} />
+            </label>
+          </div>
+          <fieldset className="checks">
+            <legend className="field-label">{tr('En plus dans la boîte')}</legend>
+            {EXTRAS.map((x) => (
+              <label key={x.value}>
+                <input type="checkbox" checked={extras.includes(x.value)}
+                  onChange={(e) => setExtras((all) => (e.target.checked ? [...all, x.value] : all.filter((v) => v !== x.value)))} />{' '}{x.label}
+              </label>
+            ))}
+          </fieldset>
+          <PillChoice legend={tr('Progression')} name="play" value={playStatus} options={PLAY_STATUSES} onChange={(v) => setPlayStatus(v as PlayStatus | '')} />
+        </details>
+      )}
+
+      {/* Jeu recherché : sa priorité, et le prix au-delà duquel on ne l'achète pas */}
+      {status === 'wanted' && (
+        <div className="row">
+          <PillChoice legend={tr('Priorité')} name="priority" value={priority} options={PRIORITIES} onChange={setPriority} />
+          <label className="field">
+            <span className="field-label">{tr('Prix maximum (€)')}</span>
+            <input type="text" inputMode="decimal" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} placeholder="30,00" maxLength={10} />
+          </label>
+        </div>
       )}
 
       <label className="field">

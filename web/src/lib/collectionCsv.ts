@@ -1,9 +1,9 @@
 // Export et import d'une collection au format CSV : colonnes, reconnaissance des
 // en-têtes (« Code », « Titre », « État »… quel que soit le tableur d'origine)
 // et lecture des valeurs (« Très bon état », « oui », « 15,00 € », « 12/05/2024 »…).
-import { CONDITIONS, acquisitionLabel, conditionLabel, editionLabel, searchKey, tradeStatusLabel } from './format';
+import { CONDITIONS, EXTRAS, PLAY_STATUSES, acquisitionLabel, conditionLabel, editionLabel, extrasLabel, playStatusLabel, priorityLabel, searchKey, tradeStatusLabel } from './format';
 import { normalizeBarcode } from './barcode';
-import type { AcquisitionType, CollectionItem, ItemCondition, ItemStatus, TradeStatus, Zone } from './types';
+import type { AcquisitionType, CollectionItem, ItemCondition, ItemStatus, TradeStatus, Zone, Extra, PlayStatus } from './types';
 
 
 // ---------------------------------------------------------------------
@@ -12,6 +12,7 @@ import type { AcquisitionType, CollectionItem, ItemCondition, ItemStatus, TradeS
 export const EXPORT_HEADERS = [
   'id_version', 'statut', 'titre', 'jeu', 'console', 'zone', 'edition', 'code_produit', 'etat',
   'boite', 'notice', 'disque', 'spine_card', 'obtenu', 'lieu_achat', 'prix_achat', 'date_achat', 'echange', 'notes',
+  'rangement', 'prete_a', 'en_plus', 'progression', 'priorite', 'prix_max',
 ];
 
 const yesNo = (value: boolean | null) => (value === null ? '' : value ? 'oui' : 'non');
@@ -25,15 +26,17 @@ export function itemToRow(item: CollectionItem): string[] {
     yesNo(item.has_box), yesNo(item.has_manual), yesNo(item.has_media), yesNo(item.has_spine_card),
     acquisitionLabel(item.acquisition), item.purchase_place ?? '', price(item.purchase_price), item.purchase_date ?? '',
     tradeStatusLabel(item.trade_status), item.notes ?? '',
+    item.storage_location ?? '', item.loaned_to ?? '', extrasLabel(item.extras), playStatusLabel(item.play_status),
+    priorityLabel(item.wanted_priority), price(item.max_price),
   ];
 }
 
 // Modèle à remplir pour qui part de zéro
 export const TEMPLATE_ROWS = [
   EXPORT_HEADERS,
-  ['', 'possédé', 'Final Fantasy VII', '', 'PS1', 'PAL', 'Black Label', 'SCES-00867', 'Très bon état', 'oui', 'oui', 'oui', '', "Acheté d'occasion", 'Brocante', '15,00', '2024-05-12', '', 'Disque 2 un peu rayé'],
-  ['', 'possédé', 'Crash Bandicoot', '', 'PS1', 'PAL', 'Platinum', '', 'Bon état', 'oui', 'oui', 'oui', '', '', '', '', '', 'À échanger', ''],
-  ['', 'recherché', 'Vagrant Story', '', 'PS1', 'PAL', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+  ['', 'possédé', 'Final Fantasy VII', '', 'PS1', 'PAL', 'Black Label', 'SCES-00867', 'Très bon état', 'oui', 'oui', 'oui', '', "Acheté d'occasion", 'Brocante', '15,00', '2024-05-12', '', 'Disque 2 un peu rayé', 'Meuble salon', '', 'Poster', 'Terminé', '', ''],
+  ['', 'possédé', 'Crash Bandicoot', '', 'PS1', 'PAL', 'Platinum', '', 'Bon état', 'oui', 'oui', 'oui', '', '', '', '', '', 'À échanger', '', '', '', '', '', '', ''],
+  ['', 'recherché', 'Vagrant Story', '', 'PS1', 'PAL', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Haute', '30,00'],
 ];
 
 
@@ -43,7 +46,8 @@ export const TEMPLATE_ROWS = [
 export type Field =
   | 'release_id' | 'status' | 'title' | 'game' | 'platform' | 'zone' | 'edition' | 'code' | 'barcode' | 'completeness' | 'condition'
   | 'has_box' | 'has_manual' | 'has_media' | 'has_spine_card' | 'acquisition' | 'purchase_place'
-  | 'purchase_price' | 'purchase_date' | 'trade_status' | 'notes';
+  | 'purchase_price' | 'purchase_date' | 'trade_status' | 'notes'
+  | 'storage_location' | 'loaned_to' | 'extras' | 'play_status' | 'wanted_priority' | 'max_price';
 
 // En-têtes acceptés, sans accents ni ponctuation (« Lieu d'achat » → « lieudachat »). Ceux du
 // site, des tableurs, et des exports d'autres applications de collection (CLZ Games :
@@ -71,6 +75,12 @@ const ALIASES: Record<Field, string[]> = {
   purchase_date: ['dateachat', 'datedachat', 'date', 'purchasedate', 'datepurchased', 'purchased', 'dateacquired'],
   trade_status: ['echange', 'trade', 'avendre', 'vente', 'fortrade', 'forsale'],
   notes: ['notes', 'note', 'commentaire', 'commentaires', 'remarque', 'remarques', 'comments', 'comment'],
+  storage_location: ['rangement', 'emplacement', 'rangeou', 'location', 'storage', 'storagelocation', 'shelf'],
+  loaned_to: ['pretea', 'prete', 'pret', 'loanedto', 'loan', 'lentto'],
+  extras: ['enplus', 'contenuenplus', 'extras', 'bonus', 'goodies'],
+  play_status: ['progression', 'avancement', 'playstatus', 'completion', 'joue'],
+  wanted_priority: ['priorite', 'priority'],
+  max_price: ['prixmax', 'prixmaximum', 'maxprice', 'maximumprice'],
 };
 
 export const FIELD_LABELS: Record<Field, string> = {
@@ -78,6 +88,7 @@ export const FIELD_LABELS: Record<Field, string> = {
   edition: 'Édition', code: 'Code produit', barcode: 'Code-barres', completeness: 'Contenu', condition: 'État', has_box: 'Boîte', has_manual: 'Notice', has_media: 'Disque',
   has_spine_card: 'Spine card', acquisition: 'Obtenu', purchase_place: "Lieu d'achat", purchase_price: 'Prix',
   purchase_date: "Date d'achat", trade_status: 'Échange', notes: 'Notes',
+  storage_location: 'Rangement', loaned_to: 'Prêté à', extras: 'En plus', play_status: 'Progression', wanted_priority: 'Priorité', max_price: 'Prix maximum',
 };
 
 export type ColumnMap = Partial<Record<Field, number>>;
@@ -213,6 +224,43 @@ function parseTrade(value: string): TradeStatus | null | undefined {
   return undefined;
 }
 
+// Ce que la boîte contient en plus, séparé par des virgules (« Poster, carte d'enregistrement »)
+const EXTRA_WORDS: Record<string, Extra> = {
+  ...Object.fromEntries(EXTRAS.flatMap((x) => [[searchKey(x.label), x.value], [searchKey(x.value), x.value]])),
+  registrationcard: 'registration_card', carteenregistrement: 'registration_card', pubs: 'inserts', publicites: 'inserts', catalogue: 'inserts',
+  stickers: 'stickers', autocollant: 'stickers', map: 'map', carte: 'map', ost: 'soundtrack', cdaudio: 'soundtrack', sleeve: 'outer_box',
+  slipcover: 'outer_box', outerbox: 'outer_box', reversible: 'reversible_cover', reversiblecover: 'reversible_cover',
+};
+
+function parseExtras(value: string): Extra[] | null | undefined {
+  const parts = value.split(/[,;/+]/).map(searchKey).filter(Boolean);
+  if (!parts.length) return null;
+  const found = parts.map((k) => EXTRA_WORDS[k]);
+  return found.every(Boolean) ? [...new Set(found)] : undefined;
+}
+
+// Où on en est dans le jeu
+const PLAY_WORDS: Record<string, PlayStatus> = {
+  ...Object.fromEntries(PLAY_STATUSES.flatMap((x) => [[searchKey(x.label), x.value], [searchKey(x.value), x.value]])),
+  nonjoue: 'unplayed', jamaisjoue: 'unplayed', notplayed: 'unplayed', backlog: 'unplayed',
+  commence: 'playing', inprogress: 'playing', termine: 'finished', fini: 'finished', beaten: 'finished', finished: 'finished',
+  100: 'completed', '100pourcent': 'completed', finia100: 'completed', completed: 'completed', platine: 'completed',
+};
+
+function parsePlay(value: string): PlayStatus | null | undefined {
+  const k = searchKey(value);
+  return k ? PLAY_WORDS[k] : null;
+}
+
+function parsePriority(value: string): number | null | undefined {
+  const k = searchKey(value);
+  if (!k) return null;
+  if (['1', 'haute', 'high', 'urgent'].includes(k)) return 1;
+  if (['2', 'moyenne', 'medium', 'normale', 'normal'].includes(k)) return 2;
+  if (['3', 'basse', 'low', 'faible'].includes(k)) return 3;
+  return undefined;
+}
+
 function parseStatus(value: string): ItemStatus {
   const k = searchKey(value);
   return k.includes('recherch') || ['wanted', 'wish', 'souhait', 'manquant', 'envie', 'onorder', 'ordered', 'commande'].some((w) => k.includes(w)) ? 'wanted' : 'owned';
@@ -267,6 +315,12 @@ export interface ImportValues {
   purchase_date: string | null;
   trade_status: TradeStatus | null;
   notes: string | null;
+  storage_location: string | null;
+  loaned_to: string | null;
+  extras: Extra[] | null;
+  play_status: PlayStatus | null;
+  wanted_priority: number | null;
+  max_price: number | null;
 }
 
 export interface ImportRow {
@@ -333,6 +387,12 @@ export function parseRow(cells: string[], map: ColumnMap, line: number): ImportR
       purchase_date: read('purchase_date', parseDate),
       trade_status: read('trade_status', parseTrade) ?? extras.trade,
       notes: notes ? notes.slice(0, 500) : null,
+      storage_location: get('storage_location').slice(0, 60) || null,
+      loaned_to: get('loaned_to').slice(0, 60) || null,
+      extras: read('extras', parseExtras),
+      play_status: read('play_status', parsePlay),
+      wanted_priority: read('wanted_priority', parsePriority),
+      max_price: read('max_price', parsePrice),
     },
     warnings,
   };
@@ -355,6 +415,12 @@ export function toInsert(values: ImportValues, releaseId: number) {
     purchase_price: owned ? values.purchase_price : null,
     purchase_date: owned ? values.purchase_date : null,
     trade_status: owned ? values.trade_status : null,
+    storage_location: owned ? values.storage_location : null,
+    loaned_to: owned ? values.loaned_to : null,
+    extras: owned ? values.extras : null,
+    play_status: owned ? values.play_status : null,
+    wanted_priority: owned ? null : values.wanted_priority,
+    max_price: owned ? null : values.max_price,
     notes: values.notes,
   };
 }

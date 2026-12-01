@@ -6,7 +6,7 @@ import { COLLECTION_FIELDS } from '../lib/queries';
 import { standInFor, type CoverSource, type StandIn } from '../lib/images';
 import { exhibitBox, exhibitSpan, isMultitapPack, mediaName, MULTITAP_PLACES } from '../lib/cases';
 import {
-  acquisitionLabel, CATALOG_ZONES, CONDITIONS, conditionLabel, editionClass, editionLabel, formatNumber, formatPrice, gamePath, languagesLong, languagesShort, searchKey, TRADE_STATUSES, tradeStatusLabel, zoneLabel, boxRegionName,
+  acquisitionLabel, CATALOG_ZONES, CONDITIONS, conditionLabel, editionClass, editionLabel, formatNumber, formatPrice, gamePath, languagesLong, languagesShort, searchKey, TRADE_STATUSES, tradeStatusLabel, zoneLabel, boxRegionName, extrasLabel, playStatusLabel, priorityLabel,
 } from '../lib/format';
 import { errorMessage } from '../lib/errors';
 import { downloadCsv, toCsv } from '../lib/csv';
@@ -56,8 +56,8 @@ const FEW_ITEMS = 30;
 // Page par défaut : au-delà, le choix du nombre par page apparaît
 const FULL_PAGE = 100;
 
-type Sort = 'recent' | 'title' | 'custom' | 'release' | 'condition' | 'price' | 'purchase';
-const SORTS: { value: Sort; label: string; ownedOnly?: boolean }[] = [
+type Sort = 'recent' | 'title' | 'custom' | 'release' | 'condition' | 'price' | 'purchase' | 'priority';
+const SORTS: { value: Sort; label: string; ownedOnly?: boolean; wantedOnly?: boolean }[] = [
   { value: 'recent', label: tr('Ajoutés récemment') },
   { value: 'title', label: tr('Titre (A → Z)') },
   { value: 'custom', label: tr('Mon ordre (rangé à la main)') },
@@ -65,6 +65,7 @@ const SORTS: { value: Sort; label: string; ownedOnly?: boolean }[] = [
   { value: 'condition', label: tr("État (le meilleur d'abord)"), ownedOnly: true },
   { value: 'price', label: tr("Prix payé (le plus cher d'abord)"), ownedOnly: true },
   { value: 'purchase', label: tr("Date d'achat (la plus récente d'abord)"), ownedOnly: true },
+  { value: 'priority', label: tr("Priorité (la plus haute d'abord)"), wantedOnly: true },
 ];
 
 type Content = 'complete' | 'incomplete' | 'loose' | 'unknown';
@@ -104,7 +105,12 @@ const COMPARE: Record<Sort, ((a: CollectionItem, b: CollectionItem) => number) |
   condition: (a, b) => conditionRank(a) - conditionRank(b) || byTitle(a, b),
   price: (a, b) => (b.purchase_price ?? -1) - (a.purchase_price ?? -1) || byTitle(a, b),
   purchase: (a, b) => (b.purchase_date ?? '').localeCompare(a.purchase_date ?? '') || byTitle(a, b),
+  priority: (a, b) => (a.wanted_priority ?? 4) - (b.wanted_priority ?? 4) || byTitle(a, b),
 };
+
+// Filtre « Rangement » : un rangement, les exemplaires sans rangement, ou ceux prêtés
+const NO_LOCATION = 'aucun';
+const LENT = 'pretes';
 
 // Console d'un exemplaire (PS1, PS2…) : chaque console se range à part
 const consoleOf = (item: CollectionItem) => item.release.platform.short_name;
@@ -160,6 +166,7 @@ export function Collection() {
   const condition = params.get('etat') ?? '';
   const content = (CONTENTS.some((c) => c.value === params.get('contenu')) ? params.get('contenu') : '') as Content | '';
   const offer = params.get('echange') ?? '';
+  const storage = params.get('rangement') ?? '';
   // « Mes jeux sans jaquette » : les versions possédées qui n'ont pas encore leur propre recto
   const noCover = tab === 'owned' && params.get('jaquette') === 'manquante';
   const sortParam = params.get('tri') as Sort | null;
@@ -168,9 +175,9 @@ export function Collection() {
   // Tri par défaut : sur l'étagère, l'ordre du collectionneur s'il l'a rangée, sinon par titre
   // (comme une vraie étagère) ; les plus récents ailleurs
   const defaultSort: Sort = view === 'shelf' ? (arranged ? 'custom' : 'title') : 'recent';
-  const sort: Sort = SORTS.some((s) => s.value === sortParam && (tab === 'owned' || !s.ownedOnly)) ? sortParam! : defaultSort;
+  const sort: Sort = SORTS.some((s) => s.value === sortParam && (tab === 'owned' ? !s.wantedOnly : !s.ownedOnly)) ? sortParam! : defaultSort;
   // Filtres et tri : repliés derrière un bouton, sauf s'ils servent déjà
-  const activeFilters = [platform, zone, ...(tab === 'owned' ? [condition, content, offer] : [])].filter(Boolean).length;
+  const activeFilters = [platform, zone, ...(tab === 'owned' ? [condition, content, offer, storage] : [])].filter(Boolean).length;
   const [filtersOpen, setFiltersOpen] = useState(() => activeFilters > 0 || sort !== defaultSort);
   // Le meuble dont le réglage est ouvert (son identifiant, ou « exposition »), et le mode
   // « Ranger » (glisser les tranches au doigt, flèches du clavier)
@@ -364,15 +371,20 @@ export function Collection() {
       if (condition && (condition === UNKNOWN_CONDITION ? item.condition !== null : item.condition !== condition)) return false;
       if (content && !hasContent(item, content)) return false;
       if (offer && item.trade_status !== offer) return false;
+      if (storage === NO_LOCATION ? item.storage_location !== null : storage === LENT ? item.loaned_to === null : storage && item.storage_location !== storage) return false;
       if (noCover && hasOwnCover(item)) return false;
       return true;
     });
     const compare = COMPARE[sort];
     return compare ? [...list].sort(compare) : list;
-  }, [owned, wanted, tab, text, platform, zone, condition, content, offer, noCover, sort]);
+  }, [owned, wanted, tab, text, platform, zone, condition, content, offer, storage, noCover, sort]);
+  // Les rangements de la collection (filtre « Rangement »)
+  const locations = useMemo(() => [...new Set(owned.map((i) => i.storage_location).filter((l): l is string => Boolean(l)))]
+    .sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })), [owned]);
+  const anyLent = useMemo(() => owned.some((i) => i.loaned_to), [owned]);
 
   const total = tab === 'owned' ? owned.length : wanted.length;
-  const filtered = Boolean(text || platform || zone || (tab === 'owned' && (condition || content || offer || noCover)));
+  const filtered = Boolean(text || platform || zone || (tab === 'owned' && (condition || content || offer || storage || noCover)));
   // Les tranches ne se coupent pas en pages : les meubles montrent toute la collection
   const paged = pageSize !== 0 && view !== 'shelf';
   const pages = paged ? Math.max(1, Math.ceil(shown.length / pageSize)) : 1;
@@ -596,12 +608,23 @@ export function Collection() {
                           {TRADE_STATUSES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                         </select>
                       </label>
+                      {(locations.length > 0 || anyLent || storage) && (
+                        <label className="field">
+                          <span className="field-label">{tr('Rangement')}</span>
+                          <select value={storage} onChange={(e) => update({ rangement: e.target.value })}>
+                            <option value="">{tr('Tous')}</option>
+                            {locations.map((l) => <option key={l} value={l}>{l}</option>)}
+                            <option value={NO_LOCATION}>{tr('Sans rangement indiqué')}</option>
+                            {anyLent && <option value={LENT}>{tr('Prêtés')}</option>}
+                          </select>
+                        </label>
+                      )}
                     </>
                   )}
                   <label className="field">
                     <span className="field-label">{tr('Tri')}</span>
                     <select value={sort} onChange={(e) => update({ tri: e.target.value === defaultSort ? null : e.target.value })}>
-                      {SORTS.filter((s) => tab === 'owned' || !s.ownedOnly).map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                      {SORTS.filter((s) => (tab === 'owned' ? !s.wantedOnly : !s.ownedOnly)).map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                     </select>
                   </label>
                 </div>
@@ -818,6 +841,19 @@ function ItemBlock({ item, value, fresh, showPlatform, standIn, onEdit, onPhoto 
           </p>
         )}
         {purchase && <p className="block-meta">{purchase}</p>}
+        {/* Rangement, prêt, contenu en plus, progression ; recherché : priorité et prix maximum */}
+        {(() => {
+          const more = owned
+            ? [item.storage_location && tr('Rangé : {0}', item.storage_location), item.extras?.length && tr('En plus : {0}', extrasLabel(item.extras)), playStatusLabel(item.play_status)]
+            : [item.wanted_priority && tr('Priorité {0}', priorityLabel(item.wanted_priority).toLowerCase()), item.max_price !== null && tr('{0} au plus', formatPrice(item.max_price))];
+          const text = more.filter(Boolean).join(' · ');
+          return (
+            <>
+              {owned && item.loaned_to && <p className="block-meta block-loan">{tr('Prêté à {0}', item.loaned_to)}</p>}
+              {text && <p className="block-meta">{text}</p>}
+            </>
+          );
+        })()}
         {value !== null && (
           <p className="block-meta" title={tr('Prix médian payé par les membres pour cette version, dans cet état')}>
             {tr('Valeur estimée : ')}<strong className="block-value">{formatEuros(value)}</strong>
