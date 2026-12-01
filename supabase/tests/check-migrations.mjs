@@ -1548,5 +1548,28 @@ await egal('la page publique ne montre ni le rangement ni le prêt', en(null, `s
 await egal('un autre membre ne lit pas ces exemplaires', lignes(en(CHERCHEUR, `select count(*)::int as n from public.collection_item where profile_id = $1`, [VENDEUR])), [{ n: 0 }]);
 await ok('nettoyage (détails)', db.query(`delete from public.collection_item where profile_id = $1`, [VENDEUR]));
 
+console.log('\nAudit des données : fiches séparées ou réunies, nom des éditeurs à l\'époque');
+await egal('BurgerTime Deluxe a ses trois versions Game Boy, BurgerTime n\'en a plus', val(`select
+    (select count(*)::int from public.release r join public.game g on g.id = r.game_id where g.title = 'BurgerTime Deluxe') as deluxe,
+    (select count(*)::int from public.release r join public.platform p on p.id = r.platform_id where r.game_id = (select id from public.game where wikidata_id = 'Q1014915') and p.short_name = 'GB') as gb`),
+  [{ deluxe: 3, gb: 0 }]);
+await egal('le Monopoly de 1991 (NES) ne garde que ses versions NES', val(`select distinct p.short_name from public.release r join public.platform p on p.id = r.platform_id
+    where r.game_id = (select id from public.game where wikidata_id = 'Q28452235')`), [{ short_name: 'NES' }]);
+await egal('…et chaque adaptation a sa fiche (Game Boy, Game Boy Color, Mega Drive, Super Nintendo américain, Super Famicom)', val(`select p.short_name, count(distinct r.game_id)::int as fiches
+    from public.release r join public.platform p on p.id = r.platform_id join public.game g on g.id = r.game_id
+    where g.title = 'Monopoly' and p.short_name in ('GB', 'GBC', 'MD', 'SNES') group by p.short_name order by p.short_name`),
+  [{ short_name: 'GB', fiches: 1 }, { short_name: 'GBC', fiches: 1 }, { short_name: 'MD', fiches: 1 }, { short_name: 'SNES', fiches: 2 }]);
+await egal('plus aucun titre ne commence par le préfixe de tri de Wikipédia', val(`select count(*)::int as n from public.game where title like 'data-sort-value%'`), [{ n: 0 }]);
+await egal('Final Fantasy VII et les jeux Sony de 1997 : « Sony Computer Entertainment »', lignes(en(null, `select distinct public.era_name(rc) as nom
+    from public.release_company rc join public.company c on c.id = rc.company_id join public.release_region rr on rr.release_id = rc.release_id
+    where c.wikidata_id = 'Q18594' and rr.release_date between '1997-01-01' and '1997-12-31'`)), [{ nom: 'Sony Computer Entertainment' }]);
+await egal('…une société jamais renommée garde son nom', lignes(en(null, `select distinct public.era_name(rc) as nom
+    from public.release_company rc join public.company c on c.id = rc.company_id where c.wikidata_id = 'Q14428'`)), [{ nom: 'Capcom' }]);
+await egal('…Atari SA en 1998 : « Infogrames »', lignes(en(null, `select distinct public.era_name(rc) as nom
+    from public.release_company rc join public.company c on c.id = rc.company_id join public.release_region rr on rr.release_id = rc.release_id
+    where c.wikidata_id = 'Q753684' and rr.release_date between '1998-01-01' and '1998-12-31'`)), [{ nom: 'Infogrames' }]);
+await egal('les anciens noms sont lisibles par les visiteurs', lignes(en(null, `select count(*)::int > 10 as ok from public.company_former_name`)), [{ ok: true }]);
+await ko('…mais personne ne les modifie par l\'API', en(ADMIN, `insert into public.company_former_name (company_id, name, valid_until) values (1, 'X', '2000-01-01')`), 'permission denied');
+
 console.log(echecs ? `\n${echecs} test(s) en échec` : '\nTous les tests passent');
 process.exit(echecs ? 1 : 0);

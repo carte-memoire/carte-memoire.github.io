@@ -276,7 +276,7 @@ export function GamePage() {
     title: r.local_title,
     code: r.product_code,
     zone: r.zone,
-    publisher: r.release_company.find((c) => c.role === 'publisher')?.company.name ?? r.release_company[0]?.company.name ?? null,
+    publisher: ((c) => (c ? c.era_name ?? c.company.name : null))(r.release_company.find((c) => c.role === 'publisher') ?? r.release_company[0]),
     year: (r.release_region.map((x) => x.release_date).filter(Boolean).sort()[0] ?? game.first_release_date ?? '').slice(0, 4) || null,
     art: ((front) => (front ? coverUrl(front.path) : null))(r.image.find((i) => i.type === 'front')),
   });
@@ -535,7 +535,7 @@ export function GamePage() {
                       <><dt>{tr('Sortie')}</dt><dd>{r.release_region.map((rr) => (rr.release_date ? tr('{0} : {1}', regionName(rr.region), formatDate(rr.release_date, rr.date_precision)) : tr('{0} (date inconnue)', regionName(rr.region)))).join(' · ')}</dd></>
                     )}
                     {r.release_company.length > 0 && (
-                      <><dt>{tr('Éditeur')}</dt><dd><StudioLinks companies={r.release_company.map((c) => c.company)} /></dd></>
+                      <><dt>{tr('Éditeur')}</dt><dd><StudioLinks companies={r.release_company.map((c) => ({ id: c.company.id, name: c.era_name ?? c.company.name, current: c.company.name }))} /></dd></>
                     )}
                     {(statsOf(r)?.owners ?? 0) + (statsOf(r)?.seekers ?? 0) > 0 && (
                       <><dt>{tr('Collectionneurs')}</dt><dd>{popularityText(statsOf(r)!.owners, statsOf(r)!.seekers)}</dd></>
@@ -695,13 +695,16 @@ function popularityText(owners: number, seekers: number): string {
 }
 
 // Studios cliquables : leurs jeux dans le catalogue
-function StudioLinks({ companies }: { companies: { id: number; name: string }[] }) {
+// Un éditeur s'affiche sous son nom de l'époque (current = nom actuel de la société, pour le
+// lien) ; deux sociétés au même nom affiché (Infogrames et Atari SA en 2002) n'en font qu'un
+function StudioLinks({ companies }: { companies: { id: number; name: string; current?: string }[] }) {
+  const shown = companies.filter((c, i) => companies.findIndex((o) => o.name === c.name) === i);
   return (
     <>
-      {companies.map((c, i) => (
+      {shown.map((c, i) => (
         <Fragment key={c.id}>
           {i > 0 && ', '}
-          <Link to={`/catalogue?studio=${c.id}`} title={tr('Tous les jeux de {0}', c.name)}>{c.name}</Link>
+          <Link to={`/catalogue?studio=${c.id}`} title={tr('Tous les jeux de {0}', c.current ?? c.name)}>{c.name}</Link>
         </Fragment>
       ))}
     </>

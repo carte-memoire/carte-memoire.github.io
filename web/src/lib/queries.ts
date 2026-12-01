@@ -6,7 +6,7 @@ export const RELEASE_FIELDS = `
   specs, box_region:box_region_id(code, name),
   platform(id, short_name, name, launch_date, spec_fields),
   release_region(release_date, date_precision, region(id, code, name)),
-  release_company(role, company(id, name)),
+  release_company(role, era_name, company(id, name)),
   image(id, type, path)
 `;
 

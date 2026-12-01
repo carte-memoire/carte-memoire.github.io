@@ -77,7 +77,7 @@ export interface Release {
   platform: { id: number; short_name: string; name?: string; launch_date?: string | null; spec_fields?: SpecField[] };
   specs?: Record<string, unknown>;
   release_region: { release_date: string | null; date_precision: DatePrecision | null; region: { id?: number; code: string; name: string } }[];
-  release_company: { role: string; company: { id: number; name: string } }[];
+  release_company: { role: string; era_name?: string | null; company: { id: number; name: string } }[];
   image: ReleaseImage[];
 }
 
