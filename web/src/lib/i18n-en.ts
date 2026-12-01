@@ -2061,4 +2061,10 @@ export const EN: Record<string, string> = {
   "Dessin de la carte…": "Drawing the card…",
   "Une image à poster sur Discord, un forum ou un réseau social, avec l’adresse de ta page. Elle est dessinée sur ton appareil.": "An image to post on Discord, a forum or social media, with your page's address. It's drawn on your device.",
   "Télécharger l’image": "Download the image",
+  // Import depuis d'autres applications
+  "Choisis un fichier CSV : enregistré depuis Excel, LibreOffice ou Google Sheets, ou exporté d'une autre application de collection (CLZ Games, PriceCharting…). La première ligne doit donner le nom des colonnes. Pour retrouver chaque jeu, le site utilise dans l'ordre l'": "Choose a CSV file: saved from Excel, LibreOffice or Google Sheets, or exported from another collection app (CLZ Games, PriceCharting…). The first line must give the column names. To find each game, the site uses, in this order, the ",
+  "code-barres": "barcode",
+  ", puis le": ", then the",
+  ", aidé par la console, la zone et l'édition.": ", helped by the console, the region and the edition.",
+  "Colonnes reconnues, en français ou en anglais : titre, jeu, code_produit, code_barres, console (« PlayStation 2 », « PAL Playstation 2 », « Super Famicom »…), zone, edition, statut (possédé, recherché, à vendre, à échanger, vendu), contenu (« Loose », « CIB », « New »), etat, boite, notice, disque, spine_card, obtenu, lieu_achat, prix_achat, date_achat, echange, notes. Les autres sont ignorées ; un jeu « vendu » est retrouvé mais pas coché.": "Recognised columns, in French or English: title, game, product code, barcode, console (“PlayStation 2”, “PAL Playstation 2”, “Super Famicom”…), region, edition, status (owned, wanted, for sale, for trade, sold), completeness (“Loose”, “CIB”, “New”), condition, box, manual, disc, spine card, acquisition, purchase store, purchase price, purchase date, trade, notes. Others are ignored; a “sold” game is found but left unticked.",
 };

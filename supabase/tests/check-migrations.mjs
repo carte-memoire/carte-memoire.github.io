@@ -540,6 +540,21 @@ await egal('par identifiant (fichier exporté par le site)', retrouve([{ release
 await egal('par titre et zone : la version japonaise', retrouve([{ title: 'CRASH bandicoot', zone: 'NTSC-J' }]).then(async (r) => [r[0].method, (await val(`select zone from public.release where id = $1`, [r[0].release_id]))[0].zone]),
   ['title', 'NTSC-J']);
 await egal('une ligne introuvable n\'apparaît pas, les autres gardent leur numéro', retrouve([{ title: 'Jeu qui n\'existe pas du tout' }, { code: 'SCES-99868', edition: 'Platinum' }]).then((r) => r.map((x) => x.row_index)), [1]);
+// (une version d'un autre jeu que Final Fantasy VII, dont l'historique est vérifié plus loin)
+const versionCode = (await val(`select r.id from public.release r join public.platform pl on pl.id = r.platform_id where pl.short_name = 'GC' order by r.id limit 1`))[0].id;
+await ok('un code-barres connu pour une version', db.query(`insert into public.release_barcode (barcode, release_id) values ('4006381333931', $1)`, [versionCode]));
+await egal('par code-barres (fichier d\'une autre application)', retrouve([{ barcode: '4006381333931', title: 'Titre écrit autrement' }]),
+  [{ row_index: 0, release_id: versionCode, method: 'barcode', needs_review: false, n: 1 }]);
+await ok('…(nettoyage)', db.query(`delete from public.release_barcode where barcode = '4006381333931'`));
+const deuxConsoles = (await val(`select r1.local_title, r2.id as ps2 from public.release r1
+  join public.release r2 on r2.game_id = r1.game_id and r2.local_title = r1.local_title and r2.zone = 'PAL' and r2.edition_type = 'standard'
+  join public.platform p1 on p1.id = r1.platform_id and p1.short_name = 'PS1'
+  join public.platform p2 on p2.id = r2.platform_id and p2.short_name = 'PS2'
+  where r1.zone = 'PAL' and r1.edition_type = 'standard'
+    and (select count(*) from public.release x where x.local_title_key = r1.local_title_key) = 2
+  order by r1.id limit 1`))[0];
+await egal('même titre sur PS1 et PS2, sans console : à vérifier (plus de PS1 par défaut)', retrouve([{ title: deuxConsoles.local_title, zone: 'PAL' }]).then((r) => [r[0].needs_review, r[0].n]), [true, 2]);
+await egal('…avec la console : la version PS2, sans doute possible', retrouve([{ title: deuxConsoles.local_title, zone: 'PAL', platform: 'PS2' }]).then((r) => [r[0].release_id, r[0].needs_review]), [deuxConsoles.ps2, false]);
 await ko('plus de 2 000 lignes : refusé', retrouve(Array.from({ length: 2001 }, () => ({ code: 'SCES-99868' }))), '2 000 lignes');
 await ko('un visiteur ne peut pas l\'utiliser', retrouve([{ code: 'SCES-99868' }], null), 'permission denied');
 

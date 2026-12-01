@@ -89,7 +89,8 @@ export function CollectionImport({ open, onClose, onImported, existing }: {
         if (error) throw error;
         for (const m of found as MatchResult[]) {
           Object.assign(review[start + m.row_index], {
-            releaseId: m.release_id, method: m.method, needsReview: m.needs_review, choices: m.choices, include: true,
+            // Exemplaire vendu (« Sold ») : retrouvé, mais pas coché
+            releaseId: m.release_id, method: m.method, needsReview: m.needs_review, choices: m.choices, include: !parsed[start + m.row_index].sold,
           });
         }
       }
@@ -153,10 +154,10 @@ export function CollectionImport({ open, onClose, onImported, existing }: {
       {step === 'file' && !busy && (
         <>
           <p>
-            {tr("Choisis un fichier CSV (enregistré depuis Excel, LibreOffice ou Google Sheets). La première ligne doit donner le nom des colonnes. Pour retrouver chaque jeu, le site utilise dans l'ordre l'")}<strong>{tr('identifiant')}</strong>{tr(' (fichier exporté depuis Carte Mémoire), le ')}<strong>{tr('code produit')}</strong>{tr(' (SCES-00867…) ou le ')}<strong>{tr('titre exact')}</strong>{tr(", aidé par la zone et l'édition.")}
+            {tr("Choisis un fichier CSV : enregistré depuis Excel, LibreOffice ou Google Sheets, ou exporté d'une autre application de collection (CLZ Games, PriceCharting…). La première ligne doit donner le nom des colonnes. Pour retrouver chaque jeu, le site utilise dans l'ordre l'")}<strong>{tr('identifiant')}</strong>{tr(' (fichier exporté depuis Carte Mémoire), le ')}<strong>{tr('code produit')}</strong>{tr(' (SCES-00867…) ou le ')}<strong>{tr('code-barres')}</strong>{tr(', puis le ')}<strong>{tr('titre exact')}</strong>{tr(", aidé par la console, la zone et l'édition.")}
           </p>
           <p className="muted small">
-            {tr('Colonnes reconnues : titre, jeu, code_produit, zone, edition, console, statut (possédé / recherché), etat, boite, notice, disque, spine_card, obtenu, lieu_achat, prix_achat, date_achat, echange, notes. Les autres sont ignorées.')}
+            {tr('Colonnes reconnues, en français ou en anglais : titre, jeu, code_produit, code_barres, console (« PlayStation 2 », « PAL Playstation 2 », « Super Famicom »…), zone, edition, statut (possédé, recherché, à vendre, à échanger, vendu), contenu (« Loose », « CIB », « New »), etat, boite, notice, disque, spine_card, obtenu, lieu_achat, prix_achat, date_achat, echange, notes. Les autres sont ignorées ; un jeu « vendu » est retrouvé mais pas coché.')}
           </p>
           <div className="actions">
             <label className="button button-primary">

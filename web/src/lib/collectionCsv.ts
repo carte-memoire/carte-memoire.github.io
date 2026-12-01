@@ -2,6 +2,7 @@
 // en-têtes (« Code », « Titre », « État »… quel que soit le tableur d'origine)
 // et lecture des valeurs (« Très bon état », « oui », « 15,00 € », « 12/05/2024 »…).
 import { CONDITIONS, acquisitionLabel, conditionLabel, editionLabel, searchKey, tradeStatusLabel } from './format';
+import { normalizeBarcode } from './barcode';
 import type { AcquisitionType, CollectionItem, ItemCondition, ItemStatus, TradeStatus, Zone } from './types';
 
 
@@ -40,36 +41,41 @@ export const TEMPLATE_ROWS = [
 // Import : reconnaissance des colonnes
 // ---------------------------------------------------------------------
 export type Field =
-  | 'release_id' | 'status' | 'title' | 'game' | 'platform' | 'zone' | 'edition' | 'code' | 'condition'
+  | 'release_id' | 'status' | 'title' | 'game' | 'platform' | 'zone' | 'edition' | 'code' | 'barcode' | 'completeness' | 'condition'
   | 'has_box' | 'has_manual' | 'has_media' | 'has_spine_card' | 'acquisition' | 'purchase_place'
   | 'purchase_price' | 'purchase_date' | 'trade_status' | 'notes';
 
-// En-têtes acceptés, sans accents ni ponctuation (« Lieu d'achat » → « lieudachat »)
+// En-têtes acceptés, sans accents ni ponctuation (« Lieu d'achat » → « lieudachat »). Ceux du
+// site, des tableurs, et des exports d'autres applications de collection (CLZ Games :
+// « Collection Status », « Completeness », « Purchase Store »… ; PriceCharting :
+// « console-name », « product-name »…).
 const ALIASES: Record<Field, string[]> = {
   release_id: ['idversion', 'releaseid'],
-  status: ['statut', 'status'],
-  title: ['titre', 'title', 'nom', 'name', 'titredujeu'],
+  status: ['statut', 'status', 'collectionstatus', 'statutcollection', 'ownership', 'possession', 'liste', 'list'],
+  title: ['titre', 'title', 'nom', 'name', 'titredujeu', 'productname', 'gametitle', 'gamename', 'titrejeu'],
   game: ['jeu', 'game'],
-  platform: ['console', 'plateforme', 'platform', 'systeme'],
+  platform: ['console', 'plateforme', 'platform', 'systeme', 'system', 'consolename', 'platformname'],
   zone: ['zone', 'region'],
   edition: ['edition', 'version'],
-  code: ['codeproduit', 'code', 'serial', 'reference', 'ref', 'productcode'],
-  condition: ['etat', 'condition'],
+  code: ['codeproduit', 'code', 'serial', 'reference', 'ref', 'productcode', 'serialnumber', 'serialno', 'catalognumber', 'catalogno'],
+  barcode: ['codebarre', 'codebarres', 'codeabarres', 'barcode', 'ean', 'ean13', 'upc', 'gtin'],
+  completeness: ['completeness', 'completude', 'contenu', 'cib', 'loosecibnew', 'includes', 'include', 'includestring'],
+  condition: ['etat', 'condition', 'itemcondition', 'gamecondition'],
   has_box: ['boite', 'boitier', 'box'],
   has_manual: ['notice', 'manuel', 'manual'],
   has_media: ['disque', 'disc', 'cd', 'support'],
   has_spine_card: ['spinecard', 'spine', 'obi'],
   acquisition: ['obtenu', 'acquisition', 'provenance', 'neufoccasion'],
-  purchase_place: ['lieuachat', 'lieudachat', 'lieu', 'boutique', 'magasin', 'ou'],
-  purchase_price: ['prixachat', 'prixdachat', 'prix', 'price', 'paye', 'cout'],
-  purchase_date: ['dateachat', 'datedachat', 'date', 'purchasedate'],
-  trade_status: ['echange', 'trade', 'avendre', 'vente'],
-  notes: ['notes', 'note', 'commentaire', 'commentaires', 'remarque', 'remarques'],
+  purchase_place: ['lieuachat', 'lieudachat', 'lieu', 'boutique', 'magasin', 'ou', 'purchasestore', 'store', 'shop', 'boughtat', 'purchaseplace'],
+  purchase_price: ['prixachat', 'prixdachat', 'prix', 'price', 'paye', 'cout', 'purchaseprice', 'pricepaid', 'paid', 'prixpaye'],
+  purchase_date: ['dateachat', 'datedachat', 'date', 'purchasedate', 'datepurchased', 'purchased', 'dateacquired'],
+  trade_status: ['echange', 'trade', 'avendre', 'vente', 'fortrade', 'forsale'],
+  notes: ['notes', 'note', 'commentaire', 'commentaires', 'remarque', 'remarques', 'comments', 'comment'],
 };
 
 export const FIELD_LABELS: Record<Field, string> = {
   release_id: 'Identifiant', status: 'Statut', title: 'Titre', game: 'Jeu', platform: 'Console', zone: 'Zone',
-  edition: 'Édition', code: 'Code produit', condition: 'État', has_box: 'Boîte', has_manual: 'Notice', has_media: 'Disque',
+  edition: 'Édition', code: 'Code produit', barcode: 'Code-barres', completeness: 'Contenu', condition: 'État', has_box: 'Boîte', has_manual: 'Notice', has_media: 'Disque',
   has_spine_card: 'Spine card', acquisition: 'Obtenu', purchase_place: "Lieu d'achat", purchase_price: 'Prix',
   purchase_date: "Date d'achat", trade_status: 'Échange', notes: 'Notes',
 };
@@ -90,8 +96,8 @@ export function mapColumns(header: string[]): ColumnMap {
   return map;
 }
 
-// Pour retrouver un jeu, il faut au moins un identifiant, un code ou un titre
-export const canMatch = (map: ColumnMap) => ['release_id', 'code', 'title', 'game'].some((f) => map[f as Field] !== undefined);
+// Pour retrouver un jeu, il faut au moins un identifiant, un code, un code-barres ou un titre
+export const canMatch = (map: ColumnMap) => ['release_id', 'code', 'barcode', 'title', 'game'].some((f) => map[f as Field] !== undefined);
 
 
 // ---------------------------------------------------------------------
@@ -105,6 +111,59 @@ function parseZone(value: string): Zone | null | undefined {
   if (['ntscu', 'usa', 'us', 'na'].includes(k) || k.startsWith('amerique') || k.startsWith('northamerica')) return 'NTSC-U';
   if (['ntscj', 'jp', 'jap', 'japan'].includes(k) || k.startsWith('japon')) return 'NTSC-J';
   return undefined;
+}
+
+// La console : son code sur le site (PS2, SNES…), quel que soit le nom donné (« Sony
+// PlayStation 2 », « Super Famicom », « Sega Genesis », « PAL Playstation 2 » chez
+// PriceCharting…), et la zone quand le nom la dit (Famicom → Japon, Genesis → Amérique,
+// « PAL » ou « JP » devant le nom)
+const PLATFORM_WORDS: Record<string, [string, Zone?]> = {
+  playstation: ['PS1'], playstation1: ['PS1'], sonyplaystation: ['PS1'], ps1: ['PS1'], psx: ['PS1'], psone: ['PS1'], ps: ['PS1'],
+  playstation2: ['PS2'], sonyplaystation2: ['PS2'], ps2: ['PS2'],
+  nes: ['NES'], nintendoentertainmentsystem: ['NES'], nintendones: ['NES'], famicom: ['NES', 'NTSC-J'], nintendofamicom: ['NES', 'NTSC-J'],
+  famicomdisksystem: ['FDS', 'NTSC-J'], disksystem: ['FDS', 'NTSC-J'], fds: ['FDS', 'NTSC-J'],
+  snes: ['SNES'], supernintendo: ['SNES'], supernes: ['SNES'], supernintendoentertainmentsystem: ['SNES'],
+  superfamicom: ['SNES', 'NTSC-J'], sfc: ['SNES', 'NTSC-J'],
+  n64: ['N64'], nintendo64: ['N64'],
+  gameboy: ['GB'], gb: ['GB'], nintendogameboy: ['GB'],
+  gameboycolor: ['GBC'], gameboycolour: ['GBC'], gbc: ['GBC'],
+  gameboyadvance: ['GBA'], gba: ['GBA'],
+  gamecube: ['GC'], nintendogamecube: ['GC'], ngc: ['GC'], gc: ['GC'],
+  megadrive: ['MD'], segamegadrive: ['MD'], md: ['MD'], genesis: ['MD', 'NTSC-U'], segagenesis: ['MD', 'NTSC-U'],
+  dreamcast: ['DC'], segadreamcast: ['DC'], dc: ['DC'],
+};
+const ZONE_WORDS: Record<string, Zone> = {
+  pal: 'PAL', eu: 'PAL', eur: 'PAL', europe: 'PAL', ntscj: 'NTSC-J', jp: 'NTSC-J', jpn: 'NTSC-J', japan: 'NTSC-J', japanese: 'NTSC-J', japon: 'NTSC-J',
+  ntscu: 'NTSC-U', us: 'NTSC-U', usa: 'NTSC-U', ntsc: 'NTSC-U',
+};
+
+export function parsePlatform(value: string): { code: string; zone: Zone | null } | null | undefined {
+  const words = value.split(/[^\p{L}\p{N}]+/u).map(searchKey).filter(Boolean);
+  if (!words.length) return null;
+  const zone = words.map((w) => ZONE_WORDS[w]).find(Boolean) ?? null;
+  const found = PLATFORM_WORDS[words.filter((w) => !ZONE_WORDS[w]).join('')];
+  return found ? { code: found[0], zone: zone ?? found[1] ?? null } : undefined;
+}
+
+// Le contenu de l'exemplaire en un mot (« Loose », « CIB », « New » chez CLZ Games et
+// PriceCharting, « complet », « jeu seul »…) : boîte, notice, jeu, et « neuf » = sous blister
+interface Contents { has_box: boolean; has_manual: boolean; has_media: boolean; sealed?: boolean }
+const LOOSE: Contents = { has_box: false, has_manual: false, has_media: true };
+const CIB: Contents = { has_box: true, has_manual: true, has_media: true };
+const SEALED: Contents = { ...CIB, sealed: true };
+const BOX_GAME: Contents = { has_box: true, has_manual: false, has_media: true };
+const CONTENTS_WORDS: Record<string, Contents> = {
+  loose: LOOSE, jeuseul: LOOSE, disqueseul: LOOSE, cartoucheseule: LOOSE, sansboite: LOOSE, cartonly: LOOSE, disconly: LOOSE, gameonly: LOOSE,
+  cib: CIB, complete: CIB, completeinbox: CIB, complet: CIB, graded: CIB,
+  new: SEALED, sealed: SEALED, nib: SEALED, neuf: SEALED, sousblister: SEALED,
+  boxonly: { has_box: true, has_manual: false, has_media: false }, boiteseule: { has_box: true, has_manual: false, has_media: false },
+  manualonly: { has_box: false, has_manual: true, has_media: false }, noticeseule: { has_box: false, has_manual: true, has_media: false },
+  sansnotice: BOX_GAME, boxandgame: BOX_GAME, gameandbox: BOX_GAME, boitejeu: BOX_GAME, boitetjeu: BOX_GAME,
+};
+
+function parseContents(value: string): Contents | null | undefined {
+  const k = searchKey(value);
+  return k ? CONTENTS_WORDS[k] : null;
 }
 
 const CONDITION_WORDS: Record<string, ItemCondition> = {
@@ -156,7 +215,17 @@ function parseTrade(value: string): TradeStatus | null | undefined {
 
 function parseStatus(value: string): ItemStatus {
   const k = searchKey(value);
-  return k.includes('recherch') || ['wanted', 'wishlist', 'souhait', 'manquant'].some((w) => k.includes(w)) ? 'wanted' : 'owned';
+  return k.includes('recherch') || ['wanted', 'wish', 'souhait', 'manquant', 'envie', 'onorder', 'ordered', 'commande'].some((w) => k.includes(w)) ? 'wanted' : 'owned';
+}
+
+// Statut d'une autre application : « For Sale » / « For Trade » (gardé, proposé), « Sold »
+// (vendu : plus dans la collection, la ligne n'est pas importée)
+function statusExtras(value: string): { trade: TradeStatus | null; sold: boolean } {
+  const k = searchKey(value);
+  if (['sold', 'vendu', 'vendue', 'vendus'].includes(k)) return { trade: null, sold: true };
+  if (k.includes('forsale') || k.includes('avendre') || k === 'envente') return { trade: 'for_sale', sold: false };
+  if (k.includes('fortrade') || k.includes('aechanger')) return { trade: 'for_trade', sold: false };
+  return { trade: null, sold: false };
 }
 
 function parsePrice(value: string): number | null | undefined {
@@ -204,7 +273,9 @@ export interface ImportRow {
   line: number; // numéro de ligne dans le fichier, en-tête compris
   cells: string[];
   label: string; // ce que la ligne désigne, pour l'affichage
-  match: { release_id?: string; code?: string; title?: string; zone?: Zone; edition?: string; platform?: string };
+  match: { release_id?: string; code?: string; barcode?: string; title?: string; zone?: Zone; edition?: string; platform?: string };
+  // Exemplaire vendu (statut « Sold » d'une autre application) : la ligne n'est pas importée
+  sold: boolean;
   values: ImportValues;
   warnings: string[];
 }
@@ -223,34 +294,44 @@ export function parseRow(cells: string[], map: ColumnMap, line: number): ImportR
   }
 
   const title = get('title') || get('game');
-  const zone = read('zone', parseZone);
+  const platform = read('platform', parsePlatform);
+  // La zone de la colonne « zone », sinon celle que dit le nom de la console
+  const zone = read('zone', parseZone) ?? platform?.zone ?? null;
   const code = get('code');
+  const rawBarcode = get('barcode');
+  const barcode = rawBarcode ? normalizeBarcode(rawBarcode) : null;
+  if (rawBarcode && !barcode) warnings.push(`${FIELD_LABELS.barcode} : « ${rawBarcode} » non reconnu, ignoré`);
   const place = get('purchase_place');
   const notes = get('notes');
+  const extras = statusExtras(get('status'));
+  const contents = read('completeness', parseContents);
   return {
     line,
     cells,
-    label: [title, code].filter(Boolean).join(' · ') || `Identifiant ${get('release_id')}`,
+    label: [title, code || barcode].filter(Boolean).join(' · ') || `Identifiant ${get('release_id')}`,
     match: {
       release_id: get('release_id') || undefined,
       code: code || undefined,
+      barcode: barcode ?? undefined,
       title: title || undefined,
       zone: zone ?? undefined,
       edition: get('edition') || undefined,
-      platform: get('platform') || undefined,
+      platform: platform?.code,
     },
+    sold: extras.sold,
     values: {
       status: parseStatus(get('status')),
-      condition: read('condition', parseCondition),
-      has_box: read('has_box', parseBool),
-      has_manual: read('has_manual', parseBool),
-      has_media: read('has_media', parseBool),
+      condition: read('condition', parseCondition) ?? (contents?.sealed ? 'sealed' : null),
+      // Une colonne par élément l'emporte ; sinon le contenu en un mot (« CIB », « Loose »…)
+      has_box: read('has_box', parseBool) ?? contents?.has_box ?? null,
+      has_manual: read('has_manual', parseBool) ?? contents?.has_manual ?? null,
+      has_media: read('has_media', parseBool) ?? contents?.has_media ?? null,
       has_spine_card: read('has_spine_card', parseBool),
       acquisition: read('acquisition', parseAcquisition),
       purchase_place: place ? place.slice(0, 80) : null,
       purchase_price: read('purchase_price', parsePrice),
       purchase_date: read('purchase_date', parseDate),
-      trade_status: read('trade_status', parseTrade),
+      trade_status: read('trade_status', parseTrade) ?? extras.trade,
       notes: notes ? notes.slice(0, 500) : null,
     },
     warnings,

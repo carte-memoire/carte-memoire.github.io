@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canMatch, EXPORT_HEADERS, mapColumns, parseRow, TEMPLATE_ROWS, toInsert } from './collectionCsv';
+import { canMatch, EXPORT_HEADERS, mapColumns, parsePlatform, parseRow, TEMPLATE_ROWS, toInsert } from './collectionCsv';
 
 describe('mapColumns', () => {
   it('reconnaît les en-têtes du site', () => {
@@ -78,5 +78,47 @@ describe('toInsert', () => {
       release_id: 42, status: 'wanted', condition: null, has_box: null, has_manual: null, has_media: null, has_spine_card: null,
       acquisition: null, purchase_place: null, purchase_price: null, purchase_date: null, trade_status: null, notes: 'note',
     });
+  });
+});
+
+describe('fichiers d’autres applications de collection', () => {
+  it('reconnaît la console sous tous ses noms, et la zone qu’elle dit', () => {
+    expect(parsePlatform('Sony PlayStation 2')).toEqual({ code: 'PS2', zone: null });
+    expect(parsePlatform('PAL Playstation 2')).toEqual({ code: 'PS2', zone: 'PAL' });
+    expect(parsePlatform('JP Super Famicom')).toEqual({ code: 'SNES', zone: 'NTSC-J' });
+    expect(parsePlatform('Super Famicom')).toEqual({ code: 'SNES', zone: 'NTSC-J' });
+    expect(parsePlatform('Sega Genesis')).toEqual({ code: 'MD', zone: 'NTSC-U' });
+    expect(parsePlatform('Nintendo Entertainment System')).toEqual({ code: 'NES', zone: null });
+    expect(parsePlatform('Game Boy Color')).toEqual({ code: 'GBC', zone: null });
+    expect(parsePlatform('PS1')).toEqual({ code: 'PS1', zone: null });
+    expect(parsePlatform('')).toBeNull();
+    expect(parsePlatform('Xbox 360')).toBeUndefined();
+  });
+  it('lit une ligne à la façon de CLZ Games', () => {
+    const header = ['Title', 'Platform', 'Region', 'Barcode', 'Collection Status', 'Completeness', 'Purchase Price', 'Purchase Store', 'Notes'];
+    const map = mapColumns(header);
+    expect(map).toMatchObject({ title: 0, platform: 1, zone: 2, barcode: 3, status: 4, completeness: 5, purchase_price: 6, purchase_place: 7, notes: 8 });
+    const row = parseRow(['Final Fantasy VII', 'PlayStation', 'PAL', '4 006381 333931', 'For Trade', 'CIB', '25.00', 'Micromania', ''], map, 2);
+    expect(row.match).toMatchObject({ title: 'Final Fantasy VII', platform: 'PS1', zone: 'PAL', barcode: '4006381333931' });
+    expect(row.values).toMatchObject({ status: 'owned', trade_status: 'for_trade', has_box: true, has_manual: true, has_media: true, purchase_price: 25, purchase_place: 'Micromania' });
+    expect(row.sold).toBe(false);
+  });
+  it('« Wish List » : recherché ; « Sold » : vendu, pas importé ; « New » : sous blister', () => {
+    const map = mapColumns(['Title', 'Collection Status', 'Completeness']);
+    expect(parseRow(['Vagrant Story', 'Wish List', ''], map, 2).values.status).toBe('wanted');
+    expect(parseRow(['Vagrant Story', 'Sold', ''], map, 3).sold).toBe(true);
+    expect(parseRow(['Vagrant Story', 'In Collection', 'New'], map, 4).values).toMatchObject({ status: 'owned', condition: 'sealed', has_box: true });
+    expect(parseRow(['Vagrant Story', 'In Collection', 'Loose'], map, 5).values).toMatchObject({ has_box: false, has_manual: false, has_media: true });
+  });
+  it('lit une ligne à la façon de PriceCharting (console-name, product-name)', () => {
+    const map = mapColumns(['id', 'console-name', 'product-name', 'condition-string']);
+    expect(map).toMatchObject({ platform: 1, title: 2 });
+    const row = parseRow(['123', 'JP Playstation 2', 'Gran Turismo 4', 'Loose'], map, 2);
+    expect(row.match).toMatchObject({ title: 'Gran Turismo 4', platform: 'PS2', zone: 'NTSC-J' });
+  });
+  it('un code-barres illisible est signalé, pas envoyé', () => {
+    const row = parseRow(['Crash Bandicoot', '12345'], mapColumns(['Titre', 'Code-barres']), 2);
+    expect(row.match.barcode).toBeUndefined();
+    expect(row.warnings).toHaveLength(1);
   });
 });
