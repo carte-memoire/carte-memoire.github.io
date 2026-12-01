@@ -40,6 +40,35 @@ returns bigint language sql stable as $$
   select id from public.game where wikidata_id = p_qid
 $$;
 
+-- Un lien « réédition de » ne tient que dans une même fiche : ceux qui iraient d'une fiche à
+-- l'autre sont défaits avant le déplacement (« Rockman: Battle & Chase », marqué réédition de
+-- « Rockman »), comme le fait public.move_release
+create function pg_temp.detach_reissues(p_ids bigint[])
+returns void
+language sql
+as $$
+  update public.release set reissue_of = null
+  where id = any (p_ids) and reissue_of is not null and not (reissue_of = any (p_ids));
+  update public.release set reissue_of = null
+  where reissue_of = any (p_ids) and not (id = any (p_ids));
+$$;
+
+-- Réédition arrivée sans version d'origine : rattachée à la seule version normale de même
+-- console et même zone de sa nouvelle fiche, s'il n'y en a qu'une
+create function pg_temp.relink_reissues(p_ids bigint[])
+returns void
+language sql
+as $$
+  update public.release d set reissue_of = (
+    select s.id from public.release s
+    where s.game_id = d.game_id and s.id <> d.id and s.platform_id = d.platform_id
+      and s.zone is not distinct from d.zone and s.edition_type = 'standard')
+  where d.id = any (p_ids) and d.edition_type = 'reissue' and d.reissue_of is null
+    and (select count(*) from public.release s
+         where s.game_id = d.game_id and s.id <> d.id and s.platform_id = d.platform_id
+           and s.zone is not distinct from d.zone and s.edition_type = 'standard') = 1;
+$$;
+
 create function pg_temp.move_releases(p_ids bigint[], p_to bigint)
 returns void
 language plpgsql
@@ -53,7 +82,9 @@ begin
   if p_to is null or coalesce(cardinality(p_ids), 0) = 0 then
     return;
   end if;
+  perform pg_temp.detach_reissues(p_ids);
   update public.release set game_id = p_to where id = any (p_ids) and game_id <> p_to;
+  perform pg_temp.relink_reissues(p_ids);
   for d in select * from public.release where id = any (p_ids) order by id loop
     select r.id into k from public.release r
     where r.game_id = p_to and not (r.id = any (p_ids))
@@ -135,6 +166,7 @@ begin
   if p_copy_genres then
     insert into public.game_genre (game_id, genre_id) select v_new, genre_id from public.game_genre where game_id = p_from;
   end if;
+  perform pg_temp.detach_reissues(v_ids);
   update public.release set game_id = v_new where id = any (v_ids);
   perform pg_temp.set_first_release(v_new);
   return v_new;
@@ -390,5 +422,7 @@ drop function pg_temp.split_off(bigint, text, text, text, boolean);
 drop function pg_temp.reslug(bigint);
 drop function pg_temp.set_first_release(bigint);
 drop function pg_temp.move_releases(bigint[], bigint);
+drop function pg_temp.relink_reissues(bigint[]);
+drop function pg_temp.detach_reissues(bigint[]);
 drop function pg_temp.game_of(text);
 drop function pg_temp.precision_rank(public.date_precision);
