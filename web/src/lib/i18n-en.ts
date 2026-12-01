@@ -2131,4 +2131,10 @@ export const EN: Record<string, string> = {
   "Exemplaires dans ta collection": "Copies in your collection",
   "Dépenses par année": "Spending per year",
   "Dépenses par mois": "Spending per month",
+  // La cote dans le temps
+  "Valeur de tes jeux, aux prix d'aujourd'hui": "Value of your games, at today's prices",
+  "Cote de ta collection, mois après mois": "Your collection’s value, month by month",
+  "« Aux prix d'aujourd'hui » : chaque jeu compte, depuis son arrivée, pour le prix médian payé par les membres aujourd'hui (seulement les jeux qui en ont un).": "“At today's prices”: each game counts, from the day it arrived, for the median price members pay today (only games that have one).",
+  "La cote, elle, est notée chaque mois depuis {0} : elle suit aussi l’évolution des prix.": "The value, on the other hand, has been recorded every month since {0}: it also follows how prices change.",
+  "La cote de ta collection est notée chaque mois depuis {0} (à chaque visite de Ma collection) : sa courbe apparaîtra dès le mois prochain.": "Your collection’s value is recorded every month since {0} (each time you visit My collection): its curve will appear next month.",
 };

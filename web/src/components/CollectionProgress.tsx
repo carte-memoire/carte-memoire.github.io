@@ -10,7 +10,7 @@ import { CountUp } from './CountUp';
 import { MemoryBar } from './MemoryBar';
 import { MIN_PRICE_MEMBERS, formatEuros } from '../lib/prices';
 import { useKnownPlatform, usePlatforms } from '../lib/usePlatforms';
-import { TimeCharts } from './TimeCharts';
+import { TimeCharts, type ValueMonth } from './TimeCharts';
 import { tr } from '../lib/i18n';
 
 export function initialZone(): string {
@@ -21,7 +21,7 @@ export function initialZone(): string {
 // En haut de « Ma collection » : jeux possédés sur jeux existants (par zone et
 // par genre), et quelques chiffres sur les exemplaires de la même sélection
 // `values` : valeur estimée de chaque exemplaire (prix médian payé par les membres), par identifiant
-export function CollectionProgress({ items, values }: { items: CollectionItem[]; values: Map<number, number> }) {
+export function CollectionProgress({ items, values, valueHistory = [] }: { items: CollectionItem[]; values: Map<number, number>; valueHistory?: ValueMonth[] }) {
   // Console : celle du catalogue, sinon celle choisie ici (et retenue pour le catalogue)
   const [chosenPlatform, setChosenPlatform] = useState<string | null>(null);
   const rememberedConsole = useKnownPlatform(rememberedPlatform());
@@ -167,7 +167,7 @@ export function CollectionProgress({ items, values }: { items: CollectionItem[];
         </p>
       )}
 
-      <TimeCharts owned={owned} />
+      <TimeCharts owned={owned} values={values} history={valueHistory} />
 
       {series.length > 0 && (
         <>

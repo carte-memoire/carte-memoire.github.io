@@ -36,6 +36,7 @@ import { PageSizeSelect, Pagination } from '../components/Pagination';
 import { CollectionSkeleton } from '../components/Skeleton';
 import { TrophyIcon } from '../components/TrophyIcon';
 import { TradeMatches, useTradeMatches } from '../components/TradeMatches';
+import type { ValueMonth } from '../components/TimeCharts';
 import { formatEuros } from '../lib/prices';
 import { useToast } from '../components/Toast';
 import { notifyCollectionChanged } from '../lib/trophies';
@@ -149,6 +150,8 @@ export function Collection() {
   const [justSaved, setJustSaved] = useState<number | null>(null);
   // Valeur estimée de chaque exemplaire : prix médian payé par les membres pour sa version et son état
   const [values, setValues] = useState<Map<number, number>>(new Map());
+  // La cote de la collection, mois après mois (une photo par mois, prise à cette visite)
+  const [valueHistory, setValueHistory] = useState<ValueMonth[]>([]);
   const [view, setView] = useState<CollectionView>(rememberedCollectionView);
   const [importing, setImporting] = useState(false);
   // Le champ de recherche garde sa propre valeur : relue depuis l'adresse, elle
@@ -316,6 +319,15 @@ export function Collection() {
     });
     return () => { active = false; };
   }, [items, loaded]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    let active = true;
+    supabase.rpc('my_value_history').then(({ data, error }) => {
+      if (active && !error) setValueHistory((data as ValueMonth[] | null) ?? []);
+    });
+    return () => { active = false; };
+  }, [loaded]);
 
   // Arrivée depuis la fiche d'un jeu : /collection?ajouter=<id de la version>
   const clearAddParam = useEffectEvent(() => update({ ajouter: null }, { keepPage: true }));
@@ -540,7 +552,7 @@ export function Collection() {
       {error && <p className="error">{error}</p>}
 
       {showStats ? (
-        loaded ? <CollectionProgress items={items} values={values} /> : !error && <CollectionSkeleton />
+        loaded ? <CollectionProgress items={items} values={values} valueHistory={valueHistory} /> : !error && <CollectionSkeleton />
       ) : (
         <>
           {tab === 'wanted' && loaded && wanted.length > 0 && <TradeMatches matches={matches} />}

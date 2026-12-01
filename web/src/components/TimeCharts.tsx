@@ -10,6 +10,9 @@ import { locale, tr } from '../lib/i18n';
 
 interface Point { key: string; label: string; value: number }
 
+// Une photo mensuelle de la cote (public.my_value_history)
+export interface ValueMonth { month: string; value: number; copies: number; valued_copies: number }
+
 const monthLabel = new Intl.DateTimeFormat(locale, { month: 'short', year: '2-digit', timeZone: 'UTC' });
 const monthLong = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 // Graduations : des euros ronds (« 3 000 € »)
@@ -146,22 +149,31 @@ function Chart({ id, title, points, kind, color, format, tick = format }: {
   );
 }
 
-export function TimeCharts({ owned }: { owned: CollectionItem[] }) {
+export function TimeCharts({ owned, values, history }: { owned: CollectionItem[]; values: Map<number, number>; history: ValueMonth[] }) {
   const { keys, byYear, keyOf } = periods(owned);
   if (keys.length < 2) return null;
   const added = new Map<string, number>();
   const spent = new Map<string, number>();
+  const worth = new Map<string, number>();
   for (const item of owned) {
     const date = datedOf(item);
     if (!date) continue;
     const k = keyOf(date);
     added.set(k, (added.get(k) ?? 0) + 1);
     if (item.purchase_price !== null) spent.set(k, (spent.get(k) ?? 0) + Number(item.purchase_price));
+    if (values.has(item.id)) worth.set(k, (worth.get(k) ?? 0) + (values.get(item.id) ?? 0));
   }
   let total = 0;
   const cumulative = keys.map((k) => { total += added.get(k) ?? 0; return { key: k, label: labelOf(k), value: total }; });
   const spending = keys.map((k) => ({ key: k, label: labelOf(k), value: Math.round((spent.get(k) ?? 0) * 100) / 100 }));
   const anySpending = spending.some((p) => p.value > 0);
+  // La valeur de tes jeux au fil de leur arrivée, chacun à son prix médian d'aujourd'hui
+  let sum = 0;
+  const valueToday = keys.map((k) => { sum += worth.get(k) ?? 0; return { key: k, label: labelOf(k), value: Math.round(sum) }; });
+  const anyValue = sum > 0;
+  // La vraie cote, mois après mois : les photos mensuelles (à partir de deux mois)
+  const cote = history.map((h) => ({ key: h.month.slice(0, 7), label: labelOf(h.month.slice(0, 7)), value: Number(h.value) }));
+  const since = history[0] ? labelOf(history[0].month.slice(0, 7), true) : '';
   return (
     <div className="time-charts">
       <h3>{tr('Dans le temps')}</h3>
@@ -172,7 +184,24 @@ export function TimeCharts({ owned }: { owned: CollectionItem[] }) {
       <div className="time-charts-grid">
         <Chart id="time-copies" title={tr('Exemplaires dans ta collection')} points={cumulative} kind="line" color="#2fd6a6" format={(n) => formatNumber(n)} />
         {anySpending && <Chart id="time-spent" title={byYear ? tr('Dépenses par année') : tr('Dépenses par mois')} points={spending} kind="bar" color="#ff86d9" format={(n) => formatPrice(n)} tick={(n) => wholeEuros.format(n)} />}
+        {anyValue && (
+          <Chart id="time-worth" title={tr("Valeur de tes jeux, aux prix d'aujourd'hui")} points={valueToday} kind="line" color="#f1c75b"
+            format={(n) => wholeEuros.format(n)} />
+        )}
+        {cote.length >= 2 && (
+          <Chart id="time-cote" title={tr('Cote de ta collection, mois après mois')} points={cote} kind="line" color="#7db7ff"
+            format={(n) => wholeEuros.format(n)} />
+        )}
       </div>
+      {anyValue && (
+        <p className="hint">
+          {tr("« Aux prix d'aujourd'hui » : chaque jeu compte, depuis son arrivée, pour le prix médian payé par les membres aujourd'hui (seulement les jeux qui en ont un).")}
+          {' '}
+          {cote.length >= 2
+            ? tr('La cote, elle, est notée chaque mois depuis {0} : elle suit aussi l’évolution des prix.', since)
+            : tr('La cote de ta collection est notée chaque mois depuis {0} (à chaque visite de Ma collection) : sa courbe apparaîtra dès le mois prochain.', since || labelOf(new Date().toISOString().slice(0, 7), true))}
+        </p>
+      )}
     </div>
   );
 }

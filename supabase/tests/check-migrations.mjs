@@ -939,6 +939,13 @@ await egal('ma collection : chacun de mes exemplaires avec le prix médian de so
 await egal('…état actuel : l\'exemplaire acheté neuf puis ouvert compte comme complet', estimation(P[1]), [{ category: 'complete', median: 23 }, { category: 'complete', median: 23 }]);
 await egal('…pas d\'estimation sous 5 membres (disque seul)', estimation(P[0]), [{ category: 'complete', median: 23 }]);
 await ko('…réservé aux membres connectés', en(null, `select * from public.my_collection_prices()`), 'permission denied');
+const historique = (uid) => lignes(en(uid, `select month = date_trunc('month', now())::date as ce_mois, value::float8 as value, copies, valued_copies from public.my_value_history()`));
+await egal('la cote du mois : la valeur estimée, les exemplaires, ceux qui ont une estimation', historique(P[0]), [{ ce_mois: true, value: 23, copies: 2, valued_copies: 1 }]);
+await egal('…une seule photo par mois, mise à jour à chaque passage', historique(P[0]).then(() => historique(P[0])).then((r) => r.length), 1);
+await egal('…chacun la sienne (deux exemplaires complets à 23 €, ses autres sans estimation)', historique(MEMBRE).then((r) => [r.length, r[0].value, r[0].valued_copies, r[0].copies >= 2]), [1, 46, 2, true]);
+await egal('…un autre membre ne lit pas celle d\'un membre', lignes(en(MEMBRE, `select count(*)::int as n from public.collection_value_month where profile_id = $1`, [P[0]])), [{ n: 0 }]);
+await ko('…personne n\'y écrit directement', en(MEMBRE, `insert into public.collection_value_month (profile_id, month, value, copies, valued_copies) values ($1, '2026-01-01', 999, 1, 1)`, [MEMBRE]), 'permission denied');
+await ko('…réservée aux membres connectés', en(null, `select * from public.my_value_history()`), 'permission denied');
 await ok('nettoyage (exemplaires et version des prix)', db.query(`delete from public.collection_item where release_id = $1`, [vPrix]).then(() => db.query(`delete from public.release where id = $1`, [vPrix])));
 
 console.log('\nTrophées de collection (compteurs du membre, jamais ceux d\'une collection privée)');
