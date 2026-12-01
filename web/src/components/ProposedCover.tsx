@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
 import { caseFormatFor, type CaseFormat, type Quad } from '../lib/coverPhoto';
 import { CASE_RATIO, platformCase } from '../lib/cases';
-import { extensionOf, loadPhoto, prepareCover } from '../lib/images';
+import { extensionOf, loadPhoto, prepareCover, uploadThumb } from '../lib/images';
 import { CoverEditor } from './CoverEditor';
 import { Dialog } from './Dialog';
 import { ImageZoom } from './ImageZoom';
@@ -26,6 +26,7 @@ export async function publishProposedCover(source: string, edited: Blob | null, 
   const path = `${destination}.${extensionOf(image)}`;
   const { error } = await supabase.storage.from('covers').upload(path, image, { contentType: image.type, upsert: false });
   if (error) throw error;
+  if (side === 'front') await uploadThumb(path, image);
   return path;
 }
 

@@ -28,3 +28,13 @@ export const EMAIL_CODES = true;
 export function coverUrl(path: string): string {
   return supabase.storage.from('covers').getPublicUrl(path).data.publicUrl;
 }
+
+// Sa vignette (240 px de large au plus), pour les grilles : « releases/12/front.webp » →
+// « releases/12/front-240.webp » (même règle que scripts/lib/thumbs.mjs, qui les fabrique)
+export function thumbPath(path: string): string {
+  return `${path.replace(/\.[a-z0-9]+$/i, '')}-240.webp`;
+}
+
+export function coverThumbUrl(path: string): string {
+  return coverUrl(thumbPath(path));
+}

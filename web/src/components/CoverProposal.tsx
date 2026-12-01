@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../lib/errors';
 import { cameraAvailable, isTouchDevice } from '../lib/barcode';
 import { caseFormatFor, type CaseFormat, type Quad } from '../lib/coverPhoto';
-import { extensionOf, imageFromClipboard, loadPhoto } from '../lib/images';
+import { extensionOf, imageFromClipboard, loadPhoto, withThumbs } from '../lib/images';
 import { fetchWebImage, imageFromTransfer, imageUrlFromText, isImageDrag } from '../lib/webImage';
 import { usePhotoReceiver } from '../lib/photoLink';
 import { editionLabel, zoneLabel } from '../lib/format';
@@ -236,12 +236,12 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
       const { data, error: reviewError } = await supabase.rpc('review_submission', { submission_id: submissionId, approve: true, cover_path: publicCover });
       if (reviewError) throw reviewError;
       const replaced = (data as { replaced?: string[] }).replaced ?? [];
-      if (replaced.length) await supabase.storage.from('covers').remove(replaced);
+      if (replaced.length) await supabase.storage.from('covers').remove(withThumbs(replaced));
       await supabase.storage.from('submission-images').remove([path]);
       onApplied?.();
       return true;
     } catch {
-      if (publicCover) await supabase.storage.from('covers').remove([publicCover]);
+      if (publicCover) await supabase.storage.from('covers').remove(withThumbs([publicCover]));
       return false;
     }
   }

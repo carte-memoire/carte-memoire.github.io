@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { supabase, thumbPath } from './supabase';
 import type { EditionType, ImageType, ReleaseImage, Zone } from './types';
 import { LANGUAGES, countryName } from './format';
 import { tr } from './i18n';
@@ -96,6 +96,31 @@ export async function loadPhoto(file: Blob): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
+// La vignette d'une jaquette (240 px de large au plus, pour les grilles), envoyée à côté
+// d'elle (thumbPath). Cache d'un mois : son nom vient de celui de la jaquette, qui ne change
+// jamais de contenu. Un échec n'empêche rien : le site affiche alors la grande image.
+export async function uploadThumb(path: string, image: Blob): Promise<void> {
+  try {
+    const bitmap = await createImageBitmap(image);
+    const scale = Math.min(1, 240 / bitmap.width, 336 / bitmap.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const context = canvas.getContext('2d')!;
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const thumb = await encodeImage(canvas, 0.74);
+    await supabase.storage.from('covers').upload(thumbPath(path), thumb, { contentType: thumb.type, upsert: false, cacheControl: '2592000' });
+  } catch { /* pas de vignette : la grande image s'affiche */ }
+}
+
+// Les fichiers à retirer du stockage pour des jaquettes : elles et leurs vignettes
+export function withThumbs(paths: string[]): string[] {
+  return paths.flatMap((p) => [p, thumbPath(p)]);
+}
+
 // Envoie une image d'une version (jaquette, verso…) : fichier dans le stockage, puis
 // ligne dans la table image. Si la ligne est refusée, le fichier est retiré aussitôt.
 // Réservé aux modérateurs (la base refuse sinon).
@@ -104,10 +129,11 @@ export async function uploadReleaseImage(releaseId: number, type: ImageType, fil
   const path = `releases/${releaseId}/${crypto.randomUUID()}.${extensionOf(blob)}`;
   const { error: uploadError } = await supabase.storage.from('covers').upload(path, blob, { contentType: blob.type, upsert: false });
   if (uploadError) throw uploadError;
+  if (type === 'front') await uploadThumb(path, blob);
   const { data, error: rowError } = await supabase.from('image')
     .insert({ release_id: releaseId, type, path, uploaded_by: userId }).select('id').single();
   if (rowError) {
-    await supabase.storage.from('covers').remove([path]);
+    await supabase.storage.from('covers').remove(withThumbs([path]));
     throw rowError;
   }
   return { id: data.id as number, path };

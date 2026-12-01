@@ -1,10 +1,10 @@
 import { useRef, useState, type CSSProperties, type PointerEvent, type SyntheticEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { coverUrl } from '../lib/supabase';
+import { coverThumbUrl, coverUrl } from '../lib/supabase';
 import type { StandIn } from '../lib/images';
 import { prefersReducedMotion } from '../lib/motion';
 import type { ReleaseImage } from '../lib/types';
-import { CASE_RATIO, platformCase, type BoxFormat } from '../lib/cases';
+import { BOX_MM, CASE_RATIO, platformCase, type BoxFormat } from '../lib/cases';
 import { tr } from '../lib/i18n';
 
 // Forme du cadre, sans jamais de bandes autour de la jaquette :
@@ -102,10 +102,21 @@ export function Cover({ images, title, size = 'medium', standIn, platform, zone,
   const className = `cover cover-${size}${frame.fill ? ' cover-fill' : ''}${frame.crop ? ' cover-crop' : ''}${frame.sideways ? ' cover-sideways' : ''}${frame.ratio > 1.15 ? ' cover-wide' : ''}`;
   const style: CSSProperties = { aspectRatio: String(frame.ratio) };
   const front = images.find((i) => i.type === 'front');
+  // Vignette (240 px) dans les grilles, grande image sur la fiche (taille « large ») et pour les
+  // très grandes boîtes de la vitrine (pack Multitap) ; sans vignette, la grande image
+  const small = size !== 'large' && !(box && BOX_MM[box].w > 160);
+  const srcOf = (path: string) => (small ? coverThumbUrl(path) : coverUrl(path));
+  const fallback = (path: string) => (event: SyntheticEvent<HTMLImageElement>) => {
+    const img = event.currentTarget;
+    if (small && img.dataset.full !== '1') {
+      img.dataset.full = '1';
+      img.src = coverUrl(path);
+    }
+  };
   if (!front && standIn) {
     return (
       <div className={`${className} cover-stand-in`} style={style} title={tr("Jaquette d'une autre version du jeu, en attendant celle de cette version ({0})", standIn.label)}>
-        <img src={coverUrl(standIn.path)} alt={tr("Jaquette d'une autre version de {0}", title)} loading="lazy" onLoad={onLoad} />
+        <img src={srcOf(standIn.path)} alt={tr("Jaquette d'une autre version de {0}", title)} loading="lazy" onLoad={onLoad} onError={fallback(standIn.path)} />
         <span className="cover-ribbon">{standIn.label}</span>
       </div>
     );
@@ -129,7 +140,7 @@ export function Cover({ images, title, size = 'medium', standIn, platform, zone,
       <div className={`${className} cover-missing`} style={style}>{body}</div>
     );
   }
-  const image = <img ref={thumb} src={coverUrl(front.path)} alt={tr('Jaquette de {0}', title)} loading="lazy" onLoad={onLoad} />;
+  const image = <img ref={thumb} src={srcOf(front.path)} alt={tr('Jaquette de {0}', title)} loading="lazy" onLoad={onLoad} onError={fallback(front.path)} />;
   if (!zoomable) return <div className={className} style={style}>{image}</div>;
 
   // La vignette prête son nom à la grande image le temps du passage, puis le reprend au retour

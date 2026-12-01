@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { ROOT, USER_AGENT, bestMatch, buildIndex, loadReleases, parseName, publicApi, readEnv } from './lib/redump.mjs';
 import { consoleFromArgs, redumpDatUrl } from './lib/consoles.mjs';
+import { makeThumb } from './lib/thumbs.mjs';
 
 const CONSOLE = consoleFromArgs();
 const REPO = CONSOLE.thumbnails;
@@ -210,6 +211,9 @@ async function processMatch(m) {
       writeFileSync(target, webp);
     }
   }
+  // Sa vignette (240 px), envoyée avec elle : les grilles du site l'affichent
+  const thumb = join(dir, 'front-240.webp');
+  if (!existsSync(thumb)) writeFileSync(thumb, await makeThumb(readFileSync(target)));
   converted.set(m.cover.file, target);
   rows.push([m.release.id, `releases/${m.release.id}/front.webp`]);
   if (++done % 200 === 0) console.log(`  ${done} / ${matches.length}`);

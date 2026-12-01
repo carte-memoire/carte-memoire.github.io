@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { CATALOG_ZONES, editionClass, editionLabel, formatNumber, gamePath, zoneLabel } from '../lib/format';
 import { errorMessage } from '../lib/errors';
-import { ACCEPT_ATTRIBUTE, imageFromClipboard, uploadReleaseImage } from '../lib/images';
+import { ACCEPT_ATTRIBUTE, imageFromClipboard, uploadReleaseImage, withThumbs } from '../lib/images';
 import { fetchWebImage, imageFromTransfer, imageUrlFromText, isImageDrag } from '../lib/webImage';
 import { ALL_PLATFORMS, DEFAULT_PLATFORM, rememberedPageSize, rememberPageSize } from '../lib/preferences';
 import type { EditionType, Zone } from '../lib/types';
@@ -164,7 +164,7 @@ export function CoverQueue({ onCount, active, platform }: { onCount: (n: number)
     if (!last) return;
     const { error } = await supabase.from('image').delete().eq('id', last.imageId);
     if (error) return setError(errorMessage(error));
-    await supabase.storage.from('covers').remove([last.path]);
+    await supabase.storage.from('covers').remove(withThumbs([last.path]));
     setMessage(tr('Jaquette retirée de « {0} ».', last.row.local_title));
     const back = new Set(hidden);
     back.delete(last.row.id);

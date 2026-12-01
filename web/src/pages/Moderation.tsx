@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
 import { EDITION_TYPES, editionLabel, formatDate, formatNumber, gamePath, LANGUAGES, yearOf, zoneLabel, zoneOrder } from '../lib/format';
 import { RELEASE_FIELDS } from '../lib/queries';
+import { withThumbs } from '../lib/images';
 import { ALL_PLATFORMS, rememberModerationPlatform, rememberedModerationPlatform } from '../lib/preferences';
 import { useKnownPlatform, usePlatforms } from '../lib/usePlatforms';
 import type { Release, ReleaseImage, Submission, Zone } from '../lib/types';
@@ -216,7 +217,7 @@ function SubmissionCard({ submission: s, onDone }: { submission: Submission; onD
       if (s.data.cover_path) await supabase.storage.from('submission-images').remove([s.data.cover_path]);
       onDone({ approved: true, gameId: (data as { game_id: number }).game_id });
     } catch (err) {
-      if (publicCover) await supabase.storage.from('covers').remove([publicCover]);
+      if (publicCover) await supabase.storage.from('covers').remove(withThumbs([publicCover]));
       setError(errorMessage(err));
       setBusy(false);
     }
@@ -399,12 +400,12 @@ function CoverSubmissionCard({ submission: s, onDone }: { submission: Submission
       const publicCover = await publishProposedCover(coverPath, edited, `releases/${s.target_id}/${back ? 'back-' : ''}${crypto.randomUUID()}`, back ? 'back' : 'front');
       const { data, error: reviewError } = await supabase.rpc('review_submission', { submission_id: s.id, approve: true, note: note.trim() || null, cover_path: publicCover });
       if (reviewError) {
-        await supabase.storage.from('covers').remove([publicCover]);
+        await supabase.storage.from('covers').remove(withThumbs([publicCover]));
         throw reviewError;
       }
       const result = data as { game_id: number; replaced?: string[] };
       // L'ancienne jaquette n'est plus utilisée ; l'image proposée non plus
-      if (result.replaced?.length) await supabase.storage.from('covers').remove(result.replaced);
+      if (result.replaced?.length) await supabase.storage.from('covers').remove(withThumbs(result.replaced));
       await supabase.storage.from('submission-images').remove([coverPath]);
       onDone({ approved: true, gameId: result.game_id });
     } catch (err) {
