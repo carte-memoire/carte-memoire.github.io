@@ -215,9 +215,12 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
     el.classList.toggle('is-held', !smooth);
     el.style.setProperty('--turn-x', `${angle.current.x.toFixed(1)}deg`);
     el.style.setProperty('--turn-y', `${y.toFixed(1)}deg`);
-    // Le reflet du film plastique glisse avec le boîtier (au milieu, 50 %, quand on voit le recto ;
-    // le saut de 100 % à 0 % se fait au verso, hors de vue du film)
-    el.style.setProperty('--film', `${Math.round((((y % 360) + 540) % 360) / 3.6)}%`);
+    // Le reflet du film plastique (et les couleurs de l'hologramme) glissent dès qu'on penche le
+    // boîtier, comme sous une lampe : au milieu (50 %) de face, à un bord ou l'autre vers 30 à 45°
+    // de côté ; sans saut, recto comme verso. Pencher en haut ou en bas les fait glisser aussi.
+    const rad = Math.PI / 180;
+    const film = 50 + 55 * Math.sin(y * rad) + 25 * Math.sin(angle.current.x * rad);
+    el.style.setProperty('--film', `${Math.round(Math.max(0, Math.min(100, film)))}%`);
   }
 
   function grab(event: PointerEvent<HTMLDivElement>) {
