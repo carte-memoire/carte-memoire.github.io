@@ -152,7 +152,7 @@ function gamePage(game, lang = 'fr') {
   const releases = [...game.release].sort((a, b) => (a.platform?.short_name ?? '').localeCompare(b.platform?.short_name ?? '', 'en', { numeric: true })
     || (ZONE_ORDER[a.zone] ?? 9) - (ZONE_ORDER[b.zone] ?? 9) || Number(b.edition_type === 'standard') - Number(a.edition_type === 'standard') || a.id - b.id);
   const platforms = [...new Map(releases.map((r) => [r.platform?.short_name, r.platform?.name ?? r.platform?.short_name])).values()].filter(Boolean);
-  const developers = [...new Set(game.game_developer.map((d) => d.company?.name).filter(Boolean))];
+  const developers = [...new Set(game.game_developer.map((d) => d.studio_era_name ?? d.company?.name).filter(Boolean))];
   const genres = [...new Set(game.game_genre.map((g) => g.genre?.name).filter(Boolean))];
   const series = [...new Set(game.game_series.map((s) => s.series?.name).filter(Boolean))];
   const year = game.first_release_date?.slice(0, 4);

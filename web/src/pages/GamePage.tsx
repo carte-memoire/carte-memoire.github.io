@@ -398,7 +398,7 @@ export function GamePage() {
               </>
             )}
             {game.game_developer.length > 0 && (
-              <><dt>{tr('Développement')}</dt><dd><StudioLinks companies={game.game_developer.map((d) => d.company)} /></dd></>
+              <><dt>{tr('Développement')}</dt><dd><StudioLinks companies={game.game_developer.map((d) => ({ id: d.company.id, name: d.studio_era_name ?? d.company.name, current: d.company.name }))} /></dd></>
             )}
             {game.game_series.length > 0 && (
               <>

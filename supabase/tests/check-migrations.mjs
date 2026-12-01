@@ -1570,6 +1570,24 @@ await egal('…Atari SA en 1998 : « Infogrames »', lignes(en(null, `select dis
     where c.wikidata_id = 'Q753684' and rr.release_date between '1998-01-01' and '1998-12-31'`)), [{ nom: 'Infogrames' }]);
 await egal('les anciens noms sont lisibles par les visiteurs', lignes(en(null, `select count(*)::int > 10 as ok from public.company_former_name`)), [{ ok: true }]);
 await ko('…mais personne ne les modifie par l\'API', en(ADMIN, `insert into public.company_former_name (company_id, name, valid_until) values (1, 'X', '2000-01-01')`), 'permission denied');
+await egal('les fiches de cartouches pirates rendent le jeu officiel (Link\'s Awakening, Donkey Kong Country…)', val(`select g.title, (select string_agg(distinct p.short_name, ',' order by p.short_name) from public.release r join public.platform p on p.id = r.platform_id where r.game_id = g.id) as consoles
+    from public.game g where g.wikidata_id in ('Q1060323', 'Q518987') order by g.wikidata_id`),
+  [{ title: 'The Legend of Zelda: Link\'s Awakening', consoles: 'GB' }, { title: 'Donkey Kong Country', consoles: 'GBA,GBC,SNES' }]);
+await egal('…et chaque cartouche pirate a sa fiche, à son ancienne adresse', val(`select title, slug from public.game where title in ('Feng Yin Dao', 'Donkey Kong Country 4') order by title`),
+  [{ title: 'Donkey Kong Country 4', slug: 'nes/donkey-kong-country-4' }, { title: 'Feng Yin Dao', slug: 'nes/feng-yin-dao' }]);
+await egal('le SpyHunter PS2 de 2001 a rejoint sa fiche', val(`select count(*)::int as n from public.release r join public.platform p on p.id = r.platform_id
+    where p.short_name = 'PS2' and r.game_id = (select id from public.game where wikidata_id = 'Q1788165')`), [{ n: 0 }]);
+await egal('SCEI et « Sony Computer Entertainment » ne font plus qu\'un avec Sony Interactive Entertainment', val(`select count(*)::int as n from public.company where name in ('SCEI', 'Sony Computer Entertainment', 'バンプレスト', 'Rare Ltd.')`), [{ n: 0 }]);
+await egal('le développeur Sony d\'un jeu de 1995 : « Sony Computer Entertainment »', lignes(en(null, `select distinct public.studio_era_name(gd) as nom
+    from public.game_developer gd join public.company c on c.id = gd.company_id join public.game g on g.id = gd.game_id
+    where c.wikidata_id = 'Q18594' and extract(year from g.first_release_date) = 1995`)), [{ nom: 'Sony Computer Entertainment' }]);
+await egal('…une fusion de studios garde les anciens noms de la fiche réunie', db.query(`select public.merge_companies(
+      (select id from public.company where wikidata_id = 'Q140530442'),
+      (select id from public.company where wikidata_id = 'Q18594'))`)
+    .then(() => val(`select f.name from public.company_former_name f join public.company c on c.id = f.company_id where c.wikidata_id = 'Q140530442'`)),
+  [{ name: 'Sony Computer Entertainment' }]);
+await egal('Link\'s Awakening a une adresse Game Boy', val(`select slug from public.game where wikidata_id = 'Q1060323'`), [{ slug: 'gb/the-legend-of-zelda-link-s-awakening' }]);
+await ko('…mais un membre ordinaire ne fusionne pas de studios', en(VENDEUR, `select public.merge_companies(1, 2)`), 'Seuls les modérateurs');
 
 console.log(echecs ? `\n${echecs} test(s) en échec` : '\nTous les tests passent');
 process.exit(echecs ? 1 : 0);

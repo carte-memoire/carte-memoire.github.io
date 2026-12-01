@@ -309,14 +309,19 @@ function parseCompanies(cell) {
     .filter((c) => c.name && !/^(n\/a|unknown|—|-|\?)$/i.test(c.name));
 }
 
+// Retire les attributs en tête de cellule (« style="…" | data-sort-value="…" | contenu ») : tous,
+// pas seulement le premier (sinon « data-sort-value="great wall"|The Great Wall » devenait le titre)
+const CELL_ATTRIBUTES = /^\s*(?:[a-z-]+\s*=\s*(?:"[^"]*"|[^\s"]+)(?:\s+|$))*$/i;
+function stripCellAttributes(c) {
+  let parts = splitTopLevel(c, ['|']);
+  while (parts.length > 1 && CELL_ATTRIBUTES.test(parts[0])) parts = parts.slice(1);
+  return parts.join('|');
+}
+
 function parseRow(cells, page) {
   // Cellule « id=… » ou « data-sort-value=… » qui ne contient qu'un attribut : on l'ignore
   cells = cells.filter((c) => !/^\s*([a-z-]+\s*=\s*"[^"]*"\s*)+$/i.test(c));
-  // Retire les attributs en tête de cellule : style="…" | contenu
-  cells = cells.map((c) => {
-    const parts = splitTopLevel(c, ['|']);
-    return parts.length > 1 && /^\s*(?:[a-z-]+\s*=\s*(?:"[^"]*"|[^\s"]+)(?:\s+|$))*$/i.test(parts[0]) ? parts.slice(1).join('|') : c;
-  });
+  cells = cells.map(stripCellAttributes);
   // Colonnes sans intérêt ici (Game Boy Color : « Dual Mode », « Cartridge feature »)
   if (CONSOLE.skipColumns) cells = cells.filter((_, i) => !CONSOLE.skipColumns.includes(i));
   if (cells.length < 6) { stats.anomalies.push(`${page} : ligne à ${cells.length} cellules : ${clean(cells[0] ?? '').slice(0, 60)}`); return null; }
@@ -479,10 +484,7 @@ function parseExtraTable(wikitext, page, spec) {
   const rows = tableCells(wikitext, start);
   if (spec.main) return mergeContinued(rows, page).map((r) => ({ ...r, extra: true }));
   return rows.map((raw) => {
-    const cells = raw.filter((c) => !/^\s*([a-z-]+\s*=\s*"[^"]*"\s*)+$/i.test(c)).map((c) => {
-      const parts = splitTopLevel(c, ['|']);
-      return parts.length > 1 && /^\s*(?:[a-z-]+\s*=\s*(?:"[^"]*"|[^\s"]+)(?:\s+|$))*$/i.test(parts[0]) ? parts.slice(1).join('|') : c;
-    });
+    const cells = raw.filter((c) => !/^\s*([a-z-]+\s*=\s*"[^"]*"\s*)+$/i.test(c)).map(stripCellAttributes);
     const cell = (name) => cells[spec.columns.indexOf(name)] ?? '';
     if (spec.titleZones) return titleZonesRow(spec, cell);
     const segments = stripRefs(cell('title')).split(/<br\s*\/?\s*>|\n/i).map((s) => s.trim()).filter((s) => clean(s));
