@@ -226,6 +226,15 @@ export function GamePage() {
     .sort((a, b) => Number(b.short_name === preferredPlatform) - Number(a.short_name === preferredPlatform)
       || (a.launch_date ?? '').localeCompare(b.launch_date ?? '') || a.id - b.id);
   const byPlatform = platforms.map((p) => ({ platform: p, releases: releases.filter((r) => r.platform.id === p.id) }));
+  // La cote du marché : une même recherche (même zone, même site, même titre et édition) ne
+  // s'affiche qu'une fois, sur la première version qui l'a. Final Fantasy VII : les boîtes
+  // française, espagnole, allemande… donnent la même recherche sur eBay France, une seule suffit.
+  const marketShown = new Set<string>();
+  const marketOf = new Map(byPlatform.flatMap(({ releases: list }) => list).map((r) => {
+    const fresh = saleSearches(r, game?.title ?? '').filter((s) => !marketShown.has(`${r.zone}|${s.url}`));
+    fresh.forEach((s) => marketShown.add(`${r.zone}|${s.url}`));
+    return [r.id, fresh] as const;
+  }));
   // Jaquette provisoire : empruntée à une version de la même console seulement (une boîte
   // PS1 n'aide pas à reconnaître la version PS2)
   const samePlatform = (r: Release) => releases.filter((x) => x.platform.id === r.platform.id);
@@ -522,17 +531,21 @@ export function GamePage() {
                     )}
                     {/* La cote : les ventes réellement conclues sur les sites de vente de la région de la
                         version (lib/market.ts), ouvertes chez eux ; le site n'affiche ni ne garde ces prix */}
-                    <dt title={tr("Les objets réellement vendus ces derniers mois, au prix payé par l'acheteur, sur le site de vente de la région de cette version. La page s'ouvre chez eux, dans un nouvel onglet : Carte Mémoire n'affiche ni ne conserve ces prix.")}>
-                      {tr('Cote du marché')}
-                    </dt>
-                    <dd className="market-links">
-                      {saleSearches(r, game.title).map((s) => (
-                        <a key={s.site} href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="button button-small market-link">
-                          {tr('Voir les ventes conclues sur {0}', s.name)} <span aria-hidden="true">↗</span>
-                          <span className="sr-only">{tr('(nouvel onglet)')}</span>
-                        </a>
-                      ))}
-                    </dd>
+                    {(marketOf.get(r.id) ?? []).length > 0 && (
+                      <>
+                        <dt title={tr("Les objets réellement vendus ces derniers mois, au prix payé par l'acheteur, sur le site de vente de la région de cette version. La page s'ouvre chez eux, dans un nouvel onglet : Carte Mémoire n'affiche ni ne conserve ces prix.")}>
+                          {tr('Cote du marché')}
+                        </dt>
+                        <dd className="market-links">
+                          {(marketOf.get(r.id) ?? []).map((s) => (
+                            <a key={s.site} href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="button button-small market-link">
+                              {tr('Voir les ventes conclues sur {0}', s.name)} <span aria-hidden="true">↗</span>
+                              <span className="sr-only">{tr('(nouvel onglet)')}</span>
+                            </a>
+                          ))}
+                        </dd>
+                      </>
+                    )}
                     {codesOf(r).length > 0 && (
                       <>
                         <dt>{tr('Code-barres')}</dt>

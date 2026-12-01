@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import {
@@ -23,7 +23,10 @@ export function ProposeGame() {
   const { session } = useAuth();
   const [params] = useSearchParams();
   const [existingGame, setExistingGame] = useState<{ id: number; title: string; slug: string | null } | null>(null);
-  const platforms = usePlatforms();
+  // Seulement les consoles du catalogue : un jeu PS5 ou Switch n'aurait nulle part où aller
+  // (les autres consoles arrivent avec leur catalogue)
+  const allPlatforms = usePlatforms();
+  const platforms = useMemo(() => allPlatforms.filter((p) => p.game_count > 0), [allPlatforms]);
   const [regions, setRegions] = useState<Region[]>([]);
 
   // Venu d'une recherche sans résultat (?titre=…) : ce qui a été tapé, comme titre ou

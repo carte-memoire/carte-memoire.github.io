@@ -508,7 +508,7 @@ function SessionsSection() {
       <IdleSetting />
       <TrustedBrowsers />
       <p className="muted">{tr("Un doute sur un appareil (ordinateur partagé, téléphone perdu) ? Déconnecte-les tous d'un coup.")}</p>
-      <button type="button" className="button button-danger" onClick={signOutEverywhere}>{tr('Se déconnecter de tous les appareils')}</button>
+      <button type="button" className="button signout-all" onClick={signOutEverywhere}>{tr('Se déconnecter de tous les appareils')}</button>
     </div>
   );
 }

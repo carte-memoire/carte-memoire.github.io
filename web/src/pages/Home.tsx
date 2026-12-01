@@ -30,12 +30,12 @@ const FEATURES: { shape: PsShape; title: string; text: string }[] = [
   { shape: 'square', title: tr('Contribue'), text: tr('Un jeu, une version ou une jaquette manque ? Propose-les : les modérateurs vérifient avant de les publier.') },
 ];
 
-function Welcome({ consoleNames }: { consoleNames: string }) {
+function Welcome({ consoleCount }: { consoleCount: number }) {
   return (
     <section className="panel welcome" aria-labelledby="bienvenue">
       <h2 id="bienvenue">{tr('Bienvenue sur Carte Mémoire')}</h2>
       <p className="welcome-intro">
-        {tr('La base de données collaborative des jeux vidéo, faite par et pour les collectionneurs : pour l’instant les jeux {0}. Retrouve toutes les versions de tes jeux et range ta collection au même endroit, gratuitement et sans publicité.', consoleNames)}
+        {tr('La base de données collaborative des jeux vidéo, faite par et pour les collectionneurs : pour l’instant {0} consoles, d’autres arriveront. Retrouve toutes les versions de tes jeux et range ta collection au même endroit, gratuitement et sans publicité.', consoleCount)}
       </p>
       <ul className="welcome-grid">
         {FEATURES.map((f) => (
@@ -51,12 +51,6 @@ function Welcome({ consoleNames }: { consoleNames: string }) {
       </p>
     </section>
   );
-}
-
-// « PlayStation et PlayStation 2 », « A, B et C »
-function joinNames(names: string[]): string {
-  if (names.length < 2) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')}${tr(' et ')}${names[names.length - 1]}`;
 }
 
 // L'accueil : la recherche d'abord, puis les jaquettes (ce que le site a de plus beau),
@@ -82,7 +76,9 @@ export function Home() {
           {tr('Le site pour gérer ta collection de jeux vidéo : range tes jeux, suis ce qui te manque et partage-la, gratuitement et sans publicité.')}
         </p>
         <p className="hero-meta">
-          {total > 0 && <><strong className="hero-count"><CountUp value={total} /></strong>{tr(' jeux {0}', joinNames(platforms.map((p) => p.name)))} · </>}
+          {/* Le compte des consoles, pas leur liste (douze noms à la suite ne se lisent plus) :
+              elles sont juste en dessous, « Par console » */}
+          {total > 0 && <><strong className="hero-count"><CountUp value={total} /></strong>{tr(' jeux répartis sur ')}<a href="#par-console">{tr('{0} consoles', platforms.length)}</a> · </>}
           {tr('Black Label, Platinum, versions japonaises et américaines…')}
         </p>
       </div>
@@ -139,7 +135,7 @@ export function Home() {
       )}
 
       {/* Pour qui découvre le site ; les membres connectés le connaissent déjà */}
-      {!loading && !session && <Welcome consoleNames={joinNames(platforms.map((p) => p.name))} />}
+      {!loading && !session && <Welcome consoleCount={platforms.length} />}
       {/* Ce qui manque encore, et comment aider (tout le monde) */}
       {!loading && <HelpWanted signedIn={Boolean(session)} />}
     </section>
