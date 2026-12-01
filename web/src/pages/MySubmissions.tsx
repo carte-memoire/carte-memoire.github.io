@@ -90,7 +90,8 @@ export function MySubmissions() {
           const onVersion = isCover || (isCorrection && s.target === 'release');
           const version = onVersion ? versions.get(s.target_id as number) : undefined;
           const gameTitle = onVersion ? version?.game : titles.get((s.target_id ?? s.data.game_id) as number);
-          const name = s.data.game?.title ?? gameTitle ?? s.data.release?.local_title ?? tr('Proposition');
+          // Version disparue depuis (supprimée, ou fondue dans un doublon) : on le dit
+          const name = s.data.game?.title ?? gameTitle ?? s.data.release?.local_title ?? (onVersion ? tr('Version supprimée') : tr('Proposition'));
           return (
             <li key={s.id} className="panel list-row">
               <span>

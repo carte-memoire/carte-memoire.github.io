@@ -504,7 +504,7 @@ export function GamePage() {
                   <dl className="facts">
                     {r.product_code && (<><dt>{tr('Code produit')}</dt><dd className="code">{r.product_code}</dd></>)}
                     {r.release_region.length > 0 && (
-                      <><dt>{tr('Sortie')}</dt><dd>{r.release_region.map((rr) => (rr.release_date ? tr('{0} : {1}', regionName(rr.region), formatDate(rr.release_date, rr.date_precision)) : regionName(rr.region))).join(' · ')}</dd></>
+                      <><dt>{tr('Sortie')}</dt><dd>{r.release_region.map((rr) => (rr.release_date ? tr('{0} : {1}', regionName(rr.region), formatDate(rr.release_date, rr.date_precision)) : tr('{0} (date inconnue)', regionName(rr.region)))).join(' · ')}</dd></>
                     )}
                     {r.release_company.length > 0 && (
                       <><dt>{tr('Éditeur')}</dt><dd><StudioLinks companies={r.release_company.map((c) => c.company)} /></dd></>

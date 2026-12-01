@@ -374,7 +374,7 @@ function IdleSetting() {
       </select>
       <span className="hint">
         {tr('Court sur un ordinateur partagé, plus long sur ton téléphone personnel.')}
-        {isModerator && tr(' Modérateurs : une heure au plus, car votre compte peut modifier le catalogue.')}
+        {isModerator && tr(' Modérateur : une heure au plus, car ton compte peut modifier le catalogue.')}
       </span>
     </label>
   );

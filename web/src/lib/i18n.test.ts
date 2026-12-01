@@ -19,6 +19,10 @@ describe('tr (français, langue d’origine)', () => {
     expect(tr('Jeu {0}', null)).toBe('Jeu ');
     expect(tr('Jeu {0}')).toBe('Jeu ');
   });
+  it("met l'apostrophe typographique dans le texte, pas dans les valeurs", () => {
+    expect(tr("Conditions d'utilisation")).toBe('Conditions d’utilisation');
+    expect(tr("{0} n'{1?ont:a} pas de jaquette", "Assassin's Creed", false)).toBe("Assassin's Creed n’a pas de jaquette");
+  });
   it('garde les espaces au début et à la fin', () => {
     expect(tr(' Retour ')).toBe(' Retour ');
   });

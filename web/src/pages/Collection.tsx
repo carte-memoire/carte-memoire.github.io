@@ -109,7 +109,7 @@ const COMPARE: Record<Sort, ((a: CollectionItem, b: CollectionItem) => number) |
 const consoleOf = (item: CollectionItem) => item.release.platform.short_name;
 
 const noun = (tab: ItemStatus, n: number) =>
-  tab === 'owned' ? (n > 1 ? 'exemplaires' : 'exemplaire') : (n > 1 ? tr('jeux recherchés') : tr('jeu recherché'));
+  tab === 'owned' ? (n > 1 ? tr('exemplaires') : tr('exemplaire')) :(n > 1 ? tr('jeux recherchés') : tr('jeu recherché'));
 
 function hasContent(item: CollectionItem, content: Content): boolean {
   const parts = [item.has_box, item.has_manual, item.has_media];

@@ -183,9 +183,10 @@ function Frame() {
         <p className="footer-legal">
           {tr('Catalogue publié sous licence')}{' '}
           <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener noreferrer">{tr('CC BY-SA 4.0')}</a>{tr('. Données issues en partie de')}{' '}
-          {tr('Wikipédia')} (<a href="https://en.wikipedia.org/wiki/List_of_PlayStation_(console)_games_(A%E2%80%93L)" target="_blank" rel="noopener noreferrer">{tr('jeux PS1')}</a>,{' '}
-          <a href="https://en.wikipedia.org/wiki/List_of_PlayStation_2_games_(A%E2%80%93K)" target="_blank" rel="noopener noreferrer">{tr('jeux PS2')}</a>){' '}
-          {tr('et de ')}<a href="https://www.wikidata.org" target="_blank" rel="noopener noreferrer">{tr('Wikidata')}</a>.{' '}
+          {/* Toutes les consoles : les listes de jeux de Wikipédia, Wikidata et Redump (détail dans les mentions légales) */}
+          <a href="https://www.wikipedia.org" target="_blank" rel="noopener noreferrer">{tr('Wikipédia')}</a>{tr(', de ')}
+          <a href="https://www.wikidata.org" target="_blank" rel="noopener noreferrer">{tr('Wikidata')}</a>{tr(' et de ')}
+          <a href="http://redump.org" target="_blank" rel="noopener noreferrer">{tr('Redump')}</a>.{' '}
           {tr('Les jaquettes et visuels des jeux appartiennent à leurs éditeurs respectifs et ne sont pas couverts par la licence du catalogue.')}{' '}
           {tr('Site de fans indépendant, sans lien avec les constructeurs ni les éditeurs. Les noms de consoles et de jeux sont des marques de leurs propriétaires respectifs.')}
         </p>

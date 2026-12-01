@@ -2768,6 +2768,8 @@ kbd {
 .scan-button { flex: none; min-height: 48px; gap: 8px; }
 @media (max-width: 400px) {
   .scan-button { padding-inline: 10px; gap: 6px; }
+  /* Accueil sur téléphone : « Titre ou code produit » se lit en entier à côté du bouton */
+  .home-search input[type='search'] { padding-inline: 16px; font-size: 1rem; }
 }
 .studio-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .studio-result {

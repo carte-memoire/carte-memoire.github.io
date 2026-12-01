@@ -16,7 +16,7 @@ export const COLLECTION_VIEWS: { value: CollectionView; readonly label: string; 
     icon: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4h6v9h-6zM8.5 4h6v9h-6zM1 14h14v1H1z" fill="currentColor" /></svg>,
   },
   {
-    value: 'list', get label() { return tr('Liste'); }, get hint() { return tr('Une ligne par exemplaire, avec tous ses détails'); },
+    value: 'list', get label() { return tr('Liste'); }, get hint() { return tr('Une fiche par exemplaire, avec tous ses détails'); },
     icon: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3h2v2H1zM5 3h10v2H5zM1 7h2v2H1zM5 7h10v2H5zM1 11h2v2H1zM5 11h10v2H5z" fill="currentColor" /></svg>,
   },
 ];

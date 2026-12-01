@@ -124,7 +124,9 @@ export function CoverWall() {
                 }}
                 title={`${c.release.local_title} · ${c.release.platform.short_name} · ${zoneLabel(c.release.zone)}`}>
                 <Cover images={[{ id: c.id, type: c.type, path: c.path }]} title={c.release.local_title} size="small" platform={c.release.platform.short_name} />
-                <span className="cover-wall-title">{c.release.local_title}</span>
+                {/* Le titre du jeu, celui de sa fiche : pas celui de la boîte tirée au sort (japonaise,
+                    allemande…), qui reste dans l'infobulle */}
+                <span className="cover-wall-title">{c.release.game.title}</span>
               </Link>
             </li>
           ))

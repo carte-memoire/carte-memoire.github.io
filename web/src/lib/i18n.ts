@@ -81,7 +81,10 @@ const PLACEHOLDER = /\{(\d+)(?:\?([^:}]*)(?::([^}]*))?)?\}/g;
 
 export function tr(text: string, ...values: unknown[]): string {
   const [, before, core, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text)!;
-  const translated = lang === 'en' ? dictionary[core] ?? core : core;
+  // En français, l'apostrophe typographique (’) partout, même si le texte source a la droite
+  // (') : le site les mélangeait. Seulement dans le texte du site, pas dans les valeurs
+  // (titres de jeux, pseudos…), qui restent tels quels.
+  const translated = lang === 'en' ? dictionary[core] ?? core : core.replace(/(\p{L})'(?=[\p{L}{])/gu, '$1’');
   const filled = translated.replace(PLACEHOLDER, (_, index: string, yes?: string, no?: string) => {
     const value = values[Number(index)];
     if (yes !== undefined) return value ? yes : (no ?? '');
