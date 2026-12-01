@@ -1007,7 +1007,29 @@ const pFloue = (await en(AUTRE, `insert into public.submission (action, target, 
 await ko('refus sans motif : impossible', traiter(ADMIN, pFloue, false), 'motif');
 await ok('refus avec motif', traiter(ADMIN, pFloue, false, 'Image floue'));
 await egal('…la jaquette en place ne change pas', val(`select path from public.image where release_id = $1 and type = 'front'`, [vJaq.id]), [{ path: 'submissions/jaq-2.webp' }]);
-await ok('nettoyage (jaquettes proposées)', db.query(`delete from public.image where release_id = $1`, [vJaq.id]));
+// Le verso : même chemin, data.image_type = 'back'
+const proposerVerso = (uid, id, chemin) => en(uid, `insert into public.submission (action, target, target_id, data) values ('create', 'image', $1, $2::jsonb) returning id`,
+  [id, JSON.stringify({ cover_path: chemin, image_type: 'back' })]).then((r) => r.rows[0].id);
+await ok('un membre envoie le verso de la version', deposer(MEMBRE, `${MEMBRE}/verso-1.webp`));
+const pVerso = await ok('…proposé à côté d\'une jaquette encore en attente', (async () => {
+  await deposer(MEMBRE, `${MEMBRE}/jaq-c.webp`);
+  await proposerJaquette(MEMBRE, vJaq.id, `${MEMBRE}/jaq-c.webp`);
+  return proposerVerso(MEMBRE, vJaq.id, `${MEMBRE}/verso-1.webp`);
+})());
+await ko('un deuxième verso en attente pour la même version : refusé', (async () => {
+  await deposer(MEMBRE, `${MEMBRE}/verso-2.webp`);
+  return proposerVerso(MEMBRE, vJaq.id, `${MEMBRE}/verso-2.webp`);
+})(), 'déjà proposé un verso');
+await ko('ni la notice ni le disque ne se proposent ici', en(MEMBRE, `insert into public.submission (action, target, target_id, data) values ('create', 'image', $1, $2::jsonb)`,
+  [vJaq.id, JSON.stringify({ cover_path: `${MEMBRE}/verso-2.webp`, image_type: 'manual' })]), 'recto et le verso');
+await ok('…verso copié par le modérateur', en(ADMIN, `insert into storage.objects (bucket_id, name) values ('covers', 'submissions/verso-1.webp')`));
+await ok('…et accepté', traiter(ADMIN, pVerso, true, null, 'submissions/verso-1.webp'));
+await egal('la version a son verso, et garde sa jaquette', val(`select type::text, path from public.image where release_id = $1 order by type`, [vJaq.id]),
+  [{ type: 'back', path: 'submissions/verso-1.webp' }, { type: 'front', path: 'submissions/jaq-2.webp' }]);
+await ok('nettoyage (jaquettes proposées)', (async () => {
+  await db.query(`delete from public.submission where target = 'image' and target_id = $1 and status = 'pending'`, [vJaq.id]);
+  await db.query(`delete from public.image where release_id = $1`, [vJaq.id]);
+})());
 
 console.log('\nNavigateurs de confiance et passkeys (double authentification sans code)');
 const C = P[1]; // Acheteur2
@@ -1082,7 +1104,7 @@ await egal('texte → adresse : minuscules, sans accents ni ponctuation', val(`s
   [{ a: 'pokemon-edition-jaune', b: 'final-fantasy-vii', c: '' }]);
 await egal('chaque jeu importé (avec une version) a son adresse', val(`select count(*)::int as n from public.game g where g.slug is null and exists (select 1 from public.release r where r.game_id = g.id)`), [{ n: 0 }]);
 await egal('…toutes différentes', val(`select count(*)::int - count(distinct slug)::int as n from public.game where slug is not null`), [{ n: 0 }]);
-await egal('…la console en tête : ps1/…, ps2/…, nes/…, fds/…, snes/…, gb/…, gbc/…, gba/…, md/…, n64/… ou gc/…', val(`select count(*)::int as n from public.game where slug is not null and slug !~ '^(ps1|ps2|nes|fds|snes|gb|gbc|gba|md|n64|gc)/'`), [{ n: 0 }]);
+await egal('…la console en tête : ps1/…, ps2/…, nes/…, fds/…, snes/…, gb/…, gbc/…, gba/…, md/…, n64/…, gc/… ou dc/…', val(`select count(*)::int as n from public.game where slug is not null and slug !~ '^(ps1|ps2|nes|fds|snes|gb|gbc|gba|md|n64|gc|dc)/'`), [{ n: 0 }]);
 const jeuAdresse = async (title, date = null) => (await en(ADMIN, `insert into public.game (title, first_release_date, first_release_precision) values ($1, $2, $3) returning id`, [title, date, date ? 'day' : null])).rows[0].id;
 const versionAdresse = (game, platform, code = null) => en(ADMIN, `insert into public.release (game_id, platform_id, zone, local_title, edition_type, product_code) values ($1, $2, 'PAL', 'x', 'standard', $3)`, [game, platform, code]);
 const adresseDe = async (game) => (await val(`select slug from public.game where id = $1`, [game]))[0].slug;

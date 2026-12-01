@@ -15,12 +15,13 @@ import { tr } from '../lib/i18n';
 // puis réencodé ici, comme à l'envoi. Un fichier trafiqué en contournant le site (autre
 // chose qu'une image sous un type d'image) est refusé ; une vraie image ressort propre,
 // sans données cachées ni position GPS. Renvoie le chemin (sans extension en entrée).
-export async function publishProposedCover(source: string, edited: Blob | null, destination: string): Promise<string> {
+// `side` : le recto (jaquette) ou le verso, qui garde plus de détails pour qu'on puisse lire son texte
+export async function publishProposedCover(source: string, edited: Blob | null, destination: string, side: 'front' | 'back' = 'front'): Promise<string> {
   let image = edited;
   if (!image) {
     const { data, error: readError } = await supabase.storage.from('submission-images').download(source);
     if (readError || !data) throw readError ?? new Error(tr("Ce fichier n'est pas une image lisible."));
-    image = await prepareCover(data, 'front', 0.85);
+    image = await prepareCover(data, side, 0.85);
   }
   const path = `${destination}.${extensionOf(image)}`;
   const { error } = await supabase.storage.from('covers').upload(path, image, { contentType: image.type, upsert: false });

@@ -399,6 +399,43 @@ export const CONSOLES = {
       "Tom Clancy's Rainbow Six 3": 'Q1441478', 'Virtua Striker 2002': 'Q56696393',
     },
   },
+  // Dreamcast : jeux sur GD-ROM. Un jeu sorti aussi sur PS1, PS2, GameCube… garde une seule
+  // fiche, avec ses versions des différentes consoles.
+  DC: {
+    code: 'DC',
+    name: 'Dreamcast',
+    slug: 'dc',
+    wikidata: 'Q184198',
+    // Liste Wikipédia : titre, studio(s), éditeur(s), première sortie, puis une date par zone
+    // (Japon, Amérique du Nord, PAL), comme la GameCube. Les logiciels qui ne sont pas des jeux
+    // (navigateurs, disques utilitaires) et les jeux sans licence (presque tous sortis bien
+    // après la console) ne sont pas lus
+    wikipediaPages: ['List of Dreamcast games'],
+    wikipediaFormat: 'first-date-then-dates',
+    dateColumns: ['NTSC-J', 'NTSC-U', 'PAL'],
+    redump: 'Sega - Dreamcast',
+    thumbnails: 'libretro-thumbnails/Sega_-_Dreamcast',
+    jaWikipediaList: 'ドリームキャストのゲームタイトル一覧',
+    confirmWikidata: true,
+    // Jeux amateurs sortis des années après la console (2003 à 2015), comme pour la GameCube :
+    // Feet of Fury, Last Hope et Last Hope: Pink Bullets, Wind and Water, Irides, DUX, Rush Rush
+    // Rally Racing, Gunlord, NEO XYX, Sturmwind, Ghost Blade, Pier Solar, et le portage amateur de
+    // Flashback. Écartés aussi : Wacky Races (élément du jeu PS1 et Game Boy Color, que Wikidata dit
+    // aussi sur Dreamcast : la version Dreamcast, « Starring Dastardly and Muttley », a son propre
+    // élément), The Next Tetris: On-line Edition et Demolition Racer: No Exit (la liste les rattache
+    // déjà à la fiche du jeu PS1 : les éléments propres à la Dreamcast feraient un doublon)
+    wikidataExclude: [
+      'Q1401063', 'Q1806713', 'Q16653227', 'Q8023961', 'Q10303595', 'Q5206331', 'Q7380734', 'Q3120801',
+      'Q6953827', 'Q7629122', 'Q16267577', 'Q3063006', 'Q1001925', 'Q7958822', 'Q116457176', 'Q5256172',
+    ],
+    // Jeux japonais écrits sous un autre titre dans la liste que dans Wikidata (traduction
+    // anglaise, autre transcription) : leur élément, pour une seule fiche
+    wikipediaQids: {
+      'Cyber Team in Akihabara: PataPies!': 'Q136689344',
+      'Card of Destiny: Hikari to Yami no Tougoumono': 'Q136683598',
+      'Advanced Daisenryaku: Europe no Arashi - Doitsu Dengeki Sakusen': 'Q136554385',
+    },
+  },
   // Famicom Disk System (Japon) : jeux sur disquette. Un jeu sorti aussi en cartouche garde une
   // seule fiche (même identifiant Wikidata), avec ses versions NES et FDS.
   FDS: {

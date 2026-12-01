@@ -438,6 +438,7 @@ export function Collection() {
             const from = event.currentTarget.getBoundingClientRect();
             const pull = () => setPulled({ item, view: {
               from, release: item.release, src: path ? coverUrl(path) : null,
+              backSrc: ((back) => (back ? coverUrl(back.path) : null))(item.release.image.find((i) => i.type === 'back')),
               meta: [consoleName(code), zoneLabel(item.release.zone), notableEdition(item.release) ? editionLabel(item.release) : null, item.status === 'owned' ? contentText(item) : tr('Recherché')].filter(Boolean).join(' · '),
               gameHref: gamePath(item.release.game), spineCard: item.has_spine_card,
             } });

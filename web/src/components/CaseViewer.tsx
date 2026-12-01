@@ -1,4 +1,4 @@
-import { useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { obiColors, SpineFace, spineKind } from './Spine';
 import { CameraIcon } from './Cover';
@@ -60,7 +60,16 @@ const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   // épaisseur ≈ 1/9 de la hauteur sur la photo d'une collection japonaise complète)
   gc: { w: 135, h: 190, d: 14 },
   'gc-jp': { w: 106, h: 148, d: 16 },
+  // Dreamcast (PROVISOIRE, à refaire d'après de vraies photos) : boîtier CD épais en Europe, 143 ×
+  // 126 × 21 mm (mesures d'un fabricant de protections) ; le boîtier CD habituel en Amérique du
+  // Nord et au Japon, 142 × 125 × 10 mm. Il prend l'aspect des boîtiers CD de la PS1
+  dc: { w: 143, h: 126, d: 21 },
+  'dc-us': { w: 142, h: 125, d: 10 },
+  'dc-jp': { w: 142, h: 125, d: 10 },
 };
+
+// Dreamcast (provisoire) : l'aspect des boîtiers CD de la PS1, épais en Europe, fin ailleurs
+const DC_LOOK: Record<string, string> = { dc: 'cv-ps1 cv-ps1-pal', 'dc-us': 'cv-ps1 cv-ps1-us', 'dc-jp': 'cv-ps1 cv-ps1-us' };
 
 // Format du boîtier PS2 selon la zone de la version (zone inconnue : européen)
 function ps2Format(zone: string | null | undefined): string {
@@ -81,6 +90,8 @@ export interface Pulled {
   source?: HTMLElement;
   release: { local_title: string; product_code: string | null; edition_type: string; edition_name?: string | null; zone?: string | null; platform: { short_name: string } };
   src: string | null;
+  // Le verso de la version, s'il est dans la base : il s'affiche au dos du boîtier
+  backSrc?: string | null;
   meta: string;
   // Lien vers la fiche (absent quand on y est déjà)
   gameHref?: string;
@@ -98,6 +109,13 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // L'ombre du boîtier sur le « sol », sous lui une fois arrivé au centre
   const shadow = useRef<HTMLDivElement>(null);
   const turn = useRef<HTMLDivElement>(null);
+  // Le boîtier en main : glissé à la souris ou au doigt, il tourne dans tous les sens (recto,
+  // verso, tranches, dessus, dessous) et garde un peu d'élan quand on le lâche ; les flèches du
+  // clavier le tournent aussi. Une fois pris en main, il ne suit plus la souris.
+  const angle = useRef({ x: 0, y: 0 });
+  const grip = useRef<{ id: number; x: number; y: number; t: number; vx: number; vy: number } | null>(null);
+  const held = useRef(false);
+  const spin = useRef(0);
   const closing = useRef(false);
   // La tranche sur l'étagère (sa place reste vide tant que le jeu est sorti)
   const spot = useRef(pulled.source);
@@ -113,10 +131,11 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
         : kind === 'n64' ? (pulled.release.zone === 'NTSC-J' ? 'n64-jp' : 'n64')
         : kind === 'snes' ? (pulled.release.zone === 'NTSC-J' ? 'snes-jp' : 'snes')
         : kind === 'gc' ? (pulled.release.zone === 'NTSC-J' ? 'gc-jp' : 'gc')
+        : kind === 'dc' ? (pulled.release.zone === 'NTSC-J' ? 'dc-jp' : pulled.release.zone === 'NTSC-U' ? 'dc-us' : 'dc')
           : kind === 'gb' ? (pulled.release.zone === 'NTSC-J' ? (pulled.release.platform.short_name === 'GBA' ? 'gba-jp' : 'gb-jp') : 'gb') : kind;
   // Tranche dessinée selon la région du boîtier (sur l'étagère, toujours au format européen)
-  const region = format === 'ps2-us' || format === 'ps1-us' || (kind === 'md' && pulled.release.zone === 'NTSC-U') ? 'us'
-    : format === 'ps1-jp' || format === 'ps2-jp' || format === 'nes-jp' || format === 'snes-jp' || format === 'n64-jp' || format === 'gb-jp' || format === 'gba-jp' || format === 'gc-jp' || (kind === 'md' && pulled.release.zone === 'NTSC-J') ? 'jp' : undefined;
+  const region = format === 'ps2-us' || format === 'ps1-us' || format === 'dc-us' || (kind === 'md' && pulled.release.zone === 'NTSC-U') ? 'us'
+    : format === 'ps1-jp' || format === 'ps2-jp' || format === 'nes-jp' || format === 'snes-jp' || format === 'n64-jp' || format === 'gb-jp' || format === 'gba-jp' || format === 'gc-jp' || format === 'dc-jp' || (kind === 'md' && pulled.release.zone === 'NTSC-J') ? 'jp' : undefined;
   // PS1 japonaise : la bande cartonnée (obi) glissée sur la tranche, avec ses rabats sur la face et
   // le dos (sauf si l'exemplaire ne l'a plus)
   const obi = format === 'ps1-jp' && pulled.spineCard !== false;
@@ -187,10 +206,82 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
     return () => { if (el) el.style.visibility = ''; };
   }, []);
 
-  // Fermer : le boîtier refait le chemin à l'envers et se range dans sa place
+  // L'orientation donnée au boîtier (inclinaison bornée : on voit le dessus ou le dessous, sans
+  // le retourner tête en bas) ; `smooth` : en douceur (clavier, bouton), sinon tout de suite (main)
+  function setTurn(x: number, y: number, smooth: boolean) {
+    const el = turn.current;
+    if (!el) return;
+    angle.current = { x: Math.max(-90, Math.min(90, x)), y };
+    el.classList.toggle('is-held', !smooth);
+    el.style.setProperty('--turn-x', `${angle.current.x.toFixed(1)}deg`);
+    el.style.setProperty('--turn-y', `${y.toFixed(1)}deg`);
+    // Le reflet du film plastique glisse avec le boîtier
+    el.style.setProperty('--film', `${Math.round((((y % 360) + 360) % 360) / 3.6)}%`);
+  }
+
+  function grab(event: PointerEvent<HTMLDivElement>) {
+    if (closing.current || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    cancelAnimationFrame(spin.current);
+    held.current = true;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointeur déjà relâché : le glisser se fera sans capture
+    }
+    grip.current = { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now(), vx: 0, vy: 0 };
+  }
+
+  function drag(event: PointerEvent<HTMLDivElement>) {
+    const g = grip.current;
+    if (!g || g.id !== event.pointerId) return;
+    const dx = event.clientX - g.x;
+    const dy = event.clientY - g.y;
+    const now = performance.now();
+    const dt = Math.max(8, now - g.t);
+    Object.assign(g, { x: event.clientX, y: event.clientY, t: now, vx: dx / dt, vy: dy / dt });
+    setTurn(angle.current.x - dy * 0.5, angle.current.y + dx * 0.5, false);
+  }
+
+  // Lâché en mouvement : il continue un peu sur sa lancée
+  function letGo(event: PointerEvent<HTMLDivElement>) {
+    const g = grip.current;
+    if (!g || g.id !== event.pointerId) return;
+    grip.current = null;
+    if (prefersReducedMotion() || performance.now() - g.t > 90) return;
+    // (degrés par image : 4 par pixel/ms, au plus 18 ; il ralentit vite)
+    const cap = (v: number) => Math.max(-18, Math.min(18, v));
+    let vy = cap(g.vx * 4);
+    let vx = cap(-g.vy * 4);
+    const step = () => {
+      vy *= 0.9;
+      vx *= 0.9;
+      if (Math.abs(vx) < 0.05 && Math.abs(vy) < 0.05) return;
+      setTurn(angle.current.x + vx, angle.current.y + vy, false);
+      spin.current = requestAnimationFrame(step);
+    };
+    spin.current = requestAnimationFrame(step);
+  }
+
+  function keyTurn(event: KeyboardEvent<HTMLDialogElement>) {
+    const steps: Record<string, [number, number]> = { ArrowLeft: [0, -30], ArrowRight: [0, 30], ArrowUp: [30, 0], ArrowDown: [-30, 0] };
+    const step = steps[event.key];
+    if (!step || (event.target as HTMLElement).closest('a, button')) return;
+    event.preventDefault();
+    held.current = true;
+    setTurn(angle.current.x + step[0], angle.current.y + step[1], true);
+  }
+
+  // Fermer : le boîtier se remet droit, refait le chemin à l'envers et se range dans sa place
   function close() {
     if (closing.current) return;
     closing.current = true;
+    cancelAnimationFrame(spin.current);
+    if (angle.current.x || angle.current.y) {
+      // Le plus court chemin vers la face : pas de tour complet en trop
+      setTurn(angle.current.x, ((angle.current.y % 360) + 540) % 360 - 180, false);
+      void turn.current?.offsetWidth;
+      setTurn(0, 0, true);
+    }
     const done = () => { restore(); dialog.current?.close(); onClose(); };
     if (prefersReducedMotion() || !box.current) return done();
     // Le même mouvement à l'envers, d'une traite
@@ -199,27 +290,26 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
     box.current.animate(back, { duration: 950, fill: 'both' }).finished.then(done, done);
   }
 
-  // Le boîtier suit la souris : quelques degrés de chaque côté
+  // Avant d'être pris en main, le boîtier suit la souris : quelques degrés de chaque côté
   function follow(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== 'mouse' || !turn.current) return;
+    if (event.pointerType !== 'mouse' || !turn.current || held.current) return;
     const x = event.clientX / window.innerWidth - 0.5;
     const y = event.clientY / window.innerHeight - 0.5;
     turn.current.style.setProperty('--turn-y', `${(x * 36).toFixed(1)}deg`);
     turn.current.style.setProperty('--turn-x', `${(-y * 16).toFixed(1)}deg`);
-    // Le reflet du film plastique glisse avec le boîtier
     turn.current.style.setProperty('--film', `${Math.round((x + 0.5) * 100)}%`);
   }
 
   const face = (style: CSSProperties) => ({ ...style, position: 'absolute' } as CSSProperties);
   const title = pulled.release.local_title;
   return (
-    <dialog ref={dialog} className={`case-viewer cv-${pack ? 'pack' : kind} cv-${format}${region ? ` cv-region-${region}` : ''}${obi ? ' has-obi' : ''}`} aria-label={title}
-      onCancel={(event) => { event.preventDefault(); close(); }}
+    <dialog ref={dialog} className={`case-viewer cv-${pack ? 'pack' : kind} cv-${format}${DC_LOOK[format] ? ` ${DC_LOOK[format]}` : ''}${region ? ` cv-region-${region}` : ''}${obi ? ' has-obi' : ''}`} aria-label={title}
+      onCancel={(event) => { event.preventDefault(); close(); }} onKeyDown={keyTurn}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div className="cv-stage" onPointerMove={follow} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
         <div ref={shadow} className="cv-shadow" aria-hidden="true"
           style={{ width: w * 1.15, height: Math.max(16, h * 0.09), marginLeft: -w * 0.575, marginTop: h / 2 + h * 0.03 }} />
-        <div ref={box} className="cv-box" style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, ['--case-h' as string]: `${h}px`, ['--round' as string]: `${round}px`,
+        <div ref={box} className="cv-box" onPointerDown={grab} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={letGo} style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, ['--case-h' as string]: `${h}px`, ['--round' as string]: `${round}px`,
             ...(pack && pulled.src ? { ['--pack-art' as string]: `url("${pulled.src}")` } : {}),
             ...(format === 'ps1-jp' ? obiColors(pulled.release.local_title) : {}) } as CSSProperties}>
           <div ref={turn} className="cv-turn">
@@ -258,7 +348,11 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
                 Disk System : la disquette jaune à travers le plastique) */}
             <div className="cv-face cv-back" style={face({ width: w, height: h, transform: `rotateY(180deg) translateZ(${d / 2}px)` })}>
               {kind === 'fds' && <span className="cv-diskette" />}
-              <span className="cv-inlay cv-back-inlay"><span>{title}</span>{pulled.release.product_code && <small>{pulled.release.product_code}</small>}</span>
+              <span className={pulled.backSrc ? 'cv-inlay cv-back-inlay has-image' : 'cv-inlay cv-back-inlay'}>
+                {pulled.backSrc
+                  ? <img src={pulled.backSrc} alt="" draggable={false} />
+                  : <><span>{title}</span>{pulled.release.product_code && <small>{pulled.release.product_code}</small>}</>}
+              </span>
               {obi && <span className="cv-obi cv-obi-back" />}
               <span className="cv-gloss" />
             </div>
@@ -269,7 +363,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
             {/* Côté ouverture : la seconde tranche du verso (boîtier CD), le plastique lisse et sa rainure (DVD) */}
             <div className="cv-face cv-side" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px` })}>
               {/* Boîte en carton : le titre aussi sur l'autre tranche */}
-              {(kind === 'ps1' || kind === 'nes' || kind === 'snes' || kind === 'n64' || kind === 'gb') && <SpineFace release={pulled.release} region={region} />}
+              {(kind === 'ps1' || kind === 'dc' || kind === 'nes' || kind === 'snes' || kind === 'n64' || kind === 'gb') && <SpineFace release={pulled.release} region={region} />}
               {/* PS2 : la rainure où l'on glisse les doigts pour ouvrir le boîtier */}
               {kind === 'ps2' && <span className="cv-notch" />}
               <span className="cv-gloss" />
@@ -300,7 +394,11 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
       <div className="cv-info">
         <h2>{title}</h2>
         <p className="muted small">{pulled.meta}</p>
+        <p className="cv-hint small">{tr('Glisse sur le boîtier pour le faire tourner')}</p>
         <div className="actions">
+          <button type="button" className="button" onClick={() => { held.current = true; cancelAnimationFrame(spin.current); setTurn(0, Math.round(angle.current.y / 180) * 180 + 180, true); }}>
+            {tr('Retourner')}
+          </button>
           {pulled.gameHref && <Link to={pulled.gameHref} className="button button-primary">{tr('Voir la fiche')}</Link>}
           {onPropose && <button type="button" className="button" onClick={() => { closing.current = true; dialog.current?.close(); onClose(); onPropose(); }}>{tr('Proposer ma photo')}</button>}
           {onEdit && <button type="button" className="button" onClick={() => { closing.current = true; dialog.current?.close(); onClose(); onEdit(); }}>{tr('Modifier')}</button>}

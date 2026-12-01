@@ -80,7 +80,8 @@ export function GamePage() {
   const [mineVersion, setMineVersion] = useState(0);
   const [adding, setAdding] = useState<number | null>(null);
   // Version dont on propose la jaquette (fenêtre ouverte)
-  const [coverFor, setCoverFor] = useState<Release | null>(null);
+  // Version dont on propose la jaquette (recto) ou le verso
+  const [coverFor, setCoverFor] = useState<{ release: Release; side: 'front' | 'back' } | null>(null);
   const [opening, setOpening] = useState<Opening | null>(null);
   // Boîtier montré en 3D, fermé, au clic sur une jaquette
   const [viewing, setViewing] = useState<Pulled | null>(null);
@@ -258,8 +259,9 @@ export function GamePage() {
   const caseOf = (r: Release): ((cover: HTMLElement) => void) | undefined => {
     const front = r.image.find((i) => i.type === 'front');
     if (!front || !spineKind(r.platform.short_name)) return undefined;
+    const back = r.image.find((i) => i.type === 'back');
     return (cover) => setViewing({
-      from: cover.getBoundingClientRect(), fromCover: true, release: r, src: coverUrl(front.path),
+      from: cover.getBoundingClientRect(), fromCover: true, release: r, src: coverUrl(front.path), backSrc: back ? coverUrl(back.path) : null,
       meta: [r.platform.name ?? r.platform.short_name, zoneLabel(r.zone), editionLabel(r)].filter(Boolean).join(' · '),
     });
   };
@@ -296,11 +298,14 @@ export function GamePage() {
     setCorrecting({ releaseId });
   }
 
-  function proposeCover(release: Release) {
+  function proposeCover(release: Release, side: 'front' | 'back' = 'front') {
     if (!session) return navigate(`/connexion?next=${encodeURIComponent(here)}`);
     if (needsMfa) return navigate(`/connexion/verification?next=${encodeURIComponent(here)}`);
-    setCoverFor(release);
+    setCoverFor({ release, side });
   }
+  const backLabel = (r: Release) => (r.image.some((i) => i.type === 'back')
+    ? (isModerator ? tr('Remplacer le verso') : tr('Proposer un meilleur verso'))
+    : (isModerator ? tr('Ajouter le verso') : tr('Proposer le verso')));
 
   // « C'est ma version » : le code scanné est associé à cette version, pour tout le monde
   async function associate(release: Release) {
@@ -575,6 +580,7 @@ export function GamePage() {
                         <summary className="link-button small">{tr('Contribuer')}</summary>
                         <span className="version-more-actions">
                           <button type="button" className="link-button small" onClick={() => proposeCover(r)}>{isModerator ? tr('Remplacer la jaquette') : tr('Proposer une meilleure jaquette')}</button>
+                          <button type="button" className="link-button small" onClick={() => proposeCover(r, 'back')}>{backLabel(r)}</button>
                           <button type="button" className="link-button small" onClick={() => suggestCorrection(r.id)}>{tr('Corriger cette version')}</button>
                         </span>
                       </details>
@@ -623,7 +629,7 @@ export function GamePage() {
       {viewing && <CaseViewer pulled={viewing} onClose={() => setViewing(null)} />}
       {coverFor && (
         <Suspense fallback={null}>
-          <CoverProposal open release={coverFor} gameTitle={game.title} onClose={() => setCoverFor(null)} onApplied={() => setRetry((n) => n + 1)} />
+          <CoverProposal open release={coverFor.release} side={coverFor.side} gameTitle={game.title} onClose={() => setCoverFor(null)} onApplied={() => setRetry((n) => n + 1)} />
         </Suspense>
       )}
       {toast}

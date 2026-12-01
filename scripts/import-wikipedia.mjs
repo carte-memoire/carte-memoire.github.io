@@ -119,6 +119,8 @@ function splitTopLevel(str, separators) {
 const stripRefs = (s) => stripRefsAndComments(s
   .replace(/\{\{\s*sup\s*\|([^{}]*)\}\}/gi, '<sup>$1</sup>'))
   .replace(/\{\{\s*not a typo\s*\|([^{}]*)\}\}/gi, (_, p) => p.split('|').join(''))
+  // {{va|Angel Present}} (liste Dreamcast : titre sans article) → Angel Present
+  .replace(/\{\{\s*va\s*\|([^{}|]*)[^{}]*\}\}/gi, '$1')
   // {{ill|Phase Paradox|ja|フェイズパラドックス}} (article dans une autre langue) → Phase Paradox ;
   // {{ill|Kunio-kun|lt=Kunio no Oden|ja|…}} → le texte affiché, Kunio no Oden (pas l'article)
   .replace(/\{\{\s*ill\s*\|([^{}]*)\}\}/gi, (_, inner) => {

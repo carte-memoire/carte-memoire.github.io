@@ -143,13 +143,27 @@ for (const g of genres) if (PENDING_FAMILIES[g.wikidata_id]) g.families = PENDIN
 const familiesOf = (g) => g.families ?? HYBRID[g.wikidata_id] ?? (g.family ? [g.family] : []);
 // --console PS2 : seulement les jeux qui ont une version sur cette console
 const platform = CONSOLE ? (await api(`platform?select=id&short_name=eq.${CONSOLE.code}`))[0] : null;
-const onPlatform = platform ? `,release!inner(platform_id)&release.platform_id=eq.${platform.id}` : '';
 const games = [];
-for (let offset = 0; ; offset += 1000) {
-  const page = await api(`game?select=id,title,wikidata_id,genres_reviewed:genres_reviewed,game_genre(genre_id)${onPlatform}&wikidata_id=not.is.null&order=id&limit=1000&offset=${offset}`)
-    .catch(() => api(`game?select=id,title,wikidata_id,game_genre(genre_id)${onPlatform}&wikidata_id=not.is.null&order=id&limit=1000&offset=${offset}`));
-  games.push(...page);
-  if (page.length < 1000) break;
+const fields = 'id,title,wikidata_id,genres_reviewed:genres_reviewed,game_genre(genre_id)';
+const page = (filter) => api(`game?select=${fields}&wikidata_id=not.is.null&${filter}`)
+  .catch(() => api(`game?select=id,title,wikidata_id,game_genre(genre_id)&wikidata_id=not.is.null&${filter}`));
+if (platform) {
+  // Les numéros des jeux de la console d'abord, puis les jeux par paquets : une jointure sur
+  // toutes les versions dépasse parfois le délai de la base en ligne (erreur 500)
+  const ids = new Set();
+  for (let offset = 0; ; offset += 1000) {
+    const rows = await api(`release?select=game_id&platform_id=eq.${platform.id}&order=id&limit=1000&offset=${offset}`);
+    for (const r of rows) ids.add(r.game_id);
+    if (rows.length < 1000) break;
+  }
+  const sorted = [...ids].sort((a, b) => a - b);
+  for (let i = 0; i < sorted.length; i += 150) games.push(...await page(`id=in.(${sorted.slice(i, i + 150).join(',')})&order=id`));
+} else {
+  for (let offset = 0; ; offset += 1000) {
+    const rows = await page(`order=id&limit=1000&offset=${offset}`);
+    games.push(...rows);
+    if (rows.length < 1000) break;
+  }
 }
 console.log(`  ${games.length} jeux avec un identifiant Wikidata, ${genres.length} genres dans la base`);
 

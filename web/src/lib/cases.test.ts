@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOX_MM, CASE_RATIO, caseFormatFor, exhibitBox, exhibitSpan, isCartridge, platformCase } from './cases';
+import { BOX_MM, CASE_RATIO, caseFormatFor, exhibitBox, exhibitSpan, hasSpineCard, isCartridge, platformCase } from './cases';
 
 describe('boîtier selon la console et la zone', () => {
   it('une version japonaise NES (Famicom) prend la boîte en largeur', () => {
@@ -33,6 +33,12 @@ describe('boîtier selon la console et la zone', () => {
     expect(caseFormatFor('GC', 'standard', 'PAL')).toBe('dvd');
     expect(caseFormatFor('GC', 'standard', 'NTSC-J')).toBe('boitier-gc-jp');
     expect(isCartridge('GC')).toBe(false);
+  });
+  it('Dreamcast : boîtier CD (jaquette carrée) dans les trois régions, bande cartonnée au Japon ; un disque', () => {
+    expect(caseFormatFor('DC', 'standard', 'PAL')).toBe('cd');
+    expect(caseFormatFor('DC', 'standard', 'NTSC-J')).toBe('cd');
+    expect(hasSpineCard('DC')).toBe(true);
+    expect(isCartridge('DC')).toBe(false);
   });
   it('les autres consoles ne changent pas avec la zone', () => {
     expect(caseFormatFor('PS1', 'standard', 'NTSC-J')).toBe('cd');

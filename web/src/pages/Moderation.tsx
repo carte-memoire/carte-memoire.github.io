@@ -137,6 +137,8 @@ function SubmissionQueue({ onCount }: { onCount: (n: number) => void }) {
     const name = s.data.game?.title ?? s.data.release?.local_title ?? (s.data.summary ? tr('Résumé') : tr('Proposition'));
     const text = s.data.changes
       ? (result.approved ? tr('Correction appliquée') : tr('Correction refusée'))
+      : s.target === 'image' && s.data.image_type === 'back'
+      ? (result.approved ? tr('Verso accepté : il est en ligne') : tr('Verso refusé'))
       : s.target === 'image'
       ? (result.approved ? tr('Jaquette acceptée : elle est en ligne') : tr('Jaquette refusée'))
       : `${name} : ${result.approved ? tr('ajouté au catalogue') : tr('refusé')}`;
@@ -379,6 +381,8 @@ function CoverSubmissionCard({ submission: s, onDone }: { submission: Submission
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const coverPath = s.data.cover_path ?? '';
+  // Le verso de la version (sinon sa jaquette)
+  const back = s.data.image_type === 'back';
 
   useEffect(() => {
     if (!s.target_id) return setRelease(null);
@@ -392,7 +396,7 @@ function CoverSubmissionCard({ submission: s, onDone }: { submission: Submission
     try {
       // Le stockage ne se manipule pas en SQL : la jaquette passe d'abord dans les jaquettes
       // publiques (telle quelle, ou recadrée par le modérateur)
-      const publicCover = await publishProposedCover(coverPath, edited, `releases/${s.target_id}/${crypto.randomUUID()}`);
+      const publicCover = await publishProposedCover(coverPath, edited, `releases/${s.target_id}/${back ? 'back-' : ''}${crypto.randomUUID()}`, back ? 'back' : 'front');
       const { data, error: reviewError } = await supabase.rpc('review_submission', { submission_id: s.id, approve: true, note: note.trim() || null, cover_path: publicCover });
       if (reviewError) {
         await supabase.storage.from('covers').remove([publicCover]);
@@ -425,7 +429,7 @@ function CoverSubmissionCard({ submission: s, onDone }: { submission: Submission
   return (
     <article className="panel submission-card">
       <p className="muted small">
-        {tr('Jaquette · proposée par ')}<UserTag user={s.author} strong />{tr(' le {0}', new Date(s.created_at).toLocaleDateString(locale))}
+        {back ? tr('Verso · proposé par ') : tr('Jaquette · proposée par ')}<UserTag user={s.author} strong />{tr(' le {0}', new Date(s.created_at).toLocaleDateString(locale))}
       </p>
       {release === null ? (
         <p className="notice">{tr("Cette version n'existe plus : refuse la proposition.")}</p>
@@ -441,11 +445,12 @@ function CoverSubmissionCard({ submission: s, onDone }: { submission: Submission
       )}
       <div className="cover-compare">
         <figure>
-          <figcaption className="field-label">{tr('Jaquette actuelle')}</figcaption>
-          {release ? <Cover images={release.image} title={release.local_title} size="large" platform={release.platform.short_name} zone={release.zone} zoomable /> : <span className="cover cover-large" />}
+          <figcaption className="field-label">{back ? tr('Verso actuel') : tr('Jaquette actuelle')}</figcaption>
+          {release ? <Cover images={back ? release.image.filter((i) => i.type === 'back').map((i) => ({ ...i, type: 'front' as const })) : release.image} title={release.local_title} size="large"
+            platform={back ? null : release.platform.short_name} zone={release.zone} zoomable /> : <span className="cover cover-large" />}
         </figure>
         <figure>
-          <figcaption className="field-label">{tr('Jaquette proposée')}</figcaption>
+          <figcaption className="field-label">{back ? tr('Verso proposé') : tr('Jaquette proposée')}</figcaption>
           <ProposedCover path={coverPath} platform={release?.platform.short_name} editionType={release?.edition_type} editionName={release?.edition_name} zone={release?.zone} edited={edited} onEdited={setEdited} />
         </figure>
       </div>
@@ -456,7 +461,7 @@ function CoverSubmissionCard({ submission: s, onDone }: { submission: Submission
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button type="button" className="button button-primary" onClick={approve} disabled={busy || !release}>
-          {tr('Accepter cette jaquette')}
+          {back ? tr('Accepter ce verso') : tr('Accepter cette jaquette')}
         </button>
         <button type="button" className="button button-danger" onClick={reject} disabled={busy}>
           {tr('Refuser')}

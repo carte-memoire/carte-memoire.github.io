@@ -77,6 +77,10 @@ const CONSOLE_TRAITS: Record<string, ConsoleTraits> = {
   // GameCube : boîtier DVD noir (Amérique du Nord, Europe), petit étui en carton au Japon ; le
   // mini-DVD de 8 cm
   GC: { box: 'dvd', boxJapan: 'boitier-gc-jp' },
+  // Dreamcast : boîtier CD dans les trois régions (épais en Europe, 143 × 126 × 21 mm ; le
+  // boîtier CD habituel en Amérique du Nord et au Japon), jaquette carrée ; au Japon, la
+  // bande cartonnée sur la tranche ; le GD-ROM
+  DC: { box: 'cd', spineCard: true },
 };
 
 // Boîtier d'une console connue (selon la zone de la version, si on la connaît), sinon rien

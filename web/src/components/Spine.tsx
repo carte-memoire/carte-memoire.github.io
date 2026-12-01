@@ -20,7 +20,7 @@ interface SpineRelease {
   platform: { short_name: string };
 }
 
-const KIND: Record<string, string> = { PS1: 'ps1', PS2: 'ps2', NES: 'nes', FDS: 'fds', SNES: 'snes', N64: 'n64', GB: 'gb', GBC: 'gb', GBA: 'gb', MD: 'md', GC: 'gc' };
+const KIND: Record<string, string> = { PS1: 'ps1', PS2: 'ps2', NES: 'nes', FDS: 'fds', SNES: 'snes', N64: 'n64', GB: 'gb', GBC: 'gb', GBA: 'gb', MD: 'md', GC: 'gc', DC: 'dc' };
 
 export function spineKind(platform: string): string | undefined {
   return KIND[platform];
@@ -35,7 +35,7 @@ function splitCode(code: string | null): [string, string] | null {
 // Caractères qui tiennent sur une ligne de titre à pleine taille (place entre la marque et
 // le code, capitales étroites) : au-delà, le titre est écrit plus petit, et sur deux lignes
 // quand il est très long, comme sur les vrais boîtiers ; jamais coupé
-const CAPACITY: Record<string, number> = { ps1: 18, ps2: 32, nes: 15, fds: 16, snes: 14, n64: 14, gb: 13, md: 20, gc: 26 };
+const CAPACITY: Record<string, number> = { ps1: 18, ps2: 32, nes: 15, fds: 16, snes: 14, n64: 14, gb: 13, md: 20, gc: 26, dc: 17 };
 
 // Tranches NES : comme sur les boîtes « black box », chaque jeu a son titre d'une couleur vive
 // (bleu, rose, cyan, jaune, rouge, violet, vert, orange), toujours la même pour un même titre ;
@@ -204,9 +204,11 @@ export function SpineFace({ release, region }: { release: SpineRelease; region?:
         {/* Mega Drive : « GENESIS » sur un boîtier américain */}
         {/* GameCube : le bloc du bas (placé en bas par styles.css), « NINTENDO GAMECUBE » en
             texte simple sans le logo ; au Japon, en katakana */}
+        {/* Dreamcast (tranche provisoire, en attendant celle d'après de vraies boîtes) : le nom de
+            la console en texte simple, sans la spirale */}
         {/* PS1 américaine : l'étiquette blanche « NTSC U/C » en haut, ou l'étiquette verte
             « GREATEST HITS » d'une réédition */}
-        <span className="spine-mark">{kind === 'ps1' && region === 'us' ? (reissue ? 'GREATEST HITS' : 'NTSC U/C') : kind === 'snes' ? (region === 'jp' ? 'SUPER FAMICOM' : 'SUPER NES') : kind === 'n64' ? 'NINTENDO 64' : kind === 'gb' ? ({ GBC: 'GAME BOY COLOR', GBA: 'GAME BOY ADVANCE' }[release.platform.short_name] ?? 'GAME BOY') : kind === 'md' ? (region === 'us' ? 'GENESIS' : 'MEGA DRIVE') : kind === 'gc' ? (region === 'jp' ? <>ニンテンドー<br />ゲームキューブ</> : <><small>NINTENDO</small><br />GAMECUBE</>) : release.platform.short_name}</span>
+        <span className="spine-mark">{kind === 'ps1' && region === 'us' ? (reissue ? 'GREATEST HITS' : 'NTSC U/C') : kind === 'snes' ? (region === 'jp' ? 'SUPER FAMICOM' : 'SUPER NES') : kind === 'n64' ? 'NINTENDO 64' : kind === 'gb' ? ({ GBC: 'GAME BOY COLOR', GBA: 'GAME BOY ADVANCE' }[release.platform.short_name] ?? 'GAME BOY') : kind === 'md' ? (region === 'us' ? 'GENESIS' : 'MEGA DRIVE') : kind === 'gc' ? (region === 'jp' ? <>ニンテンドー<br />ゲームキューブ</> : <><small>NINTENDO</small><br />GAMECUBE</>) : kind === 'dc' ? 'Dreamcast' : release.platform.short_name}</span>
         {/* PS2 : sous la marque, l'étiquette PAL (en Europe seulement) puis le nom de la
             console à la verticale, en texte simple (pas de logo) */}
         {kind === 'ps2' && <>{!region && <span className="spine-pal">PAL</span>}<span className="spine-console">PlayStation 2</span></>}

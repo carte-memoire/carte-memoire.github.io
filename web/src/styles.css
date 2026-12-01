@@ -1304,6 +1304,8 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
    toujours au format européen */
 .shelf .spine-gc { --spine-w: 25px; height: 342px; border-block: 2px solid #0b0b0d; }
 /* Pack PlayStation avec Multitap : la grande boîte en carton, 45 × 234 mm sur la tranche */
+/* Dreamcast (PROVISOIRE) : le boîtier européen, épais, 21 × 126 mm sur la tranche */
+.shelf .spine-dc { --spine-w: 38px; height: 227px; border-block: 2px solid rgba(226, 231, 243, 0.42); }
 /* Pack avec Multitap (378 × 234 × 45 mm) : rangé debout, plus haut que large, sa grande tranche
    devant (45 × 378 mm) ; sorti de l'étagère, il se tourne dans le sens de lecture (CaseViewer.tsx) */
 .shelf .spine-ps1.is-multitap { --spine-w: 81px; height: 680px; border-block: 2px solid rgba(0, 0, 0, 0.4); }
@@ -1318,6 +1320,7 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
   .shelf .spine-md { --spine-w: 33px; height: 270px; }
   .shelf .spine-n64 { --spine-w: 48px; height: 188px; }
   .shelf .spine-gc { --spine-w: 20px; height: 272px; }
+  .shelf .spine-dc { --spine-w: 31px; height: 184px; }
   .shelf .spine-ps1.is-multitap { --spine-w: 66px; height: 555px; }
 }
 .shelf-spine.is-wanted .spine-face { opacity: 0.5; outline: 1px dashed rgba(255, 255, 255, 0.55); outline-offset: -1px; }
@@ -2047,6 +2050,15 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .case-viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--text); overflow: hidden; }
 .case-viewer::backdrop { background: rgba(0, 0, 0, 0.78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .cv-stage { position: absolute; inset: 0; perspective: 1800px; }
+/* Le boîtier se prend en main (CaseViewer.tsx) : on le glisse pour le tourner, sans faire défiler
+   la page ; tenu, il suit la main sans délai */
+.cv-box { touch-action: none; cursor: grab; }
+.cv-box:active { cursor: grabbing; }
+.cv-turn.is-held { transition: none; }
+.cv-hint { margin: 0; color: var(--muted); }
+/* Le verso de la version, quand la base l'a : il remplit le dos */
+.cv-back-inlay.has-image { padding: 0; overflow: hidden; }
+.cv-back-inlay.has-image img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .cv-box { position: absolute; left: 50%; top: 40%; transform-style: preserve-3d; }
 .cv-turn { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--turn-x, 0deg)) rotateY(var(--turn-y, 0deg)); transition: transform 0.5s var(--ease); }
 /* Faces du boîtier, d'après des photos de boîtiers PAL sous plusieurs angles */
@@ -2374,6 +2386,14 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.7), inset -1px 0 0 rgba(0, 0, 0, 0.2);
 }
 .spine-n64.spine-region-jp .spine-title { text-transform: none; text-shadow: none; font-family: system-ui, 'Arial Black', sans-serif; }
+/* Dreamcast, PROVISOIRE (à refaire d'après de vraies boîtes, comme les autres consoles) : tranche
+   claire, le nom de la console en orange en haut (texte simple, sans la spirale), le titre foncé
+   de haut en bas, le code produit en bas */
+.spine-dc { background: linear-gradient(90deg, #dcdde2, #f6f6f8 45%, #e6e7eb); color: #1c1c22; box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.7), inset -1px 0 0 rgba(0, 0, 0, 0.2); }
+.spine-dc .spine-band { height: auto; padding: calc(var(--spine-w) * 0.28) 0 calc(var(--spine-w) * 0.12); }
+.spine-dc .spine-mark { writing-mode: vertical-rl; color: #e8641c; font: 800 calc(var(--spine-w) * 0.3) / 1 system-ui, 'Arial Black', sans-serif; letter-spacing: 0.04em; }
+.spine-dc .spine-title { font-size: calc(var(--spine-w) * 0.44 * var(--fit, 1)); padding-top: calc(var(--spine-w) * 0.12); }
+.spine-dc .spine-code { font-size: calc(var(--spine-w) * 0.22); }
 /* GameCube, d'après des photos de rayons et de collections (Amérique du Nord, Europe, Japon).
    Tranche (Spine.tsx, --gc-back / --gc-text) : les couleurs de l'illustration, le titre en grand
    de haut en bas, et en bas (≈ 27 % de la hauteur) le bloc de la console : noir, séparé du titre

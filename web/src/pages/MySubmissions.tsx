@@ -96,7 +96,7 @@ export function MySubmissions() {
               <span>
                 <strong>{name}</strong>{' '}
                 <span className="muted small">
-                  {isCorrection ? tr('correction') : isSummary ? tr('résumé') : isCover ? tr('jaquette') : s.target === 'release' ? tr('nouvelle version') : tr('nouveau jeu')}
+                  {isCorrection ? tr('correction') : isSummary ? tr('résumé') : isCover ? (s.data.image_type === 'back' ? tr('verso') : tr('jaquette')) : s.target === 'release' ? tr('nouvelle version') : tr('nouveau jeu')}
                   {version && version.title !== version.game && ` (${version.title})`}
                   {s.data.release?.zone !== undefined && ` · ${zoneLabel(s.data.release.zone)}`}
                   {' · '}{new Date(s.created_at).toLocaleDateString(locale)}
