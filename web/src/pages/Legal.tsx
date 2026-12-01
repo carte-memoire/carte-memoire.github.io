@@ -11,7 +11,7 @@ const PUBLISHER = 'Nameho';
 // et non écrite ici : changer d'adresse ne la laisse pas dans l'historique public du code.
 const CONTACT_EMAIL: string = import.meta.env.VITE_CONTACT_EMAIL ?? '';
 // Version des conditions d'utilisation, enregistrée avec chaque inscription
-export const TERMS_VERSION = '2026-10-10';
+export const TERMS_VERSION = '2026-12-01';
 
 // En anglais : la traduction aide à comprendre, le texte français fait foi
 function TranslationNotice() {
@@ -67,6 +67,10 @@ export function LegalNotice() {
         {tr("Carte Mémoire est un site de fans, indépendant : il n'a aucun lien avec les constructeurs de consoles ni avec les éditeurs de jeux. Les noms de consoles, de jeux et de sociétés cités sont des marques de leurs propriétaires respectifs, employés uniquement pour désigner les produits.")}
       </p>
 
+      <p>
+        {tr('Les polices des cartes de collection (Bungee, Orbitron, Playfair Display et VT323) sont distribuées par leurs auteurs sous licence SIL Open Font License 1.1 ; leurs licences accompagnent les fichiers, dans le dossier « fonts » du site.')}
+      </p>
+
       <h2>{tr('Signaler un contenu')}</h2>
       <p>
         {tr('Une erreur dans le catalogue : bouton « Signaler une erreur » sur la fiche du jeu. Un contenu illicite, ou qui porte atteinte à tes droits : écris à ')}<Contact />{tr(', en précisant la page concernée.')}
@@ -105,7 +109,16 @@ export function Privacy() {
           <strong>{tr('Photo de profil')}</strong>{tr(" (facultative) : visible par tout le monde à côté de ton pseudo (page publique, menu), même si ta collection est privée. Elle est recadrée, réduite à 256 px et réencodée sur ton appareil, ce qui efface ses données cachées et sa position GPS. Tu peux la retirer à tout moment ; elle est supprimée avec ton compte.")}
         </li>
         <li>
-          <strong>{tr('Ta collection')}</strong>{tr(" : jeux possédés ou recherchés et leurs détails (état, prix, lieu d'achat, notes). Pour faire fonctionner ta collection. Elle est privée par défaut : personne d'autre ne la voit, à moins que tu la rendes publique. Même publique, sa page ne montre que les jeux, leur état, leur contenu et ce que tu proposes à l'échange : jamais les prix, les lieux et dates d'achat, ni tes notes.")}
+          <strong>{tr('Ta collection')}</strong>{tr(" : jeux possédés ou recherchés et leurs détails (état, prix, lieu d'achat, rangement, prêt, notes, priorité et prix maximum des jeux recherchés). Pour faire fonctionner ta collection. Elle est privée par défaut : personne d'autre ne la voit, à moins que tu la rendes publique. Même publique, sa page ne montre que les jeux, leur état, leur contenu et ce que tu proposes à l'échange : jamais les prix, les lieux et dates d'achat, le rangement, les prêts ni tes notes. Pour « Prêté à », un prénom suffit.")}
+        </li>
+        <li>
+          <strong>{tr("Échanges entre membres")}</strong>{tr(" (collection publique seulement) : ce que tu proposes à l'échange ou à la vente apparaît aussi sur la fiche du jeu et chez les membres qui le recherchent, avec ton pseudo, l'état et le contenu de l'exemplaire. Le contact que tu indiques pour les échanges (facultatif) est public : il s'affiche sur ta page et à côté de tes offres. N'y mets ni ton adresse ni ton téléphone ; tu peux l'effacer à tout moment dans « Mon compte ». Le site ne transmet aucun message : les échanges se font en dehors de Carte Mémoire.")}
+        </li>
+        <li>
+          <strong>{tr("Cote de ta collection")}</strong>{tr(" : une fois par mois, quand tu ouvres Ma collection, le site note la valeur estimée de ta collection et son nombre d'exemplaires, pour en tracer la courbe. Elle n'est visible que de toi et disparaît avec ton compte.")}
+        </li>
+        <li>
+          <strong>{tr("Import et carte de collection")}</strong>{tr(" : un fichier importé est lu sur ton appareil ; seuls les titres, codes produits et codes-barres sont envoyés pour retrouver les jeux, et seules les lignes que tu valides entrent dans ta collection. La carte de collection à partager est dessinée sur ton appareil : rien n'est envoyé.")}
         </li>
         <li>
           <strong>{tr('Statistiques anonymes')}</strong>{tr(" : sur la fiche d'un jeu, le nombre de membres qui le possèdent ou le recherchent (collections privées comprises). Seulement des totaux, jamais qui.")}
@@ -151,8 +164,9 @@ export function Privacy() {
 
       <h2>{tr('Cookies')}</h2>
       <p>
-        {tr("Pas de cookies publicitaires, ni de mesure d'audience. Ton navigateur garde seulement ta session de connexion, tes préférences d'affichage (console, région, liste ou jaquettes, animations), la liste des trophées déjà annoncés et, si tu l'as demandé, sa marque de « navigateur de confiance » (30 jours sans code à 6 chiffres) : c'est indispensable au fonctionnement du site, donc aucun consentement n'est demandé.")}
+        {tr("Pas de cookies publicitaires, ni de mesure d'audience. Ton navigateur garde seulement ta session de connexion, tes préférences d'affichage (console, région, liste ou jaquettes, animations, design de ta carte de collection), la liste des trophées déjà annoncés et, si tu l'as demandé, sa marque de « navigateur de confiance » (30 jours sans code à 6 chiffres) : c'est indispensable au fonctionnement du site, donc aucun consentement n'est demandé.")}
         {tr(" La vérification anti-robots de Cloudflare n'est faite que pour la sécurité du site, pas pour te suivre.")}
+        {tr(' Les polices des cartes de collection sont hébergées par le site lui-même : aucun service de polices extérieur n\'est appelé.')}
       </p>
     </article>
   );
@@ -181,10 +195,18 @@ export function Terms() {
 
       <h2>{tr('3. Ta collection')}</h2>
       <p>
-        {tr("Elle t'appartient et reste privée, sauf si tu la rends publique. Tu peux l'exporter à tout moment (fichier CSV). Les informations du catalogue sont données sans garantie : elles peuvent contenir des erreurs, et ne constituent ni une cote ni un prix.")}
+        {tr("Elle t'appartient et reste privée, sauf si tu la rends publique. Tu peux l'exporter à tout moment (fichier CSV). Les informations du catalogue et les estimations (prix médians payés par les membres, valeur de ta collection) sont données sans garantie : elles peuvent contenir des erreurs et ne sont pas une estimation professionnelle.")}
       </p>
 
-      <h2>{tr('4. Tes contributions')}</h2>
+      <h2>{tr('4. Échanges et ventes entre membres')}</h2>
+      <ul>
+        <li>{tr("Carte Mémoire ne vend rien et n'est pas un intermédiaire : il montre seulement qui propose quoi. Les échanges et les ventes se font directement entre membres, en dehors du site, sous leur seule responsabilité (état du jeu, envoi, paiement).")}</li>
+        <li>{tr("Ne propose que des exemplaires que tu possèdes vraiment, décrits honnêtement. Interdits : copies pirates, et reproductions (« repros ») ou contrefaçons présentées comme des originaux.")}</li>
+        <li>{tr("Le contact que tu indiques sert aux échanges : pas de publicité, de démarchage, ni de données personnelles d'une autre personne.")}</li>
+        <li>{tr('Une offre trompeuse ou une arnaque : écris à ')}<Contact />{tr(". L'administrateur peut retirer une offre, suspendre ou supprimer un compte.")}</li>
+      </ul>
+
+      <h2>{tr('5. Tes contributions')}</h2>
       <ul>
         <li>
           {tr("Les jeux, versions, corrections et résumés que tu proposes sont relus par un modérateur avant d'être publiés.")}
@@ -204,27 +226,27 @@ export function Terms() {
         </li>
       </ul>
 
-      <h2>{tr('5. Modération')}</h2>
+      <h2>{tr('6. Modération')}</h2>
       <p>
         {tr("Les modérateurs peuvent accepter, corriger, refuser ou retirer une contribution ; un refus est accompagné d'un motif. Toute modification du catalogue est notée dans un historique. En cas d'abus, l'administrateur peut suspendre un compte (pour une durée donnée ou sans limite) ou le supprimer.")}
       </p>
 
-      <h2>{tr('6. Signaler un contenu')}</h2>
+      <h2>{tr('7. Signaler un contenu')}</h2>
       <p>
         {tr("Une erreur : bouton « Signaler une erreur » sur la fiche du jeu. Un contenu illicite ou qui porte atteinte à tes droits (par exemple une image dont tu es l'ayant droit) : écris à ")}<Contact />{tr(" en indiquant la page ; le contenu sera examiné et, s'il le faut, retiré rapidement.")}
       </p>
 
-      <h2>{tr('7. Disponibilité')}</h2>
+      <h2>{tr('8. Disponibilité')}</h2>
       <p>
         {tr('Le site est fourni tel quel, sans garantie de disponibilité : il peut être interrompu, évoluer ou fermer. Pense à exporter ta collection de temps en temps.')}
       </p>
 
-      <h2>{tr('8. Données personnelles')}</h2>
+      <h2>{tr('9. Données personnelles')}</h2>
       <p>
         {tr('Voir ')}<Link to="/confidentialite">{tr('Données personnelles et confidentialité')}</Link>{tr('. Tu peux supprimer ton compte à tout moment dans « Mon compte » : ta collection est effacée, tes contributions au catalogue restent, sans ton nom.')}
       </p>
 
-      <h2>{tr('9. Changements')}</h2>
+      <h2>{tr('10. Changements')}</h2>
       <p>
         {tr('Ces conditions peuvent évoluer ; un changement important sera annoncé sur le site. Elles sont soumises au droit français.')}
       </p>
