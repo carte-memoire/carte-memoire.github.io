@@ -2052,7 +2052,9 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .cv-stage { position: absolute; inset: 0; perspective: 1800px; }
 /* Le boîtier se prend en main (CaseViewer.tsx) : on le glisse pour le tourner, sans faire défiler
    la page ; tenu, il suit la main sans délai */
-.cv-box { touch-action: none; cursor: grab; }
+.cv-box { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+/* La jaquette ne se « soulève » pas (glisser natif d'image) : c'est le boîtier qu'on tourne */
+.cv-box img { -webkit-user-drag: none; }
 .cv-box:active { cursor: grabbing; }
 .cv-turn.is-held { transition: none; }
 .cv-hint { margin: 0; color: var(--muted); }

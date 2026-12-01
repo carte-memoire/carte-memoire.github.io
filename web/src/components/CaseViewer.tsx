@@ -298,7 +298,8 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
       <div className="cv-stage" onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
         <div ref={shadow} className="cv-shadow" aria-hidden="true"
           style={{ width: w * 1.15, height: Math.max(16, h * 0.09), marginLeft: -w * 0.575, marginTop: h / 2 + h * 0.03 }} />
-        <div ref={box} className="cv-box" onPointerDown={grab} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={letGo} style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, ['--case-h' as string]: `${h}px`, ['--round' as string]: `${round}px`,
+        <div ref={box} className="cv-box" onPointerDown={grab} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={letGo}
+          onDragStart={(event) => event.preventDefault()} style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, ['--case-h' as string]: `${h}px`, ['--round' as string]: `${round}px`,
             ...(pack && pulled.src ? { ['--pack-art' as string]: `url("${pulled.src}")` } : {}),
             ...(format === 'ps1-jp' ? obiColors(pulled.release.local_title) : {}) } as CSSProperties}>
           <div ref={turn} className="cv-turn">
@@ -310,7 +311,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
               {format === 'ps1-pal' && <span className="cv-step" />}
               <span className="cv-inlay">
                 {pulled.src ? (
-                  <img src={pulled.src} alt="" className={sideways ? 'is-sideways' : undefined}
+                  <img src={pulled.src} alt="" draggable={false} className={sideways ? 'is-sideways' : undefined}
                     style={sideways ? ({ width: h, height: w } as CSSProperties) : undefined}
                     onLoad={(event) => {
                       const img = event.currentTarget;
