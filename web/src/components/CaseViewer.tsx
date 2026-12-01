@@ -221,6 +221,9 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
     const rad = Math.PI / 180;
     const film = 50 + 55 * Math.sin(y * rad) + 25 * Math.sin(angle.current.x * rad);
     el.style.setProperty('--film', `${Math.round(Math.max(0, Math.min(100, film)))}%`);
+    // Le reflet de la lampe sur le plastique s'avive à mesure qu'on penche le boîtier
+    const glare = 0.15 + 1.6 * Math.abs(Math.sin(y * rad)) + 1.3 * Math.abs(Math.sin(angle.current.x * rad));
+    el.style.setProperty('--glare', Math.min(1, glare).toFixed(2));
   }
 
   function grab(event: PointerEvent<HTMLDivElement>) {

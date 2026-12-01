@@ -2511,7 +2511,6 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 /* Le film plastique de la pochette : un voile brillant, un liseré clair sur ses bords, et un
    reflet qui glisse quand on tourne le boîtier (--film, réglé par CaseViewer) */
 @property --film { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
-.cv-turn { transition: transform 0.5s var(--ease), --film 0.5s var(--ease); }
 
 /* L'étiquette hologramme des jeux PAL, collée en bas à gauche du boîtier, dans la bande noire
    à gauche de « PlayStation » (même place sur tous les jeux ; mesurée sur les scans qui la
@@ -2581,12 +2580,43 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
   mask: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 4 L88 40 L50 76 L12 40 Z' fill='none' stroke='black' stroke-width='7' stroke-linejoin='round'/%3E%3Cpath d='M50 20 L70 40 L50 60 Z' fill='black'/%3E%3Cpath d='M50 20 L30 40 L50 60 Z' fill='black' fill-opacity='0.5'/%3E%3Ctext x='50' y='94' text-anchor='middle' font-family='Arial, Helvetica, sans-serif' font-weight='700' font-size='13' letter-spacing='0.8' fill='black'%3ELICENCED%3C/text%3E%3C/svg%3E") center / contain no-repeat;
 }
 /* À la sortie du boîtier, ses couleurs passent une fois, comme quand on incline le jeu */
-@keyframes holo-sweep { from { --film: 0%; } }
-.motion .cv-ps1-pal .cv-turn { animation: holo-sweep 1.4s var(--ease); }
+/* Le reflet d'une lampe sur le plastique : il glisse quand on penche le boîtier (--film) et
+   s'avive avec l'angle (--glare, réglé par CaseViewer : presque rien de face, net vers 30°).
+   Boîtier CD (PS1, Dreamcast) : plastique dur et lisse, un reflet net doublé d'un filet plus fin.
+   Boîtier DVD sous film (PS2, GameCube hors Japon, Mega Drive) : la pochette transparente, un
+   reflet plus large et plus doux. Les boîtes en carton (et la GameCube japonaise) n'en ont pas. */
+@property --glare { syntax: '<number>'; inherits: true; initial-value: 0.15; }
+.cv-turn { transition: transform 0.5s var(--ease), --film 0.5s var(--ease), --glare 0.5s var(--ease); }
+:is(.cv-ps1, .cv-ps2, .cv-gc:not(.cv-gc-jp), .cv-md) :is(.cv-front, .cv-back) .cv-gloss::after {
+  content: ''; position: absolute; inset: 0;
+  --streak: calc(var(--film) * 1.3 - 15%);
+}
+.cv-ps1 :is(.cv-front, .cv-back) .cv-gloss::after {
+  background: linear-gradient(115deg,
+    transparent calc(var(--streak) - 18%),
+    rgba(255, 255, 255, calc(var(--glare) * 0.22)) calc(var(--streak) - 8%),
+    rgba(255, 255, 255, calc(var(--glare) * 0.55)) var(--streak),
+    rgba(255, 255, 255, calc(var(--glare) * 0.22)) calc(var(--streak) + 4%),
+    transparent calc(var(--streak) + 8%),
+    transparent calc(var(--streak) + 12%),
+    rgba(255, 255, 255, calc(var(--glare) * 0.3)) calc(var(--streak) + 14.5%),
+    transparent calc(var(--streak) + 17%));
+}
+:is(.cv-ps2, .cv-gc:not(.cv-gc-jp), .cv-md) :is(.cv-front, .cv-back) .cv-gloss::after {
+  background: linear-gradient(110deg,
+    transparent calc(var(--streak) - 30%),
+    rgba(255, 255, 255, calc(var(--glare) * 0.16)) calc(var(--streak) - 14%),
+    rgba(255, 255, 255, calc(var(--glare) * 0.46)) var(--streak),
+    rgba(255, 255, 255, calc(var(--glare) * 0.16)) calc(var(--streak) + 12%),
+    transparent calc(var(--streak) + 28%));
+}
+/* À la sortie du boîtier, le reflet passe une fois, comme quand on incline le jeu sous la lampe
+   (et les couleurs de l'hologramme PS1 européen avec lui) */
+@keyframes holo-sweep { from { --film: 0%; --glare: 0.8; } }
+.motion :is(.cv-ps1, .cv-ps2, .cv-gc:not(.cv-gc-jp), .cv-md) .cv-turn { animation: holo-sweep 1.4s var(--ease); }
 .cv-ps2 .cv-front .cv-gloss {
   background:
     linear-gradient(90deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.07) 3%, transparent 7%),
-    linear-gradient(112deg, transparent calc(var(--film) - 28%), rgba(255, 255, 255, 0.06) calc(var(--film) - 12%), rgba(255, 255, 255, 0.24) var(--film), rgba(255, 255, 255, 0.06) calc(var(--film) + 9%), transparent calc(var(--film) + 24%)),
     radial-gradient(130% 55% at 15% 0%, rgba(255, 255, 255, 0.12), transparent 60%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.32);
