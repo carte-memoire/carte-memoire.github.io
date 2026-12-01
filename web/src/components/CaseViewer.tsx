@@ -111,10 +111,10 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   const turn = useRef<HTMLDivElement>(null);
   // Le boîtier en main : glissé à la souris ou au doigt, il tourne dans tous les sens (recto,
   // verso, tranches, dessus, dessous) et garde un peu d'élan quand on le lâche ; les flèches du
-  // clavier le tournent aussi. Une fois pris en main, il ne suit plus la souris.
+  // clavier le tournent aussi. Sans clic enfoncé, il reste immobile : la souris ne le fait pas
+  // pencher en passant.
   const angle = useRef({ x: 0, y: 0 });
   const grip = useRef<{ id: number; x: number; y: number; t: number; vx: number; vy: number } | null>(null);
-  const held = useRef(false);
   const spin = useRef(0);
   const closing = useRef(false);
   // La tranche sur l'étagère (sa place reste vide tant que le jeu est sorti)
@@ -215,14 +215,14 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
     el.classList.toggle('is-held', !smooth);
     el.style.setProperty('--turn-x', `${angle.current.x.toFixed(1)}deg`);
     el.style.setProperty('--turn-y', `${y.toFixed(1)}deg`);
-    // Le reflet du film plastique glisse avec le boîtier
-    el.style.setProperty('--film', `${Math.round((((y % 360) + 360) % 360) / 3.6)}%`);
+    // Le reflet du film plastique glisse avec le boîtier (au milieu, 50 %, quand on voit le recto ;
+    // le saut de 100 % à 0 % se fait au verso, hors de vue du film)
+    el.style.setProperty('--film', `${Math.round((((y % 360) + 540) % 360) / 3.6)}%`);
   }
 
   function grab(event: PointerEvent<HTMLDivElement>) {
     if (closing.current || (event.pointerType === 'mouse' && event.button !== 0)) return;
     cancelAnimationFrame(spin.current);
-    held.current = true;
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -267,7 +267,6 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
     const step = steps[event.key];
     if (!step || (event.target as HTMLElement).closest('a, button')) return;
     event.preventDefault();
-    held.current = true;
     setTurn(angle.current.x + step[0], angle.current.y + step[1], true);
   }
 
@@ -290,23 +289,13 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
     box.current.animate(back, { duration: 950, fill: 'both' }).finished.then(done, done);
   }
 
-  // Avant d'être pris en main, le boîtier suit la souris : quelques degrés de chaque côté
-  function follow(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== 'mouse' || !turn.current || held.current) return;
-    const x = event.clientX / window.innerWidth - 0.5;
-    const y = event.clientY / window.innerHeight - 0.5;
-    turn.current.style.setProperty('--turn-y', `${(x * 36).toFixed(1)}deg`);
-    turn.current.style.setProperty('--turn-x', `${(-y * 16).toFixed(1)}deg`);
-    turn.current.style.setProperty('--film', `${Math.round((x + 0.5) * 100)}%`);
-  }
-
   const face = (style: CSSProperties) => ({ ...style, position: 'absolute' } as CSSProperties);
   const title = pulled.release.local_title;
   return (
     <dialog ref={dialog} className={`case-viewer cv-${pack ? 'pack' : kind} cv-${format}${DC_LOOK[format] ? ` ${DC_LOOK[format]}` : ''}${region ? ` cv-region-${region}` : ''}${obi ? ' has-obi' : ''}`} aria-label={title}
       onCancel={(event) => { event.preventDefault(); close(); }} onKeyDown={keyTurn}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
-      <div className="cv-stage" onPointerMove={follow} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
+      <div className="cv-stage" onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
         <div ref={shadow} className="cv-shadow" aria-hidden="true"
           style={{ width: w * 1.15, height: Math.max(16, h * 0.09), marginLeft: -w * 0.575, marginTop: h / 2 + h * 0.03 }} />
         <div ref={box} className="cv-box" onPointerDown={grab} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={letGo} style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, ['--case-h' as string]: `${h}px`, ['--round' as string]: `${round}px`,
@@ -396,7 +385,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
         <p className="muted small">{pulled.meta}</p>
         <p className="cv-hint small">{tr('Glisse sur le boîtier pour le faire tourner')}</p>
         <div className="actions">
-          <button type="button" className="button" onClick={() => { held.current = true; cancelAnimationFrame(spin.current); setTurn(0, Math.round(angle.current.y / 180) * 180 + 180, true); }}>
+          <button type="button" className="button" onClick={() => { cancelAnimationFrame(spin.current); setTurn(0, Math.round(angle.current.y / 180) * 180 + 180, true); }}>
             {tr('Retourner')}
           </button>
           {pulled.gameHref && <Link to={pulled.gameHref} className="button button-primary">{tr('Voir la fiche')}</Link>}
