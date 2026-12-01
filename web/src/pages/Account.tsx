@@ -45,6 +45,52 @@ export function Account() {
   );
 }
 
+// Comment me joindre pour un échange : affiché sur ma page publique et à côté de mes jeux à
+// échanger, chez les membres qui les cherchent (le site n'a pas de messagerie)
+function TradeContactField() {
+  const { session, profile } = useAuth();
+  const [contact, setContact] = useState('');
+  const [available, setAvailable] = useState(false);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    supabase.from('profile').select('trade_contact').eq('id', session.user.id).maybeSingle().then(({ data, error }) => {
+      if (!active) return;
+      // Base pas encore à jour : le champ n'apparaît pas
+      setAvailable(!error);
+      setContact((data as { trade_contact: string | null } | null)?.trade_contact ?? '');
+    });
+    return () => { active = false; };
+  }, [session]);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const value = contact.trim();
+    const { error } = await supabase.from('profile').update({ trade_contact: value || null }).eq('id', session!.user.id);
+    setStatus(error ? { ok: false, text: errorMessage(error) } : { ok: true, text: value ? tr('Contact enregistré.') : tr('Contact retiré.') });
+  }
+
+  if (!available) return null;
+  return (
+    <form onSubmit={save} className="form inline-form trade-contact-form">
+      <label className="field">
+        <span className="field-label">{tr('Pour un échange, me contacter (facultatif)')}</span>
+        <input value={contact} onChange={(e) => { setContact(e.target.value); setStatus(null); }} maxLength={120}
+          placeholder={tr('Discord : pseudo, ou ton pseudo sur un forum…')} />
+        <span className="hint">
+          {tr('Public : visible sur ta page et à côté de tes jeux à échanger ou à vendre, chez les membres qui les cherchent.')}
+          {!profile?.public_collection && tr(' Ta collection doit être visible par tout le monde.')}
+          {' '}{tr('N’y mets ni ton adresse ni ton téléphone.')}
+        </span>
+      </label>
+      <button type="submit" className="button">{tr('Enregistrer')}</button>
+      {status && <p className={status.ok ? 'success' : 'error'} role="status">{status.text}</p>}
+    </form>
+  );
+}
+
 function ProfileSection() {
   const { session, profile, refresh } = useAuth();
   const [username, setUsername] = useState(profile?.username ?? '');
@@ -133,6 +179,7 @@ function ProfileSection() {
         <input type="checkbox" checked={profile?.public_collection ?? false} onChange={(e) => togglePublic(e.target.checked)} />
         {tr('Rendre ma collection visible par tout le monde')}
       </label>
+      <TradeContactField />
       {message && <p className="success">{message}</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </div>

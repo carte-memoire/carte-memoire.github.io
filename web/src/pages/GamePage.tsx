@@ -6,11 +6,17 @@ import { errorMessage } from '../lib/errors';
 import { Dialog } from '../components/Dialog';
 import { GAME_FIELDS } from '../lib/queries';
 import {
-  boxRegionName, countryName, editionClass, editionLabel, familyLabel, formatDate, languagesLong, languagesShort, pickSummary, languageRank, zoneLabel, zoneOrderFrom, genreName, genresBesideFamilies, regionName,
+  boxRegionName, conditionLabel, countryName, editionClass, editionLabel, tradeStatusLabel, familyLabel, formatDate, languagesLong, languagesShort, pickSummary, languageRank, zoneLabel, zoneOrderFrom, genreName, genresBesideFamilies, regionName,
 } from '../lib/format';
 import { ALL_LANGUAGES, preferredZone, rememberedLanguage, rememberedPlatform } from '../lib/preferences';
 import { describeSpecs } from '../lib/specs';
-import type { Game, ItemStatus, Release } from '../lib/types';
+import type { Game, ItemCondition, ItemStatus, Release, TradeStatus } from '../lib/types';
+
+// Un exemplaire proposé par un membre (public.trade_offers : collections publiques)
+interface TradeOffer {
+  release_id: number; member: string; is_me: boolean; trade_status: TradeStatus;
+  condition: ItemCondition | null; has_box: boolean | null; has_manual: boolean | null; has_media: boolean | null;
+}
 import { useAuth } from '../auth/AuthContext';
 import { AddToCollection, savedText } from '../components/AddToCollection';
 import { Cover } from '../components/Cover';
@@ -21,6 +27,7 @@ import { spineKind } from '../components/Spine';
 import { ReportDialog } from '../components/ReportDialog';
 import { GameSkeleton } from '../components/Skeleton';
 import { PriceSummary } from '../components/PriceSummary';
+import { contentsLabel } from '../components/TradeMatches';
 import { saleSearches } from '../lib/market';
 // Caméra, recadrage, liaison avec le téléphone : chargés seulement à l'ouverture de la fenêtre
 const CoverProposal = lazy(() => loadOrReload(() => import('../components/CoverProposal')).then((m) => ({ default: m.CoverProposal })));
@@ -103,6 +110,7 @@ export function GamePage() {
   const [barcodesVersion, setBarcodesVersion] = useState(0);
   const [thanks, setThanks] = useState('');
   // Combien de membres possèdent ou recherchent le jeu (totaux seulement)
+  const [offers, setOffers] = useState<TradeOffer[]>([]);
   const [popularity, setPopularity] = useState<{ release_id: number | null; owners: number; seekers: number }[]>([]);
   const here = location.pathname + location.search;
   // Prix médian payé par les membres, version par version (relu après un ajout)
@@ -167,6 +175,16 @@ export function GamePage() {
     return () => { active = false; };
   }, [game, barcodesVersion]);
 
+  // Les exemplaires que des membres proposent à l'échange ou à la vente (collections
+  // publiques ; absents tant que la base n'est pas à jour : on s'en passe)
+  useEffect(() => {
+    if (!game) return;
+    let active = true;
+    supabase.rpc('trade_offers', { p_game: game.id })
+      .then(({ data, error }) => { if (active) setOffers(error ? [] : ((data as TradeOffer[] | null) ?? [])); });
+    return () => { active = false; };
+  }, [game, mineVersion]);
+
   useEffect(() => {
     if (!game) return;
     let active = true;
@@ -219,6 +237,7 @@ export function GamePage() {
   const statsOf = (r: Release) => popularity.find((p) => p.release_id === r.id);
   const codesOf = (r: Release) => barcodes.filter((b) => b.release_id === r.id).map((b) => b.barcode);
   const pricesOf = (r: Release) => prices.filter((p) => p.release_id === r.id);
+  const offersOf = (r: Release) => offers.filter((o) => o.release_id === r.id);
   // Un jeu sorti sur plusieurs consoles (PS1 et PS2…) : ses versions console par console,
   // celle choisie dans le catalogue d'abord, puis par date de lancement
   const preferredPlatform = rememberedPlatform();
@@ -542,6 +561,23 @@ export function GamePage() {
                               {tr('Voir les ventes conclues sur {0}', s.name)} <span aria-hidden="true">↗</span>
                               <span className="sr-only">{tr('(nouvel onglet)')}</span>
                             </a>
+                          ))}
+                        </dd>
+                      </>
+                    )}
+                    {/* Des membres la proposent à l'échange ou à la vente : leur page, où ils disent comment les joindre */}
+                    {offersOf(r).length > 0 && (
+                      <>
+                        <dt>{tr('Chez les membres')}</dt>
+                        <dd className="trade-offers">
+                          {offersOf(r).map((o, i) => (
+                            <span key={`${o.member}-${i}`} className="trade-offer">
+                              <span className={o.trade_status === 'for_sale' ? 'badge badge-sale' : 'badge badge-trade'}>{tradeStatusLabel(o.trade_status)}</span>{' '}
+                              {tr('chez ')}<Link to={`/membre/${encodeURIComponent(o.member)}?onglet=echanges`}>{o.is_me ? tr('toi') : o.member}</Link>
+                              {[conditionLabel(o.condition), contentsLabel(o)].filter(Boolean).length > 0 && (
+                                <span className="muted small"> · {[conditionLabel(o.condition), contentsLabel(o)].filter(Boolean).join(' · ')}</span>
+                              )}
+                            </span>
                           ))}
                         </dd>
                       </>

@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
 import {
@@ -84,7 +84,11 @@ export function MemberPage() {
   const platforms = usePlatforms();
   const [version, setVersion] = useState(0);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<Tab>('owned');
+  // Arrivée depuis une offre (Ma collection › Recherchés, fiche d'un jeu) : ses jeux à échanger
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(params.get('onglet') === 'echanges' ? 'offered' : params.get('onglet') === 'recherches' ? 'wanted' : 'owned');
+  // Comment le joindre pour un échange (Mon compte ; public, facultatif)
+  const [contact, setContact] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [zone, setZone] = useState('');
   const [platform, setPlatform] = useState('');
@@ -100,6 +104,14 @@ export function MemberPage() {
   const onPerRow = useCallback((id: string, n: number) => setPerRows((p) => (p[id] === n ? p : { ...p, [id]: n })), []);
   // Ses trophées (vides si la collection est privée)
   const [trophyStats, setTrophyStats] = useState<TrophyStats | null>(null);
+
+  useEffect(() => {
+    if (!profile?.is_public) return setContact(null);
+    let active = true;
+    supabase.from('profile').select('trade_contact').eq('username', profile.username).maybeSingle()
+      .then(({ data }) => { if (active) setContact((data as { trade_contact: string | null } | null)?.trade_contact ?? null); });
+    return () => { active = false; };
+  }, [profile?.is_public, profile?.username]);
 
   useEffect(() => {
     let active = true;
@@ -251,6 +263,7 @@ export function MemberPage() {
           <div>
             <h1>{tr('Collection de ')}{profile.username}</h1>
             <p className="muted">{tr('Membre depuis ')}{monthYear.format(new Date(`${profile.member_since}T00:00:00Z`))}</p>
+            {contact && <p className="trade-contact">{tr('Pour un échange : {0}', contact)}</p>}
           </div>
         </div>
         {profile.is_public && (

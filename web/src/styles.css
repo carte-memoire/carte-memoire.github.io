@@ -1159,6 +1159,30 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 .badge-like_new, .badge-very_good { color: #b5f3e1; border-color: var(--triangle); }
 .badge-fair, .badge-poor { color: #ffc3cb; border-color: var(--circle); }
 .badge-trade { color: #ffd6f1; border-color: var(--square); }
+.badge-sale { color: #ffe2b8; border-color: #f0b35a; }
+
+/* ---------- Recherchés ↔ à échanger (TradeMatches.tsx, fiche d'un jeu, page d'un membre) ---------- */
+/* L'onglet « Recherchés » signale les offres : une pastille rose */
+.tab-match {
+  display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 0.72em; line-height: 1.6; vertical-align: 1px;
+  color: var(--bg); background: var(--square); font-weight: 700;
+}
+.trade-matches { display: flex; flex-direction: column; gap: 10px; border-color: color-mix(in srgb, var(--square) 45%, var(--line)); }
+.trade-matches h2 { margin: 0; font-size: var(--fs-4); }
+.trade-matches > p { margin: 0; }
+.trade-match-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.trade-match { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-2); }
+.trade-match-cover { flex: none; width: 64px; }
+.trade-match-cover .cover { width: 100%; }
+.trade-match-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.trade-match-title { font-weight: 700; color: var(--text); text-decoration: none; }
+.trade-match-title:hover { text-decoration: underline; }
+.trade-match-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.trade-match-member { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.trade-contact { color: #ffd6f1; overflow-wrap: anywhere; }
+.trade-offers { display: flex; flex-direction: column; gap: 4px; }
+.trade-offer { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.trade-contact-form { margin-top: 12px; }
 
 /* ---------- Ma collection : vue en grille de jaquettes ---------- */
 .view-switch { display: flex; gap: 4px; flex-wrap: wrap; }

@@ -35,6 +35,7 @@ import { ShelfFurniture } from '../components/ShelfFurniture';
 import { PageSizeSelect, Pagination } from '../components/Pagination';
 import { CollectionSkeleton } from '../components/Skeleton';
 import { TrophyIcon } from '../components/TrophyIcon';
+import { TradeMatches, useTradeMatches } from '../components/TradeMatches';
 import { formatEuros } from '../lib/prices';
 import { useToast } from '../components/Toast';
 import { notifyCollectionChanged } from '../lib/trophies';
@@ -126,6 +127,8 @@ export function Collection() {
   const { session, profile } = useAuth();
   const [params, setParams] = useSearchParams();
   const [items, setItems] = useState<CollectionItem[]>([]);
+  // Mes jeux recherchés que d'autres membres proposent (échange ou vente)
+  const matches = useTradeMatches(Boolean(session), items);
   // Versions des jeux dont l'exemplaire n'a pas de jaquette (id du jeu → versions avec recto)
   const [siblings, setSiblings] = useState<Map<number, CoverSource[]>>(new Map());
   const [dialog, setDialog] = useState<{ open: boolean; releaseId?: number | null; item?: CollectionItem | null }>({ open: false });
@@ -514,6 +517,7 @@ export function Collection() {
         <button type="button" role="tab" aria-selected={!showStats && tab === 'wanted'} className={!showStats && tab === 'wanted' ? 'tab active' : 'tab'}
           onClick={() => update({ onglet: 'recherches', tri: null })}>
           {tr('Recherchés')}<span className="tab-count">{formatNumber(wanted.length)}</span>
+          {matches.length > 0 && <span className="tab-match" title={tr('{0} offre{1?s} de membres pour tes recherches', matches.length, matches.length > 1)}>{tr('{0} dispo', matches.length)}</span>}
         </button>
         <button type="button" role="tab" aria-selected={showStats} className={showStats ? 'tab active' : 'tab'}
           onClick={() => update({ onglet: 'statistiques', tri: null })}>
@@ -527,6 +531,8 @@ export function Collection() {
         loaded ? <CollectionProgress items={items} values={values} /> : !error && <CollectionSkeleton />
       ) : (
         <>
+          {tab === 'wanted' && loaded && wanted.length > 0 && <TradeMatches matches={matches} />}
+
           {tab === 'owned' && missingCovers > 0 && (
             <p className="notice help-covers">
               {tr('{0} version{1?s} de ta collection n’{2?ont:a} pas encore de jaquette. Prends-la en photo avec ton téléphone : toute la communauté en profite.', formatNumber(missingCovers), missingCovers > 1, missingCovers > 1)}{' '}

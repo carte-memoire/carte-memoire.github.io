@@ -1481,5 +1481,36 @@ await egal('…en double authentification, la sienne passe directement', en(AUTR
   [ff7platinum, JSON.stringify({ changes: { languages: ['fr', 'en'] } })], 'aal2')
   .then((r) => val(`select status from public.submission where id = $1`, [r.rows[0].id])), [{ status: 'approved' }]);
 
+console.log('\nRecherchés ↔ à échanger : les membres se trouvent');
+const VENDEUR = '00000000-0000-0000-0000-0000000000e1';
+const CHERCHEUR = '00000000-0000-0000-0000-0000000000e2';
+await db.query(`insert into auth.users (id, raw_user_meta_data) values ($1, '{"username":"Vendeur"}'), ($2, '{"username":"Chercheur"}')`, [VENDEUR, CHERCHEUR]);
+const [voulue, soeur] = await val(`select r.id, r.game_id, r.platform_id from public.release r
+  where (r.game_id, r.platform_id) in (select game_id, platform_id from public.release group by 1, 2 having count(*) >= 2)
+  order by r.game_id, r.id limit 2`);
+await ok('le vendeur propose deux versions du même jeu (une à l\'échange, une à vendre)', (async () => {
+  await en(VENDEUR, `insert into public.collection_item (release_id, condition, has_box, trade_status) values ($1, 'good', true, 'for_trade')`, [voulue.id]);
+  await en(VENDEUR, `insert into public.collection_item (release_id, trade_status) values ($1, 'for_sale')`, [soeur.id]);
+})());
+await ok('le chercheur cherche l\'une des deux', en(CHERCHEUR, `insert into public.collection_item (release_id, status) values ($1, 'wanted')`, [voulue.id]));
+await egal('collection du vendeur privée : aucun rapprochement', lignes(en(CHERCHEUR, `select count(*)::int as n from public.trade_matches()`)), [{ n: 0 }]);
+await egal('…et rien sur la fiche du jeu pour un visiteur', lignes(en(null, `select count(*)::int as n from public.trade_offers($1)`, [voulue.game_id])), [{ n: 0 }]);
+await egal('…mais le vendeur y voit les siens', lignes(en(VENDEUR, `select count(*)::int as n, bool_and(is_me) as moi from public.trade_offers($1)`, [voulue.game_id])), [{ n: 2, moi: true }]);
+await ok('le vendeur rend sa collection publique et dit comment le joindre', en(VENDEUR, `update public.profile set public_collection = true, trade_contact = 'Discord : vendeur#12' where id = $1`, [VENDEUR]));
+await egal('le chercheur voit les deux offres, la version cherchée d\'abord', lignes(en(CHERCHEUR, `select release_id, same_release, member, trade_contact, trade_status::text from public.trade_matches()`)),
+  [{ release_id: voulue.id, same_release: true, member: 'Vendeur', trade_contact: 'Discord : vendeur#12', trade_status: 'for_trade' },
+    { release_id: soeur.id, same_release: false, member: 'Vendeur', trade_contact: 'Discord : vendeur#12', trade_status: 'for_sale' }]);
+await egal('…sans prix ni notes', en(CHERCHEUR, `select purchase_price from public.trade_matches()`).then(() => 'lisible', (e) => (/does not exist/.test(e.message) ? 'absent' : e.message)), 'absent');
+await egal('un visiteur voit les offres sur la fiche du jeu', lignes(en(null, `select member, is_me from public.trade_offers($1) where release_id = $2`, [voulue.game_id, voulue.id])), [{ member: 'Vendeur', is_me: false }]);
+await egal('un visiteur n\'a pas de rapprochements à lui', lignes(en(null, `select count(*)::int as n from public.trade_matches()`)), [{ n: 0 }]);
+await egal('le vendeur ne se voit pas proposer ses propres jeux', lignes(en(VENDEUR, `select count(*)::int as n from public.trade_matches()`)), [{ n: 0 }]);
+await ko('un contact trop long est refusé', en(VENDEUR, `update public.profile set trade_contact = repeat('x', 121) where id = $1`, [VENDEUR]), 'profile_trade_contact_length');
+await ko('…comme un contact vide (rien, c\'est null)', en(VENDEUR, `update public.profile set trade_contact = '' where id = $1`, [VENDEUR]), 'profile_trade_contact_length');
+await egal('un membre ne change pas le contact d\'un autre', en(CHERCHEUR, `update public.profile set trade_contact = 'piraté' where id = $1`, [VENDEUR])
+  .then(() => val(`select trade_contact from public.profile where id = $1`, [VENDEUR])), [{ trade_contact: 'Discord : vendeur#12' }]);
+await ok('nettoyage (échanges)', (async () => {
+  await db.query(`delete from public.collection_item where profile_id in ($1, $2)`, [VENDEUR, CHERCHEUR]);
+})());
+
 console.log(echecs ? `\n${echecs} test(s) en échec` : '\nTous les tests passent');
 process.exit(echecs ? 1 : 0);
