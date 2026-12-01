@@ -283,6 +283,7 @@ export function MemberPage() {
       consoles: [...byConsole].map(([code, games]) => ({ name: platformName(code), count: games.size })).sort((a, b) => b.count - a.count),
       covers: covers.slice(0, 9),
       url,
+      memberSince: monthYear.format(new Date(`${profile.member_since}T00:00:00Z`)),
     };
   };
 

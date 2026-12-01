@@ -3535,3 +3535,13 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .share-card-preview { display: block; width: 100%; aspect-ratio: 1200 / 630; border-radius: var(--radius); border: 1px solid var(--line); background: #09090b; }
 .share-card-preview.is-loading { display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .share-card .actions { justify-content: flex-start; }
+/* Les designs de la carte, en vignettes à choisir */
+.share-card-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.share-card-theme {
+  display: flex; flex-direction: column; gap: 4px; padding: 4px; cursor: pointer; font: inherit; font-size: var(--fs-1); color: var(--muted);
+  background: var(--bg-2); border: 2px solid var(--line); border-radius: 10px; text-align: center;
+}
+.share-card-theme img, .share-card-theme-wait { display: block; width: 100%; aspect-ratio: 1200 / 630; border-radius: 6px; background: #111; }
+.share-card-theme:hover { color: var(--text); border-color: var(--cross); }
+.share-card-theme.is-active { color: var(--text); border-color: var(--triangle); }
+.share-card-theme:focus-visible { outline: 2px solid var(--triangle); outline-offset: 2px; }
