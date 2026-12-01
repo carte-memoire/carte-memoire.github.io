@@ -22,7 +22,7 @@ export const GAME_FIELDS = `
 export const COLLECTION_FIELDS = `
   id, status, condition, has_box, has_manual, has_media, purchase_price, purchase_date, notes,
   acquisition, purchase_place, has_spine_card, trade_status, shelf_position,
-  storage_location, loaned_to, extras, play_status, wanted_priority, max_price,
+  storage_location, loaned_to, extras, play_status, wanted_priority, max_price, created_at,
   release:release_id(
     id, zone, local_title, edition_type, edition_name, product_code, reissue_of, languages,
     box_region:box_region_id(code, name),

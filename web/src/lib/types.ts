@@ -141,6 +141,8 @@ export interface CollectionItem {
   play_status: PlayStatus | null;
   wanted_priority: number | null;
   max_price: number | null;
+  // Ajouté à la collection le… (graphiques « Dans le temps »)
+  created_at?: string;
   release: {
     id: number;
     zone: Zone | null;

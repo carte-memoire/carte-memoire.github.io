@@ -10,6 +10,7 @@ import { CountUp } from './CountUp';
 import { MemoryBar } from './MemoryBar';
 import { MIN_PRICE_MEMBERS, formatEuros } from '../lib/prices';
 import { useKnownPlatform, usePlatforms } from '../lib/usePlatforms';
+import { TimeCharts } from './TimeCharts';
 import { tr } from '../lib/i18n';
 
 export function initialZone(): string {
@@ -165,6 +166,8 @@ export function CollectionProgress({ items, values }: { items: CollectionItem[];
           {tr("Une estimation n'apparaît que lorsqu'au moins {0} membres ont noté le prix payé pour la même version, dans le même état (complet, disque seul, neuf…) : note le tien dans « Modifier ».", MIN_PRICE_MEMBERS)}
         </p>
       )}
+
+      <TimeCharts owned={owned} />
 
       {series.length > 0 && (
         <>

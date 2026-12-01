@@ -2120,4 +2120,15 @@ export const EN: Record<string, string> = {
   "Priorité {0}": "{0} priority",
   "{0} au plus": "{0} max",
   "Prêté à {0}": "Lent to {0}",
+  // La collection dans le temps
+  "{0}, de {1} à {2} : voir le tableau des valeurs dessous": "{0}, from {1} to {2}: see the table of values below",
+  "Voir les valeurs": "See the values",
+  "Période": "Period",
+  "Dans le temps": "Over time",
+  "Année par année.": "Year by year.",
+  "Mois par mois.": "Month by month.",
+  "Un exemplaire compte à sa date d'achat, sinon à la date où tu l'as ajouté.": "A copy counts at its purchase date, otherwise at the date you added it.",
+  "Exemplaires dans ta collection": "Copies in your collection",
+  "Dépenses par année": "Spending per year",
+  "Dépenses par mois": "Spending per month",
 };

@@ -3552,3 +3552,27 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .item-more > summary:hover { color: var(--text); }
 .item-more:not([open]) { gap: 0; }
 .block-loan { color: var(--circle); }
+
+/* ---------- La collection dans le temps (TimeCharts.tsx) ---------- */
+.time-charts { display: flex; flex-direction: column; gap: 8px; }
+.time-charts h3 { margin: 0; }
+.time-charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.time-chart { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.time-chart figcaption { font-weight: 600; font-size: var(--fs-2); }
+.time-chart-plot { position: relative; width: 100%; border-radius: var(--radius); outline-offset: 2px; touch-action: pan-y; }
+.time-chart-plot:focus-visible { outline: 2px solid var(--triangle); }
+.time-chart-plot svg { display: block; overflow: visible; }
+.time-chart-grid { stroke: rgba(255, 255, 255, 0.07); stroke-width: 1; }
+.time-chart-axis { stroke: rgba(255, 255, 255, 0.25); stroke-width: 1; }
+.time-chart-cross { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1; stroke-dasharray: 3 3; }
+.time-chart-dot { stroke: var(--bg); stroke-width: 2; }
+.time-chart-tick { fill: var(--muted); font-size: 11px; }
+.time-chart-tip {
+  position: absolute; top: 4px; width: 140px; padding: 6px 10px; pointer-events: none; display: flex; flex-direction: column; gap: 2px;
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; font-size: var(--fs-1); color: var(--muted); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.time-chart-tip strong { color: var(--text); font-size: var(--fs-2); }
+.time-chart-table summary { cursor: pointer; color: var(--muted); font-size: var(--fs-1); }
+.time-chart-table table { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: var(--fs-1); }
+.time-chart-table th, .time-chart-table td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+.time-chart-table td:last-child, .time-chart-table th:last-child { text-align: right; }
