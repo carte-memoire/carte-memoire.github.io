@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from './Dialog';
-import { CARD_THEMES, rounded, symbols, textWidth, writeText, type CardTheme, type Ctx, type Rand } from './cardThemes';
+import { CARD_THEMES, loadCardFonts, rounded, symbols, textWidth, writeText, type CardTheme, type Ctx, type Rand } from './cardThemes';
 import { formatNumber } from '../lib/format';
 import { tr } from '../lib/i18n';
 
@@ -172,6 +172,7 @@ function coverPolaroids(ctx: Ctx, theme: CardTheme, covers: Img[], rand: Rand) {
 
 // ------------------------------------------------------------------ la carte
 export async function drawCard(d: CardData, theme: CardTheme): Promise<Blob> {
+  await loadCardFonts();
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -197,7 +198,7 @@ export async function drawCard(d: CardData, theme: CardTheme): Promise<Blob> {
   if (theme.logo) theme.logo(ctx);
   else {
     symbols(ctx, 60, 52, 22);
-    writeText(ctx, theme, 'Carte Mémoire', 186, 64, 24, c.brand, 700);
+    writeText(ctx, theme, 'Carte Mémoire', 186, 64, 24, c.brand, 700, 400, true);
   }
 
   // Le pseudo, avec sa photo
@@ -215,11 +216,11 @@ export async function drawCard(d: CardData, theme: CardTheme): Promise<Blob> {
   }
   writeText(ctx, theme, tr('La collection de'), titleX, 140, 22, c.label, 500, 560 - titleX);
   const nameSize = theme.pixel ? 40 : 56;
-  const nameWidth = Math.min(textWidth(ctx, theme, d.username, nameSize, 800), 600 - titleX);
+  const nameWidth = Math.min(textWidth(ctx, theme, d.username, nameSize, 800, true), 600 - titleX);
   ctx.save();
   ctx.fillStyle = c.name;
   theme.nameStyle?.(ctx, titleX, 186, nameWidth);
-  writeText(ctx, theme, d.username, titleX, 186, nameSize, ctx.fillStyle as string | CanvasGradient, 800, 600 - titleX);
+  writeText(ctx, theme, d.username, titleX, 186, nameSize, ctx.fillStyle as string | CanvasGradient, 800, 600 - titleX, true);
   ctx.restore();
 
   // Les chiffres : quatre cases
@@ -234,7 +235,7 @@ export async function drawCard(d: CardData, theme: CardTheme): Promise<Blob> {
     const x = 60 + i * 140;
     const y = 240;
     theme.box(ctx, x, y, 128, 104, i, rand);
-    writeText(ctx, theme, formatNumber(value), x + 14, y + 42, theme.pixel ? 30 : 40, c.stats[i], 800, 104);
+    writeText(ctx, theme, formatNumber(value), x + 14, y + 42, theme.pixel ? 30 : 40, c.stats[i], 800, 104, true);
     writeText(ctx, theme, label, x + 14, y + 80, theme.pixel ? 14 : 18, c.muted, 600, 104);
   });
 
