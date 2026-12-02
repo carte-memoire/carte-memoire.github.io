@@ -8,6 +8,9 @@ node_modules/
 # Identifiants ScreenScraper (remplis par l'utilisateur) ; seul le modèle est suivi
 .env.screenscraper
 !.env.screenscraper.example
+# Clés Cloudflare R2 (remplies par l'utilisateur) ; seul le modèle est suivi
+.env.r2
+!.env.r2.example
 
 # Fichiers temporaires de la CLI Supabase
 supabase/.temp/
