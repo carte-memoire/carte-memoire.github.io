@@ -1,5 +1,5 @@
 // Une police en pixels (5 × 7), dessinée pour les cartes de collection « 8 bits » et « Écran
-// LCD » : chaque lettre est une grille de points, agrandie sans flou. Capitales, chiffres et
+// LCD » (et au choix pour toutes) : chaque lettre est une grille de points, agrandie sans flou. Capitales, chiffres et
 // un peu de ponctuation ; les accents tombent (É → E), une lettre inconnue devient « ? ».
 
 const GLYPHS: Record<string, string> = {
@@ -29,8 +29,19 @@ const GLYPHS: Record<string, string> = {
   "'": '00100001000100000000000000000000000', '(': '00010001000100001000010000010000010',
   ')': '01000001000001000010000100010001000', '★': '00100001001111101110011100101010001',
   '#': '01010010101111101010111110101001010', '&': '01100100101010001000101011001001101',
-  '+': '00000001000010011111001000010000000',
+  '+': '00000001000010011111001000010000000', '>': '10000010000010000010001000100010000',
+  '<': '00010001000100010000010000010000010', '=': '00000000001111100000111110000000000',
+  '█': '11111111111111111111111111111111111', '…': '00000000000000000000000000000010101',
+  '%': '11000110010001000100010001001100011', '*': '00000001001010101110101010010000000',
+  '"': '01010010100101000000000000000000000', ';': '00000011000110000000011000010001000',
+  '@': '01110100011011110101101111000001110', '|': '00100001000010000100001000010000100',
+  '[': '01110010000100001000010000100001110', ']': '01110000100001000010000100001001110',
 };
+
+// La police sait-elle écrire tout ce texte ? (sinon : une autre police, pas des « ? »)
+export function pixelSupports(text: string): boolean {
+  return [...pixelText(text)].every((ch) => ch in GLYPHS);
+}
 
 // Le texte tel que la police sait l'écrire : capitales, sans accents
 export function pixelText(text: string): string {
@@ -44,7 +55,7 @@ export function pixelWidth(text: string, scale: number): number {
 }
 
 // Dessine le texte, son coin haut gauche en (x, y) ; chaque point fait `scale` pixels
-export function drawPixelText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, scale: number, color: string) {
+export function drawPixelText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, scale: number, color: string | CanvasGradient) {
   ctx.fillStyle = color;
   let cx = x;
   for (const ch of pixelText(text)) {

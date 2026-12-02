@@ -112,6 +112,9 @@ export function Privacy() {
           <strong>{tr('Ta collection')}</strong>{tr(" : jeux possédés ou recherchés et leurs détails (état, prix, lieu d'achat, rangement, prêt, notes, priorité et prix maximum des jeux recherchés). Pour faire fonctionner ta collection. Elle est privée par défaut : personne d'autre ne la voit, à moins que tu la rendes publique. Même publique, sa page ne montre que les jeux, leur état, leur contenu et ce que tu proposes à l'échange : jamais les prix, les lieux et dates d'achat, le rangement, les prêts ni tes notes. Pour « Prêté à », un prénom suffit.")}
         </li>
         <li>
+          <strong>{tr('Ta carte de collection')}</strong>{tr(" : le design, la police, la couleur et les jaquettes que tu enregistres pour ta carte à partager, gardés avec ton compte pour les retrouver sur tous tes appareils. Ils sont lisibles par tous, pour que la carte de ta collection publique s'affiche comme tu l'as voulue ; tant que ta collection est privée, les jaquettes choisies restent sur ton appareil.")}
+        </li>
+        <li>
           <strong>{tr("Échanges entre membres")}</strong>{tr(" (collection publique seulement) : ce que tu proposes à l'échange ou à la vente apparaît aussi sur la fiche du jeu et chez les membres qui le recherchent, avec ton pseudo, l'état et le contenu de l'exemplaire. Le contact que tu indiques pour les échanges (facultatif) est public : il s'affiche sur ta page et à côté de tes offres. N'y mets ni ton adresse ni ton téléphone ; tu peux l'effacer à tout moment dans « Mon compte ». Le site ne transmet aucun message : les échanges se font en dehors de Carte Mémoire.")}
         </li>
         <li>

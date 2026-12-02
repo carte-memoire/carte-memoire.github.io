@@ -3530,30 +3530,148 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .market-links { display: flex; flex-wrap: wrap; gap: 6px; }
 .market-link { gap: 4px; }
 
-/* ---------- Carte de collection à partager (ShareCard.tsx) ---------- */
-.share-card { display: flex; flex-direction: column; gap: 12px; }
-.share-card-preview { display: block; width: 100%; aspect-ratio: 1200 / 630; border-radius: var(--radius); border: 1px solid var(--line); background: #09090b; }
-.share-card-preview.is-loading { display: flex; align-items: center; justify-content: center; color: var(--muted); }
-.share-card .actions { justify-content: flex-start; }
-/* Les designs de la carte, en vignettes à choisir */
-.share-card-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-.share-card-theme {
-  display: flex; flex-direction: column; gap: 4px; padding: 4px; cursor: pointer; font: inherit; font-size: var(--fs-1); color: var(--muted);
-  background: var(--bg-2); border: 2px solid var(--line); border-radius: 10px; text-align: center;
+/* ---------- Carte de collection à partager (ShareCard.tsx) ----------
+   L'aperçu en grand, les réglages en quatre étapes (onglets), puis Enregistrer / Télécharger /
+   Partager. Ordinateur : l'aperçu à gauche, les réglages à droite ; téléphone : la fenêtre
+   prend tout l'écran, seule la liste des choix défile. */
+.dialog-card { width: min(1180px, calc(100vw - 32px)); }
+.dialog-card[open] { display: flex; flex-direction: column; overflow: hidden; }
+.dialog-card .dialog-body { flex: 1; min-height: 0; overflow-y: auto; }
+.card-maker { display: grid; gap: 14px 22px; grid-template-columns: minmax(0, 1fr); }
+.card-maker-stage, .card-maker-side, .card-maker-foot { min-width: 0; }
+.card-maker-preview { position: relative; border-radius: var(--radius); }
+.card-maker-preview img, .card-maker-wait {
+  display: block; width: 100%; aspect-ratio: 1200 / 630; border-radius: var(--radius);
+  background: #09090b; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
-.share-card-theme img, .share-card-theme-wait { display: block; width: 100%; aspect-ratio: 1200 / 630; border-radius: 6px; background: #111; }
-/* Choix des jaquettes de la carte : vignettes à cocher, numérotées dans l'ordre du choix */
-.share-card-picker summary { cursor: pointer; font-weight: 600; }
-.share-card-picker[open] summary { margin-bottom: 6px; }
-.share-card-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; padding: 2px; }
-.share-card-cover { position: relative; padding: 0; border: 2px solid transparent; border-radius: 6px; background: var(--surface); cursor: pointer; overflow: hidden; }
-.share-card-cover img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
-.share-card-cover.is-picked { border-color: var(--triangle); }
-.share-card-cover:disabled { opacity: 0.4; cursor: not-allowed; }
-.share-card-cover-rank { position: absolute; top: 3px; left: 3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--triangle); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
-.share-card-theme:hover { color: var(--text); border-color: var(--cross); }
-.share-card-theme.is-active { color: var(--text); border-color: var(--triangle); }
-.share-card-theme:focus-visible { outline: 2px solid var(--triangle); outline-offset: 2px; }
+.card-maker-wait { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: var(--fs-2); }
+.card-maker-preview img { transition: opacity 160ms ease; }
+.card-maker-preview.is-drawing img { opacity: 0.7; }
+
+/* Les étapes : un onglet par réglage, avec le choix en cours dessous */
+.card-maker-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+.card-maker-tabs.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card-maker-tab {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 8px 10px;
+  font: inherit; text-align: left; color: var(--muted); cursor: pointer;
+  background: var(--bg-2); border: 2px solid var(--line); border-radius: 10px;
+}
+.card-maker-tab:hover { color: var(--text); border-color: #46464f; }
+.card-maker-tab.is-active { color: var(--text); border-color: var(--triangle); background: rgba(47, 214, 166, 0.08); }
+.card-maker-tab:focus-visible { outline: 2px solid var(--triangle); outline-offset: 2px; }
+.card-maker-tab-label { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: var(--fs-2); }
+.card-maker-step {
+  display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none;
+  border-radius: 50%; font-size: 11px; background: var(--line); color: var(--text);
+}
+.card-maker-tab.is-active .card-maker-step { background: var(--triangle); color: var(--on-accent); }
+.card-maker-tab-value { max-width: 100%; font-size: var(--fs-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-maker-tab.is-active .card-maker-tab-value { color: var(--triangle); }
+.card-maker-panel { display: flex; flex-direction: column; gap: 10px; padding: 2px; }
+.card-maker-panel > p { margin: 0; }
+
+/* Un choix : cadre gris ; le choix en cours, cadre vert et coche */
+.card-maker-choice {
+  position: relative; padding: 6px; font: inherit; color: var(--muted); cursor: pointer;
+  background: var(--bg-2); border: 2px solid var(--line); border-radius: 12px;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.card-maker-choice:hover:not(:disabled) { color: var(--text); border-color: #55555f; }
+.card-maker-choice.is-active { color: var(--text); border-color: var(--triangle); background: rgba(47, 214, 166, 0.1); box-shadow: 0 0 0 1px var(--triangle); }
+.card-maker-choice:focus-visible { outline: 2px solid var(--cross); outline-offset: 2px; }
+.card-maker-choice:disabled { opacity: 0.4; cursor: not-allowed; }
+.card-maker-check, .card-maker-radio {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex: none;
+  border-radius: 50%; font-size: 14px; font-weight: 800; line-height: 1;
+}
+.card-maker-check { position: absolute; top: 6px; right: 6px; background: var(--triangle); color: var(--on-accent); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+.card-maker-radio { border: 2px solid var(--field-line); color: var(--on-accent); }
+.card-maker-choice.is-active .card-maker-radio { background: var(--triangle); border-color: var(--triangle); }
+
+/* Les designs, en vignettes dessinées avec les choix en cours */
+.card-maker-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.card-maker-design { display: flex; flex-direction: column; gap: 6px; text-align: center; font-size: var(--fs-2); }
+.card-maker-design-image { position: relative; display: block; }
+.card-maker-design-image img, .card-maker-design-wait { display: block; width: 100%; aspect-ratio: 1200 / 630; border-radius: 7px; background: #16161a; }
+.card-maker-design.is-active .card-maker-design-name { font-weight: 700; }
+
+/* Les polices : le pseudo écrit dans chacune, sur le fond du design */
+.card-maker-fonts { display: flex; flex-direction: column; gap: 6px; }
+.card-maker-font { display: flex; align-items: center; gap: 12px; text-align: left; }
+.card-maker-font-sample { width: 160px; height: 32px; flex: none; border-radius: 6px; }
+.card-maker-font-text { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: var(--fs-1); }
+.card-maker-font-text strong { font-size: var(--fs-2); color: var(--text); }
+
+/* Les couleurs */
+.card-maker-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; }
+.card-maker-color { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: var(--fs-1); text-align: center; }
+.card-maker-swatch {
+  display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px;
+  border-radius: 50%; font-size: 16px; font-weight: 800; color: #111; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+.card-maker-swatch span { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); color: #111; font-size: 13px; }
+
+/* Les jaquettes de la collection, numérotées dans l'ordre du choix */
+.card-maker-search { width: 100%; }
+.card-maker-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.card-maker-cover { position: relative; padding: 0; border: 2px solid transparent; border-radius: 6px; background: var(--surface); cursor: pointer; overflow: hidden; }
+.card-maker-cover img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+.card-maker-cover.is-picked { border-color: var(--triangle); }
+.card-maker-cover:focus-visible { outline: 2px solid var(--cross); outline-offset: 2px; }
+.card-maker-cover:disabled { opacity: 0.4; cursor: not-allowed; }
+.card-maker-cover-rank { position: absolute; top: 3px; left: 3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--triangle); color: var(--on-accent); font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
+
+/* Enregistrer, télécharger, partager */
+.card-maker-foot { display: flex; flex-direction: column; gap: 8px; }
+.card-maker-status { margin: 0; font-size: var(--fs-2); color: var(--muted); }
+.card-maker-status.is-dirty { color: #f1c75b; }
+.card-maker-status.is-saved { color: var(--triangle); }
+.card-maker-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card-maker-note { margin: 0; }
+
+@media (min-width: 900px) {
+  .card-maker { grid-template-columns: minmax(0, 1.35fr) minmax(340px, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "stage side" "foot side"; align-items: start; }
+  .card-maker-stage { grid-area: stage; }
+  .card-maker-side { grid-area: side; }
+  .card-maker-foot { grid-area: foot; }
+  .card-maker-panel { max-height: min(540px, calc(100vh - 250px)); overflow-y: auto; padding-right: 4px; }
+}
+/* Colonne des réglages étroite : les quatre étapes sur deux lignes */
+@media (min-width: 900px) and (max-width: 1239px) {
+  .card-maker-tabs.is-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-maker-panel { max-height: min(540px, calc(100vh - 300px)); }
+}
+/* Téléphone et tablette : l'aperçu en haut, les étapes, la liste qui défile, les boutons en bas */
+@media (max-width: 899px) {
+  .dialog-card { height: calc(100dvh - 48px); }
+  .dialog-card .dialog-body { overflow: hidden; }
+  .card-maker { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+  .card-maker-side { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .card-maker-tabs { margin-bottom: 8px; }
+  .card-maker-panel { flex: 1; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; }
+  .card-maker-foot { padding-top: 8px; border-top: 1px solid var(--line); }
+  .card-maker-note { display: none; }
+}
+@media (max-width: 640px) {
+  .dialog-card { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border: 0; border-radius: 0; }
+  .dialog-card .dialog-head { padding: 10px 12px; }
+  .dialog-card .dialog-body { padding: 10px 12px 12px; }
+  .card-maker-preview img, .card-maker-wait { border-radius: 10px; }
+  .card-maker-tabs { gap: 4px; }
+  .card-maker-tab { padding: 6px 7px; border-radius: 8px; }
+  .card-maker-tab-label { gap: 4px; font-size: var(--fs-1); }
+  .card-maker-step { display: none; }
+  .card-maker-tab-value { font-size: 11px; }
+  .card-maker-designs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .card-maker-font-sample { width: 132px; height: 26px; }
+  .card-maker-colors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card-maker-actions { gap: 6px; }
+  .card-maker-actions .button { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; justify-content: center; }
+  .card-maker-actions .label-long { display: none; }
+  .card-maker-actions .label-short { display: inline; }
+  .card-maker-undo { flex-basis: 100%; text-align: left; }
+  .card-maker-status { font-size: var(--fs-1); }
+}
 
 /* Exemplaire : rangement, prêt, contenu en plus, progression (repliés tant qu'ils ne servent pas) */
 .item-more { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-direction: column; gap: 12px; }

@@ -2,8 +2,9 @@
 // cases, ses jaquettes et ses textes ; la mise en page (pseudo, chiffres, consoles,
 // trophées, adresse, jaquettes) est la même pour tous. Décors dessinés pour le site, sans
 // logo ni personnage d'un jeu ou d'une marque.
-import { drawPixelText, pixelText, pixelWidth } from '../lib/pixelFont';
+import { drawPixelText, pixelSupports, pixelText, pixelWidth } from '../lib/pixelFont';
 import { tr } from '../lib/i18n';
+import { ACCENTS, type CardFontId, type CardStyle } from '../lib/cardStyle';
 
 export type Ctx = CanvasRenderingContext2D;
 export type Rand = () => number;
@@ -11,6 +12,12 @@ export type Rand = () => number;
 export interface CardTheme {
   id: string;
   name: () => string;
+  // La couleur derrière les textes (pour l'aperçu des polices et la vérification des contrastes)
+  paper: string;
+  light?: boolean; // fond clair : textes foncés, couleur au choix dans sa version foncée
+  fixedColors?: boolean; // le design garde ses couleurs (écran en quatre teintes…)
+  // La couleur au choix, à la façon du design (sinon : le pseudo et les chiffres)
+  withAccent?: (t: CardTheme, bright: string, deep: string) => Partial<CardTheme>;
   // Où va la mise en page de 1200 × 630 (réduite) : l'écran, l'étiquette… ; sinon toute la carte
   content?: { x: number; y: number; w: number; h: number };
   pixel?: boolean; // textes en police pixel
@@ -26,15 +33,17 @@ export interface CardTheme {
   overlay?: (ctx: Ctx, rand: Rand) => void;
   // Le pseudo : un dégradé, un halo… (avant de l'écrire)
   nameStyle?: (ctx: Ctx, x: number, y: number, w: number) => void;
-  // Une case de chiffre (x, y, largeur, hauteur, rang 0-3)
-  box: (ctx: Ctx, x: number, y: number, w: number, h: number, i: number, rand: Rand) => void;
+  // Une case de chiffre (x, y, largeur, hauteur, rang 0-3) ; `t` : le design avec la police
+  // et la couleur choisies
+  box: (ctx: Ctx, x: number, y: number, w: number, h: number, i: number, rand: Rand, t: CardTheme) => void;
   chip?: (ctx: Ctx, x: number, y: number, w: number, h: number) => void;
   // Une jaquette, dans sa place (x, y, w, h)
-  cover: (ctx: Ctx, img: HTMLImageElement, x: number, y: number, w: number, h: number, i: number, rand: Rand) => void;
+  cover: (ctx: Ctx, img: HTMLImageElement, x: number, y: number, w: number, h: number, i: number, rand: Rand, t: CardTheme) => void;
   // Disposition des jaquettes : grille, étagères en verre, photos éparpillées ou une rangée
   // posée au sol
   covers?: 'grid' | 'shelves' | 'polaroids' | 'floor';
-  logo?: (ctx: Ctx) => void;
+  stickers?: string[]; // Fanzine : la couleur des autocollants
+  logo?: (ctx: Ctx, t: CardTheme) => void;
 }
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
@@ -46,13 +55,72 @@ const BUNGEE = `'CM Bungee', ${FONT}`;
 const ORBITRON = `'CM Orbitron', ${FONT}`;
 const PLAYFAIR = "'CM Playfair', Georgia, 'Times New Roman', serif";
 const VT323 = "'CM VT323', ui-monospace, Consolas, 'Courier New', monospace";
-const CARD_FONTS: [string, string, string][] = [
+const FONT_FILES: [string, string, string][] = [
   ['CM Bungee', 'Bungee.ttf', '400'], ['CM Orbitron', 'Orbitron.ttf', '400 900'],
   ['CM Playfair', 'PlayfairDisplay.ttf', '400 900'], ['CM VT323', 'VT323.ttf', '400'],
 ];
+
+// Les polices au choix dans la fenêtre de la carte
+export interface CardFont {
+  id: CardFontId;
+  name: () => string;
+  hint: () => string;
+  family?: string;
+  scale?: number; // police qui paraît petite à taille égale : on l'agrandit
+  pixel?: boolean;
+}
+export const CARD_FONTS: CardFont[] = [
+  { id: 'design', name: () => tr('Celle du design'), hint: () => tr('choisie pour aller avec le décor') },
+  { id: 'bungee', name: () => 'Bungee', hint: () => tr('enseigne, très grasse'), family: BUNGEE },
+  { id: 'orbitron', name: () => 'Orbitron', hint: () => tr('futuriste'), family: ORBITRON },
+  { id: 'playfair', name: () => 'Playfair Display', hint: () => tr('élégante, à empattements'), family: PLAYFAIR },
+  { id: 'vt323', name: () => 'VT323', hint: () => tr('écran de terminal'), family: VT323, scale: 1.3 },
+  { id: 'pixel', name: () => tr('Pixel'), hint: () => tr('jeux 8 bits, en capitales'), pixel: true },
+  { id: 'system', name: () => tr('Celle de l’appareil'), hint: () => tr('simple et nette'), family: FONT },
+];
+
+// Le nom de la police d'un design (« Bungee + police de l'appareil » ; en bref : « Bungee »)
+export function designFontName(theme: CardTheme, short = false): string {
+  if (theme.pixel) return tr('Pixel');
+  const name = (family?: string) => (!family || family === FONT ? tr('police de l’appareil') : CARD_FONTS.find((f) => f.family === family)?.name() ?? '');
+  const title = name(theme.titleFont ?? theme.font);
+  const body = name(theme.font);
+  return title === body || short ? title : `${title} + ${body}`;
+}
+
+// Le design avec la police et la couleur choisies
+export function styledTheme(theme: CardTheme, style: Pick<CardStyle, 'font' | 'accent'>): CardTheme {
+  let t = theme;
+  const font = CARD_FONTS.find((f) => f.id === style.font);
+  if (font && font.id !== 'design') {
+    t = { ...t, pixel: Boolean(font.pixel), font: font.family, titleFont: font.family, fontScale: font.scale ?? 1 };
+  }
+  const accent = style.accent ? ACCENTS[style.accent] : null;
+  if (accent && !theme.fixedColors) {
+    const { bright, deep } = accent;
+    if (theme.withAccent) t = { ...t, ...theme.withAccent(t, bright, deep) };
+    else {
+      const color = theme.light ? deep : bright;
+      t = {
+        ...t,
+        colors: { ...t.colors, name: color, stats: [color, color, color, color] },
+        nameStyle: (ctx) => {
+          ctx.fillStyle = color;
+          if (!theme.light) { ctx.shadowColor = `${color}80`; ctx.shadowBlur = 20; }
+        },
+      };
+    }
+  }
+  return t;
+}
+
+export function themeById(id: string): CardTheme {
+  return CARD_THEMES.find((t) => t.id === id) ?? CARD_THEMES[0];
+}
+
 let fontsReady: Promise<void> | null = null;
 export function loadCardFonts(): Promise<void> {
-  fontsReady ??= Promise.all(CARD_FONTS.map(async ([family, file, weight]) => {
+  fontsReady ??= Promise.all(FONT_FILES.map(async ([family, file, weight]) => {
     try {
       const face = new FontFace(family, `url(${import.meta.env.BASE_URL}fonts/${file})`, { weight });
       document.fonts.add(await face.load());
@@ -196,6 +264,7 @@ function halo(ctx: Ctx, x: number, y: number, r: number, color: string) {
 const classic: CardTheme = {
   id: 'classique',
   name: () => tr('Carte Mémoire'),
+  paper: '#09090b',
   colors: {
     brand: '#f4f4f3', label: '#a3a3ab', name: '#f4f4f3', muted: '#a3a3ab', stats: ['#2fd6a6', '#f4f4f3', '#ff6b7d', '#ff86d9'],
     chipBg: 'rgba(255, 255, 255, 0.07)', chipText: '#f4f4f3', trophy: '#f1c75b', url: '#a3a3ab',
@@ -227,7 +296,7 @@ const classic: CardTheme = {
     ctx.fillStyle = g;
     ctx.shadowColor = 'rgba(47, 214, 166, 0.35)'; ctx.shadowBlur = 24;
   },
-  box: (ctx, x, y, w, h, i) => {
+  box: (ctx, x, y, w, h, i, _rand, t) => {
     rounded(ctx, x, y, w, h, 16);
     const g = ctx.createLinearGradient(0, y, 0, y + h);
     g.addColorStop(0, 'rgba(255, 255, 255, 0.09)'); g.addColorStop(1, 'rgba(255, 255, 255, 0.03)');
@@ -237,7 +306,7 @@ const classic: CardTheme = {
     ctx.lineWidth = 1.5;
     ctx.stroke();
     // Un trait de la couleur du chiffre, en haut de la case
-    ctx.fillStyle = classic.colors.stats[i];
+    ctx.fillStyle = t.colors.stats[i];
     rounded(ctx, x + 14, y + 8, 28, 4, 2);
     ctx.fill();
   },
@@ -249,6 +318,7 @@ const NES_BLUE = '#2038ec';
 const eightBit: CardTheme = {
   id: '8-bits',
   name: () => tr('8 bits'),
+  paper: '#0c0c2c',
   pixel: true,
   textShadow: '#000',
   colors: {
@@ -296,14 +366,14 @@ const eightBit: CardTheme = {
     ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
     drawSharp(ctx, pixelate(img, w, h, 3), x, y, w, h);
   },
-  logo: (ctx) => {
+  logo: (ctx, t) => {
     // Une manette en pixels, puis le nom du site
     const p = 4;
     const pad = ['00111111111100', '01111111111110', '11011111110111', '10001111101011', '11011111110111', '01111111111110', '00110000001100'];
     pad.forEach((row, r) => [...row].forEach((b, c) => { if (b === '1') { ctx.fillStyle = '#bcbcbc'; ctx.fillRect(60 + c * p, 50 + r * p, p, p); } }));
     ctx.fillStyle = '#f83800';
     ctx.fillRect(60 + 10 * p, 50 + 2 * p, p, p);
-    drawPixelText(ctx, 'Carte Memoire', 130, 54, 3, '#fcfcfc');
+    writeText(ctx, t, 'Carte Mémoire', 130, 64, 24, '#fcfcfc', { weight: 700, max: 460, title: true });
   },
 };
 
@@ -312,6 +382,9 @@ const LCD: [number, number, number][] = [[15, 56, 15], [48, 98, 48], [139, 172, 
 const lcd: CardTheme = {
   id: 'lcd',
   name: () => tr('Écran LCD'),
+  paper: '#9bbc0f',
+  light: true,
+  fixedColors: true,
   pixel: true,
   content: { x: 96, y: 74, w: 1008, h: 482 },
   colors: {
@@ -354,13 +427,14 @@ const lcd: CardTheme = {
     ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
     drawSharp(ctx, fourTones(img, w, h, 3, LCD), x, y, w, h);
   },
-  logo: (ctx) => drawPixelText(ctx, 'Carte Memoire', 60, 54, 3, '#0f380f'),
+  logo: (ctx, t) => { writeText(ctx, t, 'Carte Mémoire', 60, 64, 24, '#0f380f', { weight: 700, max: 500, title: true }); },
 };
 
 // Arcade : la nuit, des néons, l'enseigne lumineuse en haut et les lignes du tube
 const arcade: CardTheme = {
   id: 'arcade',
   name: () => tr('Arcade'),
+  paper: '#07020f',
   titleFont: BUNGEE,
   textShadow: 'rgba(0, 0, 0, 0.85)',
   colors: {
@@ -386,8 +460,8 @@ const arcade: CardTheme = {
   },
   overlay: (ctx) => { scanlines(ctx, 0.22); vignette(ctx, 0.55); },
   nameStyle: (ctx) => { ctx.shadowColor = '#ff4fd8'; ctx.shadowBlur = 22; },
-  box: (ctx, x, y, w, h, i) => {
-    const color = arcade.colors.stats[i];
+  box: (ctx, x, y, w, h, i, _rand, t) => {
+    const color = t.colors.stats[i];
     rounded(ctx, x, y, w, h, 10);
     ctx.fillStyle = 'rgba(7, 2, 15, 0.7)';
     ctx.fill();
@@ -397,8 +471,8 @@ const arcade: CardTheme = {
     ctx.stroke();
     ctx.restore();
   },
-  cover: (ctx, img, x, y, w, h, i) => {
-    const color = arcade.colors.stats[i % 4];
+  cover: (ctx, img, x, y, w, h, i, _rand, t) => {
+    const color = t.colors.stats[i % 4];
     ctx.save();
     ctx.shadowColor = color; ctx.shadowBlur = 24;
     ctx.strokeStyle = color; ctx.lineWidth = 4;
@@ -411,14 +485,11 @@ const arcade: CardTheme = {
     ctx.drawImage(img, x, y, w, h);
     ctx.restore();
   },
-  logo: (ctx) => {
+  logo: (ctx, t) => {
     symbols(ctx, 60, 45, 26, ['#fff', '#fff', '#fff', '#fff']);
     ctx.save();
-    ctx.fillStyle = '#ffffff';
     ctx.shadowColor = '#fff'; ctx.shadowBlur = 14;
-    ctx.font = `400 34px ${BUNGEE}`;
-    ctx.textBaseline = 'middle';
-    ctx.fillText('CARTE MÉMOIRE', 200, 62);
+    writeText(ctx, t, 'CARTE MÉMOIRE', 200, 62, 34, '#ffffff', { weight: 400, max: 420, title: true });
     ctx.restore();
   },
 };
@@ -427,6 +498,7 @@ const arcade: CardTheme = {
 const synthwave: CardTheme = {
   id: 'synthwave',
   name: () => tr('Synthwave'),
+  paper: '#2a0640',
   titleFont: ORBITRON,
   covers: 'floor',
   textShadow: 'rgba(18, 0, 43, 0.9)',
@@ -495,6 +567,8 @@ const synthwave: CardTheme = {
 const cartridge: CardTheme = {
   id: 'cartouche',
   name: () => tr('Cartouche'),
+  paper: '#f3ead7',
+  light: true,
   titleFont: BUNGEE,
   content: { x: 128, y: 146, w: 944, h: 440 },
   colors: {
@@ -542,12 +616,9 @@ const cartridge: CardTheme = {
     ctx.stroke();
   },
   cover: (ctx, img, x, y, w, h) => plainCover(ctx, img, x, y, w, h),
-  logo: (ctx) => {
+  logo: (ctx, t) => {
     symbols(ctx, 60, 52, 22, ['#0f8a6a', '#c83a4f', '#16161b', '#b83a96']);
-    ctx.fillStyle = '#16161b';
-    ctx.font = `800 24px ${FONT}`;
-    ctx.textBaseline = 'middle';
-    ctx.fillText('Carte Mémoire', 186, 64);
+    writeText(ctx, t, 'Carte Mémoire', 186, 64, 24, '#16161b', { weight: 800, max: 400, title: true });
   },
 };
 
@@ -555,6 +626,10 @@ const cartridge: CardTheme = {
 const fanzine: CardTheme = {
   id: 'fanzine',
   name: () => tr('Fanzine'),
+  paper: '#f6efdf',
+  light: true,
+  // La couleur choisie : le surligneur du pseudo et les autocollants des chiffres
+  withAccent: (_t, bright) => ({ stickers: [bright, bright, bright, bright], nameStyle: (ctx, x, y, w) => { ctx.fillStyle = bright; ctx.fillRect(x - 8, y - 8, w + 16, 34); ctx.fillStyle = '#111'; } }),
   titleFont: BUNGEE,
   covers: 'polaroids',
   colors: {
@@ -586,8 +661,8 @@ const fanzine: CardTheme = {
     ctx.fillRect(x - 8, y - 8, w + 16, 34);
     ctx.fillStyle = '#111';
   },
-  box: (ctx, x, y, w, h, i, rand) => {
-    const colors = ['#ffe14f', '#5ef2ff', '#ff86d9', '#7dff6b'];
+  box: (ctx, x, y, w, h, i, rand, t) => {
+    const colors = t.stickers ?? ['#ffe14f', '#5ef2ff', '#ff86d9', '#7dff6b'];
     ctx.save();
     ctx.translate(x + w / 2, y + h / 2);
     ctx.rotate((rand() - 0.5) * 0.12);
@@ -602,13 +677,12 @@ const fanzine: CardTheme = {
   },
   chip: (ctx, x, y, w, h) => { ctx.fillStyle = '#111'; ctx.fillRect(x, y, w, h); },
   cover: (ctx, img, x, y, w, h) => plainCover(ctx, img, x, y, w, h),
-  logo: (ctx) => {
+  logo: (ctx, t) => {
+    // Le bandeau noir prend la largeur du nom, dans la police choisie
+    const w = Math.min(textWidth(ctx, t, 'CARTE MÉMOIRE', 22, 400, true), 420);
     ctx.fillStyle = '#111';
-    ctx.fillRect(56, 44, 250, 40);
-    ctx.fillStyle = '#f6efdf';
-    ctx.font = `400 22px ${BUNGEE}`;
-    ctx.textBaseline = 'middle';
-    ctx.fillText('CARTE MÉMOIRE', 70, 66);
+    ctx.fillRect(56, 44, w + 28, 40);
+    writeText(ctx, t, 'CARTE MÉMOIRE', 70, 64, 22, '#f6efdf', { weight: 400, max: 420, title: true });
   },
 };
 
@@ -617,6 +691,7 @@ const fanzine: CardTheme = {
 const vitrine: CardTheme = {
   id: 'vitrine',
   name: () => tr('Vitrine'),
+  paper: '#2a1a0e',
   titleFont: PLAYFAIR,
   textShadow: 'rgba(0, 0, 0, 0.7)',
   covers: 'shelves',
@@ -664,6 +739,8 @@ const vitrine: CardTheme = {
 const memoryCard: CardTheme = {
   id: 'carte-memoire',
   name: () => tr('Carte mémoire'),
+  paper: '#f7f5ef',
+  light: true,
   content: { x: 104, y: 92, w: 992, h: 452 },
   colors: {
     brand: '#24242b', label: '#5d5d66', name: '#16161b', muted: '#55555e', stats: ['#0f8a6a', '#16161b', '#c83a4f', '#b83a96'],
@@ -700,23 +777,20 @@ const memoryCard: CardTheme = {
     ctx.fillText(tr('CARTE MÉMOIRE · 15 BLOCS'), 1080, 100);
     ctx.textAlign = 'left';
   },
-  box: (ctx, x, y, w, h, i) => {
+  box: (ctx, x, y, w, h, i, _rand, t) => {
     rounded(ctx, x, y, w, h, 12);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.strokeStyle = 'rgba(22, 22, 27, 0.15)';
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.fillStyle = memoryCard.colors.stats[i];
+    ctx.fillStyle = t.colors.stats[i];
     ctx.fillRect(x, y + h - 6, w, 6);
   },
   cover: (ctx, img, x, y, w, h) => plainCover(ctx, img, x, y, w, h),
-  logo: (ctx) => {
+  logo: (ctx, t) => {
     symbols(ctx, 60, 52, 22, ['#0f8a6a', '#c83a4f', '#16161b', '#b83a96']);
-    ctx.fillStyle = '#16161b';
-    ctx.font = `800 24px ${FONT}`;
-    ctx.textBaseline = 'middle';
-    ctx.fillText('Carte Mémoire', 186, 64);
+    writeText(ctx, t, 'Carte Mémoire', 186, 64, 24, '#16161b', { weight: 800, max: 400, title: true });
   },
 };
 
@@ -724,6 +798,7 @@ const memoryCard: CardTheme = {
 const holo: CardTheme = {
   id: 'holographique',
   name: () => tr('Holographique'),
+  paper: '#40405a',
   titleFont: BUNGEE,
   textShadow: 'rgba(10, 6, 30, 0.9)',
   colors: {
@@ -804,6 +879,7 @@ const GOLD = (ctx: Ctx, x0: number, y0: number, x1: number, y1: number) => {
 const prestige: CardTheme = {
   id: 'prestige',
   name: () => tr('Prestige'),
+  paper: '#0b0a09',
   font: PLAYFAIR,
   colors: {
     brand: '#e9c96d', label: '#bfa76a', name: '#f3dc92', muted: '#a8977a', stats: ['#f3dc92', '#f3dc92', '#f3dc92', '#f3dc92'],
@@ -860,11 +936,9 @@ const prestige: CardTheme = {
     ctx.lineWidth = 2;
     ctx.strokeRect(x - 5, y - 5, w + 10, h + 10);
   },
-  logo: (ctx) => {
+  logo: (ctx, t) => {
+    writeText(ctx, t, 'C A R T E   M É M O I R E', 60, 64, 22, GOLD(ctx, 60, 50, 400, 80), { weight: 500, max: 520, title: true });
     ctx.fillStyle = GOLD(ctx, 60, 50, 400, 80);
-    ctx.font = `500 22px ${PLAYFAIR}`;
-    ctx.textBaseline = 'middle';
-    ctx.fillText('C A R T E   M É M O I R E', 60, 64);
     ctx.fillRect(60, 86, 60, 1.5);
   },
 };
@@ -874,6 +948,7 @@ const PHOSPHOR = '#46ff8a';
 const terminal: CardTheme = {
   id: 'terminal',
   name: () => tr('Terminal'),
+  paper: '#0b2012',
   font: VT323,
   fontScale: 1.3,
   colors: {
@@ -918,13 +993,10 @@ const terminal: CardTheme = {
     ctx.strokeRect(x - 4, y - 4, w + 8, h + 8);
     ctx.restore();
   },
-  logo: (ctx) => {
+  logo: (ctx, t) => {
     ctx.save();
-    ctx.fillStyle = PHOSPHOR;
     ctx.shadowColor = PHOSPHOR; ctx.shadowBlur = 10;
-    ctx.font = `400 30px ${VT323}`;
-    ctx.textBaseline = 'middle';
-    ctx.fillText('> carte-memoire --profil █', 60, 64);
+    writeText(ctx, t, '> carte-memoire --profil █', 60, 64, 23, PHOSPHOR, { weight: 400, max: 540, title: true });
     ctx.restore();
   },
 };
@@ -933,6 +1005,7 @@ const terminal: CardTheme = {
 const blueprint: CardTheme = {
   id: 'plan',
   name: () => tr('Plan technique'),
+  paper: '#0d4aa8',
   titleFont: ORBITRON,
   colors: {
     brand: '#ffffff', label: '#bcd3ff', name: '#ffffff', muted: '#bcd3ff', stats: ['#ffffff', '#ffffff', '#ffffff', '#ffffff'],
@@ -998,45 +1071,83 @@ const blueprint: CardTheme = {
 export const CARD_THEMES: CardTheme[] = [classic, memoryCard, eightBit, lcd, arcade, synthwave, holo, prestige, cartridge, fanzine, vitrine, terminal, blueprint];
 
 // ------------------------------------------------------------------ textes
-// Écrit un texte au style du design : police du site ou pixels ; `y` = milieu de la ligne
-export function writeText(ctx: Ctx, theme: CardTheme, text: string, x: number, y: number, size: number, color: string | CanvasGradient, weight = 500, maxWidth = 1000, title = false): number {
-  if (theme.pixel) {
-    let scale = Math.max(2, Math.round(size / 8));
-    while (scale > 2 && pixelWidth(text, scale) > maxWidth) scale--;
-    let t = pixelText(text);
-    while (t.length > 1 && pixelWidth(t, scale) > maxWidth) t = t.slice(0, -1);
+// Textes qui n'ont pas tenu à leur place, même réduits (vérification des designs)
+export const cutTexts: string[] = [];
+function reportCut(theme: CardTheme, text: string) {
+  if (cutTexts.length < 500) cutTexts.push(`${theme.id} · ${theme.pixel ? 'pixel' : theme.titleFont ?? theme.font ?? 'appareil'} · ${text}`);
+}
+
+export interface TextOptions {
+  weight?: number;
+  max?: number; // largeur disponible
+  title?: boolean; // police des titres (pseudo, chiffres, logo)
+  min?: number; // réduction permise avant de couper le texte (0,75 : jusqu'aux trois quarts)
+}
+
+// Le texte tel qu'il s'écrit : en police pixel (si elle connaît toutes ses lettres), sinon
+// dans la police du design ; un texte sans lettres pixel passe en VT323
+function textTheme(theme: CardTheme, text: string): CardTheme {
+  return theme.pixel && !pixelSupports(text) ? { ...theme, pixel: false, font: VT323, titleFont: VT323, fontScale: 1.3 } : theme;
+}
+
+// Écrit un texte au style du design ; `y` = milieu de la ligne. `text` peut donner plusieurs
+// formes, de la plus longue à la plus courte : la première qui tient est écrite
+// (« exemplaires », puis « exempl. »). Un texte trop long se réduit, puis se termine par « … ».
+export function writeText(ctx: Ctx, theme: CardTheme, text: string | string[], x: number, y: number, size: number, color: string | CanvasGradient, o: TextOptions = {}): number {
+  const { weight = 500, max = 1000, title = false, min = 0.75 } = o;
+  const forms = Array.isArray(text) ? text : [text];
+  let t = textTheme(theme, forms.join(''));
+  // En pixels, la plus petite taille lisible est 2 : un texte plus long passe en VT323
+  if (t.pixel && !forms.some((form) => pixelWidth(form, 2) <= max)) t = { ...t, pixel: false, font: VT323, titleFont: VT323, fontScale: 1.3 };
+  if (t.pixel) {
+    const best = Math.max(2, Math.round(size / 8));
+    let chosen = forms[forms.length - 1];
+    let scale = 2;
+    search: for (const form of forms) {
+      for (let s = best; s >= 2; s--) {
+        if (pixelWidth(form, s) <= max) { chosen = form; scale = s; break search; }
+      }
+    }
+    const line = pixelText(chosen);
     const top = Math.round(y - 3.5 * scale);
     // L'ombre, un point en bas à droite
-    if (theme.textShadow) drawPixelText(ctx, t, x + Math.max(2, scale / 2), top + Math.max(2, scale / 2), scale, theme.textShadow);
-    drawPixelText(ctx, t, x, top, scale, typeof color === 'string' ? color : '#fff');
-    return pixelWidth(t, scale);
+    if (t.textShadow) drawPixelText(ctx, line, x + Math.max(2, scale / 2), top + Math.max(2, scale / 2), scale, t.textShadow);
+    drawPixelText(ctx, line, x, top, scale, color);
+    return pixelWidth(line, scale);
   }
-  const family = (title && theme.titleFont) || theme.font || FONT;
-  const base = size * (theme.fontScale ?? 1);
-  let fontSize = base;
-  ctx.font = `${weight} ${fontSize}px ${family}`;
-  while (fontSize > base * 0.75 && ctx.measureText(text).width > maxWidth) {
-    fontSize -= 1;
-    ctx.font = `${weight} ${fontSize}px ${family}`;
+  const family = (title && t.titleFont) || t.font || FONT;
+  const base = size * (t.fontScale ?? 1);
+  const setFont = (px: number) => { ctx.font = `${weight} ${px}px ${family}`; };
+  let chosen = forms[forms.length - 1];
+  let fontSize = Math.ceil(base * min);
+  search: for (const form of forms) {
+    for (let px = base; px >= base * min; px -= 1) {
+      setFont(px);
+      if (ctx.measureText(form).width <= max) { chosen = form; fontSize = px; break search; }
+    }
   }
+  setFont(fontSize);
   ctx.textBaseline = 'middle';
-  let t = text;
-  if (ctx.measureText(t).width > maxWidth) {
-    while (t.length > 1 && ctx.measureText(`${t}…`).width > maxWidth) t = t.slice(0, -1);
-    t = `${t}…`;
+  let line = chosen;
+  if (ctx.measureText(line).width > max) {
+    reportCut(t, chosen);
+    while (line.length > 1 && ctx.measureText(`${line}…`).width > max) line = line.slice(0, -1);
+    line = `${line.trimEnd()}…`;
   }
   ctx.save();
-  if (theme.textShadow && ctx.shadowBlur === 0) {
-    ctx.shadowColor = theme.textShadow; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+  if (t.textShadow && ctx.shadowBlur === 0) {
+    ctx.shadowColor = t.textShadow; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
   }
   ctx.fillStyle = color;
-  ctx.fillText(t, x, y);
+  ctx.fillText(line, x, y);
+  const width = ctx.measureText(line).width;
   ctx.restore();
-  return ctx.measureText(t).width;
+  return width;
 }
 
 export function textWidth(ctx: Ctx, theme: CardTheme, text: string, size: number, weight = 500, title = false): number {
-  if (theme.pixel) return pixelWidth(text, Math.max(2, Math.round(size / 8)));
-  ctx.font = `${weight} ${size * (theme.fontScale ?? 1)}px ${(title && theme.titleFont) || theme.font || FONT}`;
+  const t = textTheme(theme, text);
+  if (t.pixel) return pixelWidth(text, Math.max(2, Math.round(size / 8)));
+  ctx.font = `${weight} ${size * (t.fontScale ?? 1)}px ${(title && t.titleFont) || t.font || FONT}`;
   return ctx.measureText(text).width;
 }

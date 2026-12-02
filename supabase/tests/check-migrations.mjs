@@ -171,6 +171,18 @@ await egal('…et le retrouve', val(`select shelf_style->'PS2'->>'finish' as fin
 await egal('…mais ne change pas celui d\'un autre', lignes(en(MEMBRE, `update public.profile set shelf_style = '{}'::jsonb where id = $1 returning id`, [AUTRE])), []);
 await ko('étagères : autre chose qu\'un objet, refusé', en(MEMBRE, `update public.profile set shelf_style = '[1, 2]'::jsonb where id = $1`, [MEMBRE]), 'profile_shelf_style_check');
 await ko('étagères : un réglage démesuré, refusé', en(MEMBRE, `update public.profile set shelf_style = jsonb_build_object('x', repeat('a', 9000)) where id = $1`, [MEMBRE]), 'profile_shelf_style_check');
+const styleCarte = JSON.stringify({ v: 1, theme: 'synthwave', font: 'playfair', accent: 'or', covers: ['12', '57'] });
+await ok('carte de collection : le membre enregistre son style', en(MEMBRE, `update public.profile set card_style = $2::jsonb where id = $1`, [MEMBRE, styleCarte]));
+await egal('…collection privée : le design est gardé, pas les jaquettes (des jeux de sa collection)', val(`select card_style->>'theme' as design, card_style->>'font' as police, card_style ? 'covers' as jaquettes from public.profile where id = $1`, [MEMBRE]),
+  [{ design: 'synthwave', police: 'playfair', jaquettes: false }]);
+await ok('…collection rendue publique, le membre enregistre à nouveau', en(MEMBRE, `update public.profile set public_collection = true, card_style = $2::jsonb where id = $1`, [MEMBRE, styleCarte]));
+await egal('…les jaquettes sont gardées, et lisibles par les visiteurs', lignes(en(null, `select card_style->'covers' as jaquettes from public.profile where id = $1`, [MEMBRE])), [{ jaquettes: ['12', '57'] }]);
+await ok('…collection redevenue privée', en(MEMBRE, `update public.profile set public_collection = false where id = $1`, [MEMBRE]));
+await egal('…les jaquettes quittent le profil, le design reste', val(`select card_style ? 'covers' as jaquettes, card_style->>'theme' as design from public.profile where id = $1`, [MEMBRE]), [{ jaquettes: false, design: 'synthwave' }]);
+await egal('carte : un membre ne change pas celle d\'un autre', lignes(en(MEMBRE, `update public.profile set card_style = '{}'::jsonb where id = $1 returning id`, [AUTRE])), []);
+await ko('carte : autre chose qu\'un objet, refusé', en(MEMBRE, `update public.profile set card_style = '"synthwave"'::jsonb where id = $1`, [MEMBRE]), 'profile_card_style_check');
+await ko('carte : un style démesuré, refusé', en(MEMBRE, `update public.profile set card_style = jsonb_build_object('x', repeat('a', 2000)) where id = $1`, [MEMBRE]), 'profile_card_style_check');
+await ko('carte : un visiteur ne change rien', en(null, `update public.profile set card_style = '{}'::jsonb where id = $1`, [MEMBRE]), 'permission denied');
 await egal('collection privée : invisible pour les autres membres', lignes(en(AUTRE, `select count(*)::int as n from public.collection_item`)), [{ n: 0 }]);
 await egal('collection privée : invisible pour les visiteurs', lignes(en(null, `select count(*)::int as n from public.collection_item`)), [{ n: 0 }]);
 await ok('membre rend sa collection publique', en(MEMBRE, `update public.profile set public_collection = true where id = $1`, [MEMBRE]));

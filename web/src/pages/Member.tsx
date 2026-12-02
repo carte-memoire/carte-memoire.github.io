@@ -258,8 +258,8 @@ export function MemberPage() {
   }
 
   // La carte de collection à partager (ShareCard.tsx) : ses chiffres, ses consoles (les plus
-  // fournies d'abord), ses trophées et neuf jaquettes de jeux différents (au choix, pour le
-  // propriétaire de la page seulement, comme dans Ma collection)
+  // fournies d'abord), ses trophées et neuf jaquettes de jeux différents (celles qu'il a
+  // choisies ; seul le propriétaire de la page les change, comme dans Ma collection)
   const cardData = (): CardData => {
     const owned = items.filter((i) => i.status === 'owned');
     const byConsole = new Map<string, Set<number>>();
@@ -284,7 +284,7 @@ export function MemberPage() {
       trophiesTotal: trophies.length,
       consoles: [...byConsole].map(([code, games]) => ({ name: platformName(code), count: games.size })).sort((a, b) => b.count - a.count),
       covers: covers.slice(0, 9),
-      choices: me?.username === profile.username ? choices : undefined,
+      choices,
       url,
       memberSince: monthYear.format(new Date(`${profile.member_since}T00:00:00Z`)),
     };
@@ -304,7 +304,7 @@ export function MemberPage() {
         {profile.is_public && (
           <div className="actions">
             <button type="button" className="button button-primary" onClick={share}>{tr('Partager cette collection')}</button>
-            <ShareCardButton data={cardData} />
+            <ShareCardButton data={cardData} owner={me?.username === profile.username} />
           </div>
         )}
       </div>

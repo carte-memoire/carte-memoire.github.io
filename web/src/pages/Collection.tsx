@@ -566,7 +566,7 @@ export function Collection() {
         {/* Téléphone : « Ajouter un jeu » sur toute la largeur, les autres en barre d'outils */}
         <div className="actions collection-actions">
           <Link to="/trophees" className="button" title={tr('Tes trophées de collectionneur')}><TrophyIcon tier="gold" className="button-icon" />{tr(' Trophées')}</Link>
-          {owned.length > 0 && profile && <ShareCardButton data={cardData} label={tr('Ma carte')} />}
+          {owned.length > 0 && profile && <ShareCardButton data={cardData} label={tr('Ma carte')} owner />}
           <Link to="/catalogue" className="button" title={tr('Cocher dans le catalogue')}>
             <span className="label-long">{tr('Cocher dans le catalogue')}</span><span className="label-short">{tr('Catalogue')}</span>
           </Link>
