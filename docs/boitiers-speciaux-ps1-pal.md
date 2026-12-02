@@ -238,7 +238,23 @@ un vrai besoin des collectionneurs.
 
 ## Compilations (plusieurs jeux dans une boîte)
 
-**Décision de l'utilisateur (2026-12-02) : option 2, une version reliée à plusieurs jeux.** Pas encore codé.
+**Décision de l'utilisateur (2026-12-02) : option 2, une version reliée à plusieurs jeux.**
+
+**Modèle en place** (commit 8ec70b0, migration `20261128103100_compilations`, pas encore poussée) :
+- `public.release_game(release_id, game_id, position)` : tous les jeux de la compilation dans l'ordre de la boîte,
+  `release.game_id` compris (c'est le premier jeu, la version est rangée sous sa fiche). Liste vide pour une version
+  ordinaire ; sinon au moins deux jeux (contrainte vérifiée en fin de transaction). Clé primaire `(release_id, position)`
+  exprès : avec `(release_id, game_id)`, PostgREST y verrait une liaison plusieurs-à-plusieurs et toutes les lectures
+  `game → release` du site deviendraient ambiguës.
+- Type d'édition `compilation` (« 2 Jeux », Play 4 Fun…) ; un collector ou un pack avec accessoire qui contient plusieurs
+  jeux garde son type et a aussi une liste. `bundle` reste le pack avec accessoire (format libre, Multitap).
+- Catalogue, recherche, progression, séries, trophées, popularité, prix, échanges, profil public : une compilation compte
+  pour chacun de ses jeux. Fiche du jeu et « Ajouter à ma collection » : les compilations des autres jeux qui le contiennent
+  apparaissent, avec « Jeux de la compilation » (liens). Fusion : le jeu gardé remplace le doublon dans les listes ;
+  supprimer un jeu présent dans la compilation d'un autre est refusé.
+- Pas encore d'écran de modération pour créer ou modifier une compilation (par migration seulement).
+
+Données : migration des compilations PS1 PAL ci-dessous **à faire** (liste extraite, session proposée le 2026-12-02).
 
 Non ajoutées pour l'instant : le modèle actuel rattache une version à **un** jeu. Recensées dans [G] : la série « 2 jeux / 2 Games /
 2 Spiele / 2 Juegos / 2 Giochi » (≈ 50), Play 4 Fun, Velocity X3, Play Pack Volume 3, Help 2001, Help! Charity
