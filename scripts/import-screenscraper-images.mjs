@@ -477,8 +477,17 @@ try {
     }
     // En dernier recours (jeu sans code produit, ou codes inconnus) : recherche par nom, seulement
     // si UN seul jeu ScreenScraper porte exactement l'un de nos titres
-    if (found === null && titles.length) {
-      const list = await client.searchGames(siblings[0].game.title, SYSTEM);
+    // ScreenScraper refuse une recherche trop courte (« informations obligatoires manquantes »,
+    // ex. le jeu « X2 ») : pas de recherche sous 3 caractères, et ce refus compte comme sans résultat
+    const query = siblings[0].game.title.trim();
+    if (found === null && titles.length && query.length >= 3) {
+      let list;
+      try {
+        list = await client.searchGames(query, SYSTEM);
+      } catch (error) {
+        if (!/informations obligatoires manquantes/i.test(String(error?.message ?? error))) throw error;
+        list = [];
+      }
       if (list === undefined) found = undefined;
       else {
         const exact = new Map();
