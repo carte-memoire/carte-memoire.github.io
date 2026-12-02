@@ -1601,5 +1601,47 @@ await egal('…une fusion de studios garde les anciens noms de la fiche réunie'
 await egal('Link\'s Awakening a une adresse Game Boy', val(`select slug from public.game where wikidata_id = 'Q1060323'`), [{ slug: 'gb/the-legend-of-zelda-link-s-awakening' }]);
 await ko('…mais un membre ordinaire ne fusionne pas de studios', en(VENDEUR, `select public.merge_companies(1, 2)`), 'Seuls les modérateurs');
 
+console.log('\nCompilations : une version reliée à plusieurs jeux');
+{
+  const nouveau = async (title) => (await en(ADMIN, `insert into public.game (title) values ($1) returning id`, [title])).rows[0].id;
+  const version = async (game, title, extra = `'standard', null`) => (await en(ADMIN,
+    `insert into public.release (game_id, platform_id, local_title, zone, edition_type, edition_name) values ($1, $2, $3, 'PAL', ${extra}) returning id`,
+    [game, ps1, title])).rows[0].id;
+  const [ca, cb, cc] = [await nouveau('Compil Alpha'), await nouveau('Compil Beta'), await nouveau('Compil Gamma')];
+  await version(ca, 'Compil Alpha'); await version(cb, 'Compil Beta'); await version(cc, 'Compil Gamma');
+  const compil = await version(ca, '2 Jeux : Compil Alpha + Compil Beta', `'compilation', '2 Jeux'`);
+  await ko('un membre ne relie pas une version à un jeu', en(MEMBRE, `insert into public.release_game (release_id, game_id, position) values ($1, $2, 1), ($1, $3, 2)`, [compil, ca, cb]), 'row-level security');
+  await ko('une liste d\'un seul jeu est refusée', en(ADMIN, `insert into public.release_game (release_id, game_id, position) values ($1, $2, 1)`, [compil, ca]), 'au moins deux jeux');
+  await ko('…une liste sans le jeu de la version aussi', en(ADMIN, `insert into public.release_game (release_id, game_id, position) values ($1, $2, 1), ($1, $3, 2)`, [compil, cb, cc]), 'doit faire partie');
+  await ok('un modérateur relie la compilation à ses deux jeux', en(ADMIN, `insert into public.release_game (release_id, game_id, position) values ($1, $2, 1), ($1, $3, 2)`, [compil, ca, cb]));
+  await egal('les visiteurs lisent la liste', lignes(en(null, `select g.title from public.release_game rg join public.game g on g.id = rg.game_id where rg.release_id = $1 order by rg.position`, [compil])),
+    [{ title: 'Compil Alpha' }, { title: 'Compil Beta' }]);
+  await ko('un jeu n\'apparaît qu\'une fois dans la liste', en(ADMIN, `insert into public.release_game (release_id, game_id, position) values ($1, $2, 3)`, [compil, cb]), 'duplicate key');
+  await egal('le catalogue montre la compilation sur la fiche de Beta aussi', lignes(en(null, `select c.title, jsonb_array_length(c.releases) as n,
+      (select count(*) from jsonb_array_elements(c.releases) x where x ->> 'compilation_of' is not null)::int as compil
+      from public.catalog_games(platform_code => 'PS1', search => 'Compil') c order by c.title`)),
+    [{ title: 'Compil Alpha', n: 2, compil: 0 }, { title: 'Compil Beta', n: 2, compil: 1 }, { title: 'Compil Gamma', n: 1, compil: 0 }]);
+  await ok('un membre possède la compilation', en(AUTRE, `insert into public.collection_item (release_id) values ($1)`, [compil]));
+  await egal('…il possède donc les deux jeux, pas le troisième', lignes(en(AUTRE, `select title, owned from public.catalog_games(platform_code => 'PS1', search => 'Compil') order by title`)),
+    [{ title: 'Compil Alpha', owned: true }, { title: 'Compil Beta', owned: true }, { title: 'Compil Gamma', owned: false }]);
+  await egal('…et ses trophées comptent deux jeux pour un exemplaire', lignes(en(AUTRE, `select owned_games from public.trophy_stats()`)), [{ owned_games: 2 }]);
+  await egal('la popularité de Beta compte le membre de la compilation', lignes(en(null, `select owners from public.game_popularity($1) where release_id is null`, [cb])), [{ owners: 1 }]);
+  await egal('le code produit de la compilation mène aux deux jeux', db.query(`update public.release set product_code = 'SLES-99991' where id = $1`, [compil])
+    .then(() => lignes(en(null, `select title from public.search_games('SLES-99991') order by title`))), [{ title: 'Compil Alpha' }, { title: 'Compil Beta' }]);
+  await ko('supprimer Beta, qui est dans la compilation d\'Alpha : refusé', en(ADMIN, `select public.delete_game($1)`, [cb]), 'fait partie de la compilation');
+  await ok('fusionner Beta (doublon) dans Gamma…',en(ADMIN, `select public.merge_games($1, $2, true)`, [cc, cb]));
+  await egal('…Gamma remplace Beta dans la compilation', val(`select g.title from public.release_game rg join public.game g on g.id = rg.game_id where rg.release_id = $1 order by rg.position`, [compil]),
+    [{ title: 'Compil Alpha' }, { title: 'Compil Gamma' }]);
+  await ok('déplacer la compilation vers Gamma (déjà dans la liste)', en(ADMIN, `select public.move_release($1, $2)`, [compil, cc]));
+  await egal('…la liste ne change pas, la version est sur la fiche de Gamma', val(`select (select game_id from public.release where id = $1) = $2 as gamma,
+      (select array_agg(g.title order by rg.position) from public.release_game rg join public.game g on g.id = rg.game_id where rg.release_id = $1) as jeux`, [compil, cc]),
+    [{ gamma: true, jeux: ['Compil Alpha', 'Compil Gamma'] }]);
+  const cd = await nouveau('Compil Delta');
+  await version(cd, 'Compil Delta');
+  await ok('déplacer la compilation vers Delta (absent de la liste)', en(ADMIN, `select public.move_release($1, $2)`, [compil, cd]));
+  await egal('…Delta prend la place de Gamma', val(`select array_agg(g.title order by rg.position) as jeux from public.release_game rg join public.game g on g.id = rg.game_id where rg.release_id = $1`, [compil]),
+    [{ jeux: ['Compil Alpha', 'Compil Delta'] }]);
+}
+
 console.log(echecs ? `\n${echecs} test(s) en échec` : '\nTous les tests passent');
 process.exit(echecs ? 1 : 0);

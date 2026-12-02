@@ -6,10 +6,11 @@ import { errorMessage } from '../lib/errors';
 import { Dialog } from '../components/Dialog';
 import { GAME_FIELDS } from '../lib/queries';
 import {
-  boxRegionName, conditionLabel, countryName, editionClass, editionLabel, tradeStatusLabel, familyLabel, formatDate, languagesLong, languagesShort, pickSummary, languageRank, zoneLabel, zoneOrderFrom, genreName, genresBesideFamilies, regionName,
+  boxRegionName, conditionLabel, countryName, editionClass, editionLabel, gamePath, tradeStatusLabel, familyLabel, formatDate, languagesLong, languagesShort, pickSummary, languageRank, zoneLabel, zoneOrderFrom, genreName, genresBesideFamilies, regionName,
 } from '../lib/format';
 import { ALL_LANGUAGES, preferredZone, rememberedLanguage, rememberedPlatform } from '../lib/preferences';
 import { describeSpecs } from '../lib/specs';
+import { compilationLists, compilationsContaining, type CompilationGame } from '../lib/compilations';
 import type { Game, ItemCondition, ItemStatus, Release, TradeStatus } from '../lib/types';
 
 // Un exemplaire proposé par un membre (public.trade_offers : collections publiques)
@@ -85,6 +86,8 @@ export function GamePage() {
   // Mes exemplaires des versions de ce jeu (possédés ou recherchés)
   const [mine, setMine] = useState<{ id: number; release_id: number; status: ItemStatus }[]>([]);
   const [mineVersion, setMineVersion] = useState(0);
+  // Compilations parmi les versions : leurs jeux, dans l'ordre de la boîte
+  const [compilations, setCompilations] = useState<Map<number, CompilationGame[]>>(new Map());
   const [adding, setAdding] = useState<number | null>(null);
   // Version dont on propose la jaquette (fenêtre ouverte)
   // Version dont on propose la jaquette (recto) ou le verso
@@ -134,13 +137,16 @@ export function GamePage() {
     if (gameId === null || !Number.isInteger(gameId)) return setState('missing');
     // Passage rapide d'un jeu à l'autre : la réponse d'un jeu quitté est ignorée
     let active = true;
-    supabase.from('game').select(GAME_FIELDS).eq('id', gameId).maybeSingle().then(({ data, error }) => {
-      if (!active) return;
-      if (error) return loadFailed(gameId);
-      if (!data) return setState('missing');
-      setGame(data as unknown as Game);
-      setState('ok');
-    });
+    // Avec les compilations rangées sous un autre jeu qui contiennent celui-ci
+    Promise.all([supabase.from('game').select(GAME_FIELDS).eq('id', gameId).maybeSingle(), compilationsContaining(gameId)])
+      .then(([{ data, error }, others]) => {
+        if (!active) return;
+        if (error) return loadFailed(gameId);
+        if (!data) return setState('missing');
+        const loaded = data as unknown as Game;
+        setGame({ ...loaded, release: [...loaded.release, ...others] });
+        setState('ok');
+      });
     supabase.from('game').select('origin').eq('id', gameId).maybeSingle()
       .then(({ data }) => { if (active) setOrigin((data as { origin: string | null } | null)?.origin ?? null); });
     return () => { active = false; };
@@ -164,6 +170,12 @@ export function GamePage() {
       .then(({ data }) => { if (active) setMine((data as typeof mine | null) ?? []); });
     return () => { active = false; };
   }, [game, userId, mineVersion]);
+
+  useEffect(() => {
+    let active = true;
+    compilationLists(game?.release.map((r) => r.id) ?? []).then((lists) => { if (active) setCompilations(lists); });
+    return () => { active = false; };
+  }, [game]);
 
   // Codes-barres connus des versions (absents tant que la base n'est pas à jour : on s'en passe)
   useEffect(() => {
@@ -257,13 +269,14 @@ export function GamePage() {
   // Jaquette provisoire : empruntée à une version de la même console seulement (une boîte
   // PS1 n'aide pas à reconnaître la version PS2)
   const samePlatform = (r: Release) => releases.filter((x) => x.platform.id === r.platform.id);
-  const heroPool = byPlatform[0]?.releases ?? releases;
+  const ownReleases = releases.filter((r) => r.game_id === game.id);
+  const heroPool = (byPlatform[0]?.releases ?? releases).filter((r) => r.game_id === game.id);
   // Arrivée depuis le mur de l'accueil : la jaquette cliquée reste celle de la fiche
   // (une version qui n'a qu'un verso, une tranche ou un disque ne compte pas : il faut le recto)
   const hasFront = (r: Release) => r.image.some((i) => i.type === 'front');
   const heroRelease = (voyage ? releases.find((r) => r.id === voyage.releaseId && hasFront(r)) : undefined)
     ?? heroPool.find((r) => r.zone === myZone && hasFront(r)) ?? heroPool.find(hasFront)
-    ?? releases.find(hasFront);
+    ?? ownReleases.find(hasFront);
   const heroImages = heroRelease?.image ?? [];
   // Aucune version n'a sa jaquette : la seule version, on la propose tout de suite ; s'il y en
   // a plusieurs, on descend vers la liste, où chacune a son emplacement « Proposer ma photo »
@@ -534,6 +547,11 @@ export function GamePage() {
                     {wantedItem(r) && <span className={r.id === justWanted ? 'badge badge-trade just-added' : 'badge badge-trade'}>{tr('♥ Recherchée')}</span>}
                   </p>
                   <dl className="facts">
+                    {(compilations.get(r.id)?.length ?? 0) > 0 && (
+                      <><dt>{tr('Jeux de la compilation')}</dt><dd className="compilation-games">{compilations.get(r.id)!.map((g, i) => (
+                        <Fragment key={g.id}>{i > 0 && ' · '}{g.id === game.id ? <strong>{g.title}</strong> : <Link to={gamePath(g)}>{g.title}</Link>}</Fragment>
+                      ))}</dd></>
+                    )}
                     {r.product_code && (<><dt>{tr('Code produit')}</dt><dd className="code">{r.product_code}</dd></>)}
                     {r.release_region.length > 0 && (
                       <><dt>{tr('Sortie')}</dt><dd>{r.release_region.map((rr) => (rr.release_date ? tr('{0} : {1}', regionName(rr.region), formatDate(rr.release_date, rr.date_precision)) : tr('{0} (date inconnue)', regionName(rr.region)))).join(' · ')}</dd></>

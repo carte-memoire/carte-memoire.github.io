@@ -5,6 +5,7 @@ import { ACQUISITIONS, CONDITIONS, TRADE_STATUSES, zoneOrderFrom, EXTRAS, PLAY_S
 import { preferredZone } from '../lib/preferences';
 import { errorMessage } from '../lib/errors';
 import { RELEASE_FIELDS } from '../lib/queries';
+import { compilationsContaining } from '../lib/compilations';
 import { standInFor } from '../lib/images';
 import type { AcquisitionType, CollectionItem, ItemCondition, ItemStatus, Release, SearchResult, TradeStatus, Extra, PlayStatus } from '../lib/types';
 import { Dialog } from './Dialog';
@@ -74,11 +75,12 @@ export function AddToCollection({ open, onClose, onSaved, initialReleaseId, edit
 
   async function chooseGame(g: SearchResult) {
     setGame(g);
-    const { data, error } = await supabase.from('release').select(RELEASE_FIELDS).eq('game_id', g.id);
+    // Avec les compilations rangées sous un autre jeu qui contiennent celui-ci
+    const [{ data, error }, others] = await Promise.all([supabase.from('release').select(RELEASE_FIELDS).eq('game_id', g.id), compilationsContaining(g.id)]);
     if (error) return setError(errorMessage(error));
     // Console par console (PS1, puis PS2…), puis zone par zone, celle du visiteur d'abord
     const zoneRank = zoneOrderFrom(preferredZone());
-    const list = (data as unknown as Release[]).sort((a, b) => (a.platform.launch_date ?? '').localeCompare(b.platform.launch_date ?? '')
+    const list = [...(data as unknown as Release[]), ...others].sort((a, b) => (a.platform.launch_date ?? '').localeCompare(b.platform.launch_date ?? '')
       || zoneRank(a.zone) - zoneRank(b.zone) || a.id - b.id);
     setReleases(list);
     if (list.length === 1) {

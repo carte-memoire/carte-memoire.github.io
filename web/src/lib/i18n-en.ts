@@ -498,6 +498,8 @@ export const EN: Record<string, string> = {
   "Démo": "Demo",
   "Promo": "Promo",
   "Bundle": "Bundle",
+  "Compilation": "Compilation",
+  "Jeux de la compilation": "Games in this compilation",
   "Black Label": "Black Label",
   "Neuf sous blister": "New, sealed",
   "Blister d'origine, jamais ouvert": "Original seal, never opened",

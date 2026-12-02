@@ -1,7 +1,7 @@
 // Types des données lues dans Supabase (sous-ensemble des tables, côté affichage)
 
 export type Zone = 'NTSC-J' | 'NTSC-U' | 'PAL' | 'region_free';
-export type EditionType = 'standard' | 'reissue' | 'collector' | 'demo' | 'promo' | 'bundle';
+export type EditionType = 'standard' | 'reissue' | 'collector' | 'demo' | 'promo' | 'bundle' | 'compilation';
 export type DatePrecision = 'day' | 'month' | 'year';
 export type ItemStatus = 'owned' | 'wanted';
 export type ItemCondition = 'sealed' | 'resealed' | 'like_new' | 'very_good' | 'good' | 'fair' | 'poor';
@@ -238,6 +238,8 @@ export interface CatalogRelease {
   copies: number;
   owned_item: number | null;
   wanted_item: number | null;
+  // Compilation rangée sous un autre jeu (son id) qui contient celui-ci (migration 20261128103100)
+  compilation_of?: number | null;
 }
 
 // Une ligne du catalogue (fonction catalog_games) : un jeu et ses versions

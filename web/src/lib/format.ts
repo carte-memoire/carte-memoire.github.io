@@ -31,6 +31,7 @@ export const EDITION_TYPES: { value: EditionType; label: string }[] = [
   { value: 'demo', label: tr('Démo') },
   { value: 'promo', label: tr('Promo') },
   { value: 'bundle', label: tr('Bundle') },
+  { value: 'compilation', label: tr('Compilation') },
 ];
 
 // « Black Label » : nom donné par les collectionneurs à l'édition standard PS1 / PS2
