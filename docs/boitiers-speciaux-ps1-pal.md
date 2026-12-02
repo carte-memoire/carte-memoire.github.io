@@ -74,7 +74,7 @@ Parasite Eve II · R4: Ridge Racer Type 4 (+ démo « Hi-Spec ») · Resident Ev
 Resident Evil 2 · Rival Schools · Shadow Madness · Spyro the Dragon (+ démo, existe aussi sans) · Star Ocean: The
 Second Story (signalé, mais la grosse boîte serait américaine) · Street Fighter Collection · Strider 2 ·
 Syphon Filter 2 · Vandal Hearts II (+ démo de Suikoden II).
-Plus les compilations « 2 jeux / 2 Games / 2 Spiele / 2 Juegos / 2 Giochi » (liste de gunarf [G] p. 3) : 52 ajoutées
+Plus les compilations « 2 jeux / 2 Games / 2 Spiele / 2 Juegos / 2 Giochi » (liste de gunarf [G] p. 3) : 53 ajoutées
 le 2026-12-02 (voir « Compilations »).
 
 ## 2. Boîtier noir « petit format » (§1.3 de [G], [U1])
@@ -254,12 +254,14 @@ un vrai besoin des collectionneurs.
   supprimer un jeu présent dans la compilation d'un autre est refusé.
 - Pas encore d'écran de modération pour créer ou modifier une compilation (par migration seulement).
 
-**Données ajoutées** (commit ef654b4, migration `20261128103200_ps1_pal_compilations`, à pousser) : **69 compilations**
+**Données ajoutées** (commit ef654b4, migration `20261128103200_ps1_pal_compilations`, appliquée en ligne ; plus une
+dans `20261128103300`, voir plus bas) : **70 compilations**
 PS1 PAL, chacune une version PAL reliée à tous ses jeux (le jeu de la version en position 1), avec son pays, sans image
 ni code produit (les codes de disque cités par leZone pour Medal of Honor ou GTA ne sont pas sûrs) :
-- **52 « 2 … »** : 23 « 2 Games » (Royaume-Uni ; Shane Warne Cricket + Jonah Lomu Rugby rangé en Australie et
-  Nouvelle-Zélande, Shane Warne Cricket étant le titre australien de Brian Lara Cricket), 8 « 2 Jeux » (France),
-  16 « 2 Spiele » (Allemagne), 3 « 2 Juegos » (Espagne), 2 « 2 Giochi » (Italie) ;
+- **53 « 2 … »** : 24 « 2 Games » (Royaume-Uni, dont Who Wants to Be a Millionaire + 2nd Edition, ajouté par 103300 ;
+  Shane Warne Cricket + Jonah Lomu Rugby rangé en Australie et Nouvelle-Zélande, Shane Warne Cricket étant le titre
+  australien de Brian Lara Cricket), 8 « 2 Jeux » (France), 16 « 2 Spiele » (Allemagne), 3 « 2 Juegos » (Espagne),
+  2 « 2 Giochi » (Italie) ;
 - **compilations** : Play 4 Fun, Velocity X3, Play Pack Volume 3 (France), Help 2001, G-Police + Firebugs + Colony Wars,
   les trois packs Disney, Tomb Raider (Platinum) + Tomb Raider II, Tomb Raider (Platinum) + Tomb Raider II (Platinum),
   Metal Gear Solid + Special Missions, Golf Twin Pack et Racing Twin Pack (Australie) ;
@@ -277,10 +279,6 @@ Nombre de disques = somme de ceux des jeux (Driver 2 + Driver : 3 ; Syphon Filte
 G-Police + Firebugs + Colony Wars : 5). Langues laissées vides.
 
 **Non rattachés** :
-- 2 Games : Who Wants to Be a Millionaire + 2nd Edition : la 2nd Edition a deux fiches en base
-  (`ps1/who-wants-to-be-a-millionaire-2nd-edition`, qui mélange la 2nd Edition américaine de Jellyvision et la version
-  PAL SLES-03589, et `ps1/who-wants-to-be-a-millionaire-2nd-edition-europe`) : à fusionner d'abord. Le 2 Spiele
-  allemand est, lui, rattaché : « Wer wird Millionär 2. Edition » est sur la fiche « … (Europe) ».
 - Metal Gear Solid + Special Missions : [G] parle de deux packs différents et d'un collector en fourreau ; un seul est
   ajouté, on ne sait pas les distinguer.
 - Family Games Compendium (20 jeux, titres inconnus), Help! Charity Compilation (contenu inconnu) ; Capcom Generations,
@@ -288,11 +286,21 @@ G-Police + Firebugs + Colony Wars : 5). Langues laissées vides.
   et Kirikou + La Panthère rose (contestés par gunarf) ; « 2 jahre » (inexpliqué). Le « Tomb Raider 3 + 4 » du §6 est
   la paire « 2 … » déjà ajoutée.
 
-**Défauts de données vus en passant** (non corrigés ici) :
-- la fiche `ps1/wacky-races-bugs-bunny-taz-time-busters` est la compilation sous forme de jeu à part (une version sans
-  zone ni pays) : à reprendre dans le modèle des compilations puis supprimer ;
-- la fiche `ps1/tomb-raider` porte trois versions d'autres Tomb Raider : « La Revelation Finale » (FR, SLES-02239),
-  « Sur les Traces de Lara Croft » (FR, SLES-03333, Chronicles) et « Die Chronik » (DE, SLES-03334).
+**Fiches corrigées** (commit e9d47bb, migration `20261128103300_fix_ps1_compilation_fiches`, à pousser) :
+- la fiche `ps1/wacky-races-bugs-bunny-taz-time-busters` (la compilation rangée comme un jeu à part, élément Wikidata
+  Q51554906, une version vide) est fusionnée dans Wacky Races, qui porte les boîtes 2 Games et 2 Jeux ; son adresse
+  mène à Wacky Races. **À faire** : ajouter Q51554906 aux `wikidataExclude` de la PS1 dans `scripts/lib/consoles.mjs`,
+  sinon un nouvel import Wikidata recréerait la fiche (fichier en cours de modification par l'import Saturn, pas touché) ;
+- la fiche `ps1/tomb-raider` portait trois versions d'autres Tomb Raider : SLES-02239 (« La Revelation Finale », France)
+  rejoint The Last Revelation, SLES-03333 (« Sur les Traces de Lara Croft », France) et SLES-03334 (« Die Chronik »,
+  Allemagne) rejoignent Chronicles ;
+- Who Wants to Be a Millionaire 2nd Edition : la version PAL SLES-03589 (Hothouse Creations d'après PSX Data Center)
+  était sur la fiche du jeu américain de Jellyvision (SCUS-94567, un autre jeu) ; elle rejoint
+  `ps1/who-wants-to-be-a-millionaire-2nd-edition-europe` (jeu de Hothouse, avec la version européenne et l'allemande),
+  et le « (Europe) » du titre de la boîte européenne est retiré. Le 2 Games britannique est alors ajouté.
+  Restent sur cette fiche deux versions PAL anglaises qui sont peut-être la même boîte (SLES-03589 sans pays ; une
+  version « europe » datée du 29/09/2001 éditée par Eidos, sans code) : non fusionnées, les sources divergent sur
+  l'éditeur et la date.
 
 Modèles comparés avant la décision : (1) la compilation comme fiche de jeu à part, reliée à ses jeux (comme Wikidata et
 MobyGames) ; (2) une version reliée à plusieurs jeux, plus fidèle mais qui demandait de revoir les requêtes « versions
