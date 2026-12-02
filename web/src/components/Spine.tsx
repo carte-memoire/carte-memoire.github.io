@@ -9,7 +9,7 @@
 // Sans les logos de Sony (des marques) : la marque du haut est le nom court de la console.
 // Les dimensions suivent les boîtiers PAL (styles.css) : PS1 17 × 130 mm, PS2 14 × 190 mm.
 
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { isMultitapPack } from '../lib/cases';
 
 interface SpineRelease {
@@ -17,6 +17,7 @@ interface SpineRelease {
   product_code: string | null;
   edition_type: string;
   edition_name?: string | null;
+  zone?: string | null;
   platform: { short_name: string };
 }
 
@@ -34,8 +35,9 @@ function splitCode(code: string | null): [string, string] | null {
 
 // Caractères qui tiennent sur une ligne de titre à pleine taille (place entre la marque et
 // le code, capitales étroites) : au-delà, le titre est écrit plus petit, et sur deux lignes
-// quand il est très long, comme sur les vrais boîtiers ; jamais coupé
-const CAPACITY: Record<string, number> = { ps1: 18, ps2: 32, nes: 15, fds: 16, snes: 14, n64: 14, gb: 13, md: 20, gc: 26, dc: 17 };
+// quand il est très long, comme sur les vrais boîtiers ; jamais coupé (PS1 : tranche de
+// 15,4 mm pour 130 : la tranche de ScreenScraper et les faces du boîtier, CaseViewer.tsx)
+const CAPACITY: Record<string, number> = { ps1: 20, ps2: 32, nes: 15, fds: 16, snes: 14, n64: 14, gb: 13, md: 20, gc: 26, dc: 17 };
 
 // Tranches NES : comme sur les boîtes « black box », chaque jeu a son titre d'une couleur vive
 // (bleu, rose, cyan, jaune, rouge, violet, vert, orange), toujours la même pour un même titre ;
@@ -185,13 +187,27 @@ function useFittedTitle(title: string, start: number, startTwoLines: boolean) {
 // region : tranche d'un boîtier américain (us) ou japonais (jp), dans le boîtier 3D d'une
 // version de ces régions ; sans elle, la tranche européenne (l'étagère est toujours au format
 // européen). Une réédition américaine (Greatest Hits) a son bandeau rouge.
-export function SpineFace({ release, region }: { release: SpineRelease; region?: 'us' | 'jp' }) {
+// src : la vraie tranche de la version (scan ScreenScraper), qui remplace le dessin ; si elle ne
+// se charge pas, on revient au dessin
+export function SpineFace({ release, region, src }: { release: SpineRelease; region?: 'us' | 'jp'; src?: string | null }) {
   const kind = spineKind(release.platform.short_name) ?? 'ps1';
   const code = splitCode(release.product_code);
   const reissue = release.edition_type === 'reissue';
   const pack = isMultitapPack(release.platform.short_name, release.edition_type, release.edition_name);
   const { fit, twoLines } = titleFit(kind, release.local_title);
   const titleRef = useFittedTitle(release.local_title, fit, twoLines);
+  const [failed, setFailed] = useState<string | null>(null);
+  // L'épaisseur suit le scan : la largeur du scan à sa hauteur, plus les faces avant et arrière
+  // du boîtier de part et d'autre (--spine-wall ; styles.css pour l'étagère, CaseViewer.tsx pour le
+  // boîtier 3D). PS1 japonaise : l'obi en papier blanc couvre aussi l'épaisseur des faces
+  if (src && !pack && failed !== src) {
+    const obiPaper = kind === 'ps1' && release.zone === 'NTSC-J';
+    return (
+      <span className={`spine-face spine-${kind} has-image${obiPaper ? ' is-obi' : ''}${region ? ` spine-region-${region}` : ''}`} aria-hidden="true">
+        <img className="spine-image" src={src} alt="" draggable={false} loading="lazy" decoding="async" onError={() => setFailed(src)} />
+      </span>
+    );
+  }
   return (
     <span className={`spine-face spine-${kind}${release.platform.short_name === 'GBC' ? ' is-gbc' : ''}${release.platform.short_name === 'GBA' ? ' is-gba' : ''}${reissue ? ' is-reissue' : ''}${pack ? ' is-multitap' : ''}${region ? ` spine-region-${region}` : ''}`} aria-hidden="true"
       style={pack ? packSpine(release.local_title) : kind === 'gb' ? gbSpine(release.local_title) : kind === 'md' ? mdSpine(release.local_title) : kind === 'n64' ? n64Spine(release.local_title)

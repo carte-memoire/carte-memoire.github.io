@@ -1323,13 +1323,15 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .shelf-spine:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.shelf .spine-ps1 { --spine-w: 31px; height: 234px; }
+/* PS1 : 15,4 mm d'épaisseur pour 130 de haut : la tranche de ScreenScraper et les faces du
+   boîtier (CaseViewer.tsx) */
+.shelf .spine-ps1 { --spine-w: 28px; height: 234px; }
 .shelf .spine-ps2 { --spine-w: 25px; height: 342px; }
 /* Sur l'étagère, les bouts du boîtier en haut et en bas de chaque tranche, comme sur le
    boîtier 3D : l'acrylique transparent d'un jeu PS1, le plastique bleu d'un jeu PS2
    (européen : l'étagère est toujours au format européen) */
 .shelf .spine-face { border-radius: 2px; }
-.shelf .spine-ps1 { border-block: calc(var(--spine-w) * 0.13) solid rgba(226, 231, 243, 0.42); }
+.shelf .spine-ps1 { border-block: 4px solid rgba(226, 231, 243, 0.42); }
 .shelf .spine-ps2 { border-block: calc(var(--spine-w) * 0.12) solid #3f44c2; }
 .shelf .spine-nes { --spine-w: 43px; height: 320px; border-block: 2px solid #1d1d21; }
 .shelf .spine-fds { --spine-w: 17px; height: 176px; }
@@ -1348,7 +1350,8 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 .shelf .spine-ps1.is-multitap { --spine-w: 81px; height: 680px; border-block: 2px solid rgba(0, 0, 0, 0.4); }
 @media (max-width: 640px) {
   .shelf > li { padding-right: 4px; }
-  .shelf .spine-ps1 { --spine-w: 25px; height: 190px; }
+  .shelf .spine-ps1 { --spine-w: 22px; height: 190px; border-block-width: 3px; }
+  .shelf .spine-face:not(.spine-nes, .spine-snes, .spine-n64, .spine-gb, .is-multitap) { --spine-wall: 2.2px; }
   .shelf .spine-ps2 { --spine-w: 20px; height: 272px; }
   .shelf .spine-nes { --spine-w: 35px; height: 262px; }
   .shelf .spine-fds { --spine-w: 14px; height: 145px; }
@@ -1384,6 +1387,22 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 .spine-code { flex: none; padding-bottom: 5px; font-weight: 700; font-size: calc(var(--spine-w) * 0.27); line-height: 1.15; text-align: center; }
 /* Version sans code connu : la place reste vide, le titre ne la prend jamais */
 .spine-code.is-empty { visibility: hidden; }
+/* Vraie tranche (scan ScreenScraper, Spine.tsx) sur toute la hauteur, entre les faces avant et
+   arrière du boîtier (--spine-wall : 1,5 mm chacune ; rien pour une boîte en carton), en plastique
+   sombre, ou couvertes par l'obi en papier blanc (PS1 japonaise). Boîtier 3D : son épaisseur suit
+   le scan (CaseViewer.tsx). Étagère : la largeur du scan à sa hauteur (≈ 1/10,5 en attendant
+   qu'il soit chargé), plus les faces. Le relief des bords reste par-dessus. */
+.spine-face.has-image { background: linear-gradient(90deg, #232328, #0d0d10 35% 65%, #1c1c20); }
+.spine-face.has-image.is-obi { background: linear-gradient(90deg, #e2e1dc, #f4f3ef 35% 65%, #e6e5e0); }
+.spine-image { position: absolute; top: 0; bottom: 0; left: var(--spine-wall, 0px); right: var(--spine-wall, 0px); display: block; width: auto; height: 100%; object-fit: contain; pointer-events: none; }
+.shelf .spine-face { --spine-wall: 2.7px; }
+.shelf .spine-face.spine-nes, .shelf .spine-face.spine-snes, .shelf .spine-face.spine-n64, .shelf .spine-face.spine-gb, .shelf .spine-face.is-multitap { --spine-wall: 0px; }
+.shelf .spine-face.has-image { width: auto; padding-inline: var(--spine-wall); }
+.shelf .spine-face.has-image .spine-image { position: static; width: auto; height: 100%; aspect-ratio: auto 1 / 10.5; }
+.spine-face.has-image::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.14), inset -1px 0 0 rgba(0, 0, 0, 0.55);
+}
 /* PS1 (PAL), proportions relevées sur photos : en haut, la marque dans un carré arrondi
    (≈ 0,8 de la largeur) sur une zone de 1,6 largeur ; le titre blanc commence juste dessous,
    de haut en bas, à ≈ 60 % de la largeur ; le code en bas avec sa marge */
@@ -2171,6 +2190,9 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
   font: 800 calc(var(--case-h) * 0.05) / 1.1 system-ui, 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif;
 }
 .cv-obi-back { left: auto; right: 0; width: 15%; padding: 0; }
+/* Vrai obi sur la tranche (CaseViewer.tsx) : rabats blancs, l'étiquette « NTSC J » en noir pour
+   rester visible dessus */
+.has-real-obi .cv-obi-label { background: #17171b; color: #f4f4f2; }
 /* PS1 japonaise : boîtier de 142 × 130 mm pour un livret de 120 mm : la charnière nervurée plus
    large à gauche, une marge de plastique en haut et en bas */
 .cv-ps1-jp .cv-hinge { width: 9.5%; }

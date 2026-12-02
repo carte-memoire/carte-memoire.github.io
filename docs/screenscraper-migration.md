@@ -73,7 +73,7 @@ Rythme pour tous les lots : une requête à la fois, au plus une toutes les 1,2 
    **Garde-fou** : quand ScreenScraper contredit une société déjà en base (cas Spawn → Capcom), la valeur va dans une liste à relire au lieu d'écraser en silence. Genres : une table de correspondance « genre ScreenScraper → genre du site », pour ne pas casser la progression par famille de genres.
 2. **Le stockage** : votre choix entre R2 et Supabase Pro, puis la mise en place.
 3. **Images PS1** : recto, verso, tranche et CD de **chaque version**, dans sa région exacte (≈ 24 600 requêtes, 2 jours). WebP au format du site, puis remplacement des anciennes jaquettes. Les versions sans image ScreenScraper gardent la leur. Planche de relecture par échantillon pour repérer les boîtes reconstituées. Suppression des anciens fichiers par vous, avec une commande unique, comme pour la recompression d'octobre.
-4. **Boîtier 3D** : afficher le verso ScreenScraper dans le bon sens par rapport au recto (à vérifier aussi quand on retourne la boîte par le haut). En option, les vraies tranches sur l'étagère et sur le boîtier, à la place des tranches dessinées.
+4. **Boîtier 3D** : afficher le verso ScreenScraper dans le bon sens par rapport au recto (à vérifier aussi quand on retourne la boîte par le haut). Les vraies tranches sur l'étagère et sur le boîtier, à la place des tranches dessinées (fait : voir « Vraies tranches » plus bas).
 5. **Les autres consoles**, une par une, avec le même essai sur 10 jeux d'abord : PS2 (système 58), Dreamcast (23), puis Saturn (22), Nintendo 64 (14), GameCube (13), PS3 (59), PSP (61). Compter 1 à 3 jours de quota par console.
 
 ## Images PS1 : comment c'est fait (lot 3, décembre 2026)
@@ -104,6 +104,13 @@ Le site ne peut que **lire** dans R2 (les clés d'envoi ne quittent jamais `scri
 - Format du site : recto 480 × 672 WebP q72 + vignette 240 px ; verso, tranche et CD 1 000 px au plus, q80.
 - Reprise : `.r2-import/ps1/etat.json` + cache de ScreenScraper. Relancer la même commande reprend là où le quota du jour s'est arrêté. Les originaux PNG sont effacés une fois convertis (plus de 10 Go pour la console).
 - Fin : migration `…_screenscraper_images_ps1.sql`. Elle remplace, pour chaque version et chaque type importé, la ligne de la table `image`, avec un garde-fou (même version, même zone, même code produit). Elle écrit aussi la liste des anciens fichiers à supprimer après le db push : `node scripts/delete-replaced-images.mjs .r2-import/ps1/anciens-fichiers-supabase.txt --confirmer`.
+
+**Vraies tranches** (étagère et boîtier 3D, `web/src/components/Spine.tsx`) : quand la version a son image `spine`, elle remplace la tranche dessinée ; si elle ne se charge pas, on revient au dessin.
+
+- Les tranches ScreenScraper ont la même largeur dans toute une région : 65 × 680 px en Europe (12,4 mm pour un boîtier de 130 mm), 37 × 680 au Japon (l'obi, 7,1 mm), 7,5 mm pour 130 aux États-Unis.
+- L'épaisseur d'un boîtier en plastique = la largeur de sa tranche + ses faces avant et arrière, 1,5 mm chacune (`CASE_WALL_MM`, `CaseViewer.tsx`) ; rien ne s'ajoute pour une boîte en carton. Avec un scan, l'épaisseur suit exactement ses proportions ; sans scan, celle du format, alignée dessus : PS1 Europe 15,4 mm, États-Unis 10,2 mm, Japon 10,1 mm. Sur l'étagère, la tranche prend la largeur du scan à sa hauteur, plus les faces.
+- Japon : la vraie tranche est l'obi. Elle ne s'affiche que si l'exemplaire l'a encore (`has_spine_card`) ; ses rabats sur la face et le dos deviennent blancs, comme les obis PS1.
+- Page publique d'un membre : `public_collection` renvoie aussi `spine_path` et `back_path` (migration `20261128102900_public_collection_spines.sql`). Avant ce db push, la page garde les tranches dessinées.
 
 ## Questions ouvertes
 

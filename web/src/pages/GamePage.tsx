@@ -259,9 +259,11 @@ export function GamePage() {
   const samePlatform = (r: Release) => releases.filter((x) => x.platform.id === r.platform.id);
   const heroPool = byPlatform[0]?.releases ?? releases;
   // Arrivée depuis le mur de l'accueil : la jaquette cliquée reste celle de la fiche
-  const heroRelease = (voyage ? releases.find((r) => r.id === voyage.releaseId && r.image.length) : undefined)
-    ?? heroPool.find((r) => r.zone === myZone && r.image.length) ?? heroPool.find((r) => r.image.length)
-    ?? releases.find((r) => r.image.length);
+  // (une version qui n'a qu'un verso, une tranche ou un disque ne compte pas : il faut le recto)
+  const hasFront = (r: Release) => r.image.some((i) => i.type === 'front');
+  const heroRelease = (voyage ? releases.find((r) => r.id === voyage.releaseId && hasFront(r)) : undefined)
+    ?? heroPool.find((r) => r.zone === myZone && hasFront(r)) ?? heroPool.find(hasFront)
+    ?? releases.find(hasFront);
   const heroImages = heroRelease?.image ?? [];
   // Aucune version n'a sa jaquette : la seule version, on la propose tout de suite ; s'il y en
   // a plusieurs, on descend vers la liste, où chacune a son emplacement « Proposer ma photo »
@@ -288,8 +290,10 @@ export function GamePage() {
     const front = r.image.find((i) => i.type === 'front');
     if (!front || !spineKind(r.platform.short_name)) return undefined;
     const back = r.image.find((i) => i.type === 'back');
+    const spine = r.image.find((i) => i.type === 'spine');
     return (cover) => setViewing({
       from: cover.getBoundingClientRect(), fromCover: true, release: r, src: coverUrl(front.path), backSrc: back ? coverUrl(back.path) : null,
+      spineSrc: spine ? coverUrl(spine.path) : null,
       meta: [r.platform.name ?? r.platform.short_name, zoneLabel(r.zone), editionLabel(r)].filter(Boolean).join(' · '),
     });
   };

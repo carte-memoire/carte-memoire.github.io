@@ -65,6 +65,10 @@ interface PublicItem {
   item_id?: number;
   product_code?: string | null;
   shelf_position?: number | null;
+  // Vraie tranche et verso de la version, s'ils sont dans la base (pas avant la migration
+  // 20261128102900 : absents, on garde la tranche dessinée)
+  spine_path?: string | null;
+  back_path?: string | null;
 }
 
 type Tab = 'owned' | 'wanted' | 'offered';
@@ -226,6 +230,7 @@ export function MemberPage() {
   function renderSpine(i: PublicItem, meuble?: Meuble) {
     const name = platformName(i.platform);
     const release = { local_title: i.local_title, product_code: i.product_code ?? null, edition_type: i.edition_type, edition_name: i.edition_name, zone: i.zone, platform: { short_name: i.platform } };
+    const spineSrc = i.spine_path ? coverUrl(i.spine_path) : null;
     return (
       <li key={i.item_id ?? `${i.release_id}-${i.local_title}`}>
         <button type="button" className={i.status === 'wanted' ? 'shelf-spine is-wanted' : 'shelf-spine'} title={i.local_title}
@@ -235,6 +240,7 @@ export function MemberPage() {
             const complete = i.has_box && i.has_manual && i.has_media;
             const pull = () => setPulled({
               from, release, src: i.cover_path ? coverUrl(i.cover_path) : null,
+              backSrc: i.back_path ? coverUrl(i.back_path) : null, spineSrc, spineCard: i.has_spine_card,
               meta: [name, i.zone ?? '?', i.edition_type !== 'standard' || i.edition_name ? editionLabel({ ...i, platform: { short_name: i.platform } }) : null,
                 i.status === 'wanted' ? tr('Recherché') : complete ? tr('Complet') : null].filter(Boolean).join(' · '),
               gameHref: `${gamePath({ id: i.game_id, title: i.game_title, slug: i.game_slug })}?version=${i.release_id}`,
@@ -244,7 +250,8 @@ export function MemberPage() {
             if (document.documentElement.classList.contains('motion')) setTimeout(pull, 700);
             else pull();
           }}>
-          <SpineFace release={release} />
+          {/* La tranche d'une version japonaise est son obi : pas sur un exemplaire qui ne l'a plus */}
+          <SpineFace release={release} src={i.zone === 'NTSC-J' && i.has_spine_card === false ? null : spineSrc} />
         </button>
       </li>
     );

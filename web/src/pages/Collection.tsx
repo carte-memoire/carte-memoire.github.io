@@ -50,6 +50,10 @@ import { loadOrReload } from '../lib/reload';
 const CoverProposal = lazy(() => loadOrReload(() => import('../components/CoverProposal')).then((m) => ({ default: m.CoverProposal })));
 
 const hasOwnCover = (item: CollectionItem) => item.release.image.some((i) => i.type === 'front');
+// Verso et vraie tranche de la version, s'il y en a ; la tranche d'une version japonaise est son
+// obi, qu'on ne montre pas sur un exemplaire qui ne l'a plus (la tranche dessinée la remplace)
+const imageOf = (item: CollectionItem, type: 'back' | 'spine') => ((i) => (i ? coverUrl(i.path) : null))(item.release.image.find((im) => im.type === type));
+const spineOf = (item: CollectionItem) => (item.release.zone === 'NTSC-J' && item.has_spine_card === false ? null : imageOf(item, 'spine'));
 import { usePageTitle } from '../lib/title';
 
 // L'API renvoie au plus 1 000 lignes par requête : on lit la collection par paquets
@@ -516,7 +520,7 @@ export function Collection() {
             const from = event.currentTarget.getBoundingClientRect();
             const pull = () => setPulled({ item, view: {
               from, release: item.release, src: path ? coverUrl(path) : null,
-              backSrc: ((back) => (back ? coverUrl(back.path) : null))(item.release.image.find((i) => i.type === 'back')),
+              backSrc: imageOf(item, 'back'), spineSrc: imageOf(item, 'spine'),
               meta: [consoleName(code), zoneLabel(item.release.zone), notableEdition(item.release) ? editionLabel(item.release) : null, item.status === 'owned' ? contentText(item) : tr('Recherché')].filter(Boolean).join(' · '),
               gameHref: gamePath(item.release.game), spineCard: item.has_spine_card,
             } });
@@ -526,7 +530,7 @@ export function Collection() {
             if (document.documentElement.classList.contains('motion')) setTimeout(pull, VITRINE_OPENING);
             else pull();
           }}>
-          <SpineFace release={item.release} />
+          <SpineFace release={item.release} src={spineOf(item)} />
         </button>
       </li>
     );
@@ -845,7 +849,7 @@ export function Collection() {
       {/* La tranche en main pendant un glisser : elle suit le pointeur (useShelfDrag) */}
       {drag && createPortal(
         <div ref={ghost} className="shelf shelf-ghost" style={{ left: drag.left, top: drag.top, width: drag.width, height: drag.height }} aria-hidden="true">
-          {(() => { const item = items.find((i) => i.id === drag.id); return item && <SpineFace release={item.release} />; })()}
+          {(() => { const item = items.find((i) => i.id === drag.id); return item && <SpineFace release={item.release} src={spineOf(item)} />; })()}
         </div>,
         document.body,
       )}

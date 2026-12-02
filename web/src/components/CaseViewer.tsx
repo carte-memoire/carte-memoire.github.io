@@ -1,4 +1,4 @@
-import { useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { obiColors, SpineFace, spineKind } from './Spine';
 import { CameraIcon } from './Cover';
@@ -14,11 +14,17 @@ import { tr } from '../lib/i18n';
 // moulé ; Amérique du Nord : boîtier CD plat, charnière noire à alvéoles ; Japon : boîtier
 // presque aussi épais que l'européen, charnière à nervures verticales, et la bande cartonnée (obi).
 const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
-  // Mesures relevées sur un boîtier PAL : 143 × 130 × 17 mm
-  'ps1-pal': { w: 143, h: 130, d: 17 },
-  // Amérique du Nord : boîtier CD d'un disque, 142 × 125 × 10 mm ; Japon : 142 × 130 × 16 mm
-  'ps1-us': { w: 142, h: 125, d: 10 },
-  'ps1-jp': { w: 142, h: 130, d: 16 },
+  // Face mesurée sur un boîtier PAL : 143 × 130 mm. Épaisseur des PS1 : la largeur des tranches de
+  // ScreenScraper (toutes la même dans une région : 65 × 680 px en Europe, soit 12,4 mm pour
+  // 130 mm ; 37 × 680 au Japon, l'obi, 7,1 mm ; 7,5 mm pour 130 aux États-Unis), plus l'épaisseur
+  // des faces avant et arrière (CASE_WALL_MM), pour que les boîtiers sans scan aient la même que
+  // les autres. Un boîtier dont la tranche est scannée prend exactement la largeur de son scan,
+  // plus ses faces.
+  'ps1-pal': { w: 143, h: 130, d: 15.4 },
+  // Amérique du Nord : boîtier CD d'un disque, 142 × 125 mm (≈ 10 mm d'épaisseur, comme un
+  // boîtier CD ordinaire) ; Japon : 142 × 130 mm
+  'ps1-us': { w: 142, h: 125, d: 10.2 },
+  'ps1-jp': { w: 142, h: 130, d: 10.1 },
   // PS2 : boîtier DVD (135 × 190 × 14 mm) dans toutes les régions ; seuls la matière et la
   // tranche changent : bleu translucide en Europe, noir en Amérique du Nord et au Japon
   ps2: { w: 135, h: 190, d: 14 },
@@ -68,6 +74,12 @@ const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   'dc-jp': { w: 142, h: 125, d: 10 },
 };
 
+// Boîtier en plastique : sa tranche imprimée (le scan) est un peu moins large que le boîtier,
+// qui a en plus l'épaisseur de sa face avant et de sa face arrière, 1,5 mm chacune (dans tous les
+// boîtiers). Boîte en carton : son côté est la tranche elle-même, rien ne s'ajoute.
+const CASE_WALL_MM = 1.5;
+const CARDBOARD = new Set(['nes', 'nes-jp', 'snes', 'snes-jp', 'gb', 'gb-jp', 'gba-jp', 'n64', 'n64-jp', 'ps1-multitap', 'gc-jp']);
+
 // Dreamcast (provisoire) : l'aspect des boîtiers CD de la PS1, épais en Europe, fin ailleurs
 const DC_LOOK: Record<string, string> = { dc: 'cv-ps1 cv-ps1-pal', 'dc-us': 'cv-ps1 cv-ps1-us', 'dc-jp': 'cv-ps1 cv-ps1-us' };
 
@@ -92,6 +104,8 @@ export interface Pulled {
   src: string | null;
   // Le verso de la version, s'il est dans la base : il s'affiche au dos du boîtier
   backSrc?: string | null;
+  // La vraie tranche de la version (scan), s'il y en a une : elle remplace la tranche dessinée
+  spineSrc?: string | null;
   meta: string;
   // Lien vers la fiche (absent quand on y est déjà)
   gameHref?: string;
@@ -139,6 +153,24 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // PS1 japonaise : la bande cartonnée (obi) glissée sur la tranche, avec ses rabats sur la face et
   // le dos (sauf si l'exemplaire ne l'a plus)
   const obi = format === 'ps1-jp' && pulled.spineCard !== false;
+  // Vraie tranche : celle d'une version japonaise est l'obi, qu'on ne montre pas sur un
+  // exemplaire qui ne l'a plus (la tranche dessinée, sans obi, la remplace)
+  const spineSrc = pack || (format === 'ps1-jp' && !obi) ? null : pulled.spineSrc;
+  // Proportions de la vraie tranche (largeur / hauteur) : l'épaisseur du boîtier les suit, pour que
+  // le scan couvre la tranche exactement. Lues sur la tranche de l'étagère d'où sort le boîtier
+  // (déjà chargée), sinon en chargeant le scan ; en attendant, l'épaisseur habituelle
+  const [spineRatio, setSpineRatio] = useState<number | null>(() => {
+    const img = pulled.source?.querySelector<HTMLImageElement>('.spine-image');
+    return spineSrc && img?.complete && img.naturalHeight ? img.naturalWidth / img.naturalHeight : null;
+  });
+  useEffect(() => {
+    if (!spineSrc || spineRatio) return;
+    let active = true;
+    const img = new Image();
+    img.src = spineSrc;
+    img.decode().then(() => { if (active && img.naturalHeight) setSpineRatio(img.naturalWidth / img.naturalHeight); }, () => undefined);
+    return () => { active = false; };
+  }, [spineSrc, spineRatio]);
   // Boîte Super Famicom dont l'illustration est imprimée de côté (Square : Final Fantasy VI,
   // Chrono Trigger…) : la jaquette, plus large que haute, est tournée d'un quart de tour
   const [sideways, setSideways] = useState(false);
@@ -147,7 +179,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // marge : sur téléphone, le boîtier PS1 européen (plus large que haut) débordait
   const height = Math.min(window.innerHeight * 0.5, 400, (window.innerWidth - 56) * mm.h / mm.w);
   const k = height / mm.h;
-  const [w, h, d] = [mm.w * k, height, mm.d * k];
+  const [w, h] = [mm.w * k, height];
   // PS1 Europe, d'après photos : coins arrondis (≈ 2 mm). Les tranches et les bords du dessus et
   // du dessous s'arrêtent avant le coin, que des facettes arrondissent : l'acrylique du dessus
   // s'enroule jusqu'à la tranche, sans angle vif ni trou au sommet
@@ -157,6 +189,11 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // en est le prolongement exact, pas plus épais
   const round = format === 'ps1-pal' ? h * 0.016 : kind === 'ps2' ? h * 0.008 : 0;
   const facet = 2 * round * Math.sin(Math.PI / 8) * 1.06;
+  // Épaisseur : la largeur de la vraie tranche sur toute sa hauteur, plus les deux faces (bornée,
+  // au cas où un scan serait mal recadré), sinon celle du format. La tranche scannée est posée
+  // entre les deux faces (--spine-wall, Spine.tsx)
+  const wall = CARDBOARD.has(format) ? 0 : CASE_WALL_MM * k;
+  const d = spineSrc && spineRatio ? Math.min(Math.max((h - 2 * round) * spineRatio + 2 * wall, mm.d * k * 0.5), mm.d * k * 1.6) : mm.d * k;
 
   // Trajet entre la tranche sur l'étagère et le centre de la scène
   function keyframes(): Keyframe[] {
@@ -298,7 +335,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   const face = (style: CSSProperties) => ({ ...style, position: 'absolute' } as CSSProperties);
   const title = pulled.release.local_title;
   return (
-    <dialog ref={dialog} className={`case-viewer cv-${pack ? 'pack' : kind} cv-${format}${DC_LOOK[format] ? ` ${DC_LOOK[format]}` : ''}${region ? ` cv-region-${region}` : ''}${obi ? ' has-obi' : ''}`} aria-label={title}
+    <dialog ref={dialog} className={`case-viewer cv-${pack ? 'pack' : kind} cv-${format}${DC_LOOK[format] ? ` ${DC_LOOK[format]}` : ''}${region ? ` cv-region-${region}` : ''}${obi ? ' has-obi' : ''}${obi && spineSrc ? ' has-real-obi' : ''}`} aria-label={title}
       onCancel={(event) => { event.preventDefault(); close(); }} onKeyDown={keyTurn}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div className="cv-stage" onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
@@ -307,7 +344,9 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
         <div ref={box} className="cv-box" onPointerDown={grab} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={letGo}
           onDragStart={(event) => event.preventDefault()} style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, ['--case-h' as string]: `${h}px`, ['--round' as string]: `${round}px`,
             ...(pack && pulled.src ? { ['--pack-art' as string]: `url("${pulled.src}")` } : {}),
-            ...(format === 'ps1-jp' ? obiColors(pulled.release.local_title) : {}) } as CSSProperties}>
+            // Vrai obi sur la tranche (scan) : ses rabats blancs, comme les obis PS1, plutôt que les
+            // couleurs inventées de l'obi dessiné
+            ...(format === 'ps1-jp' ? (obi && spineSrc ? { ['--obi-back' as string]: '#f3f2ee', ['--obi-text' as string]: '#17171b' } : obiColors(pulled.release.local_title)) : {}) } as CSSProperties}>
           <div ref={turn} className="cv-turn">
             {/* Face : la jaquette sous le plastique (couvercle transparent du boîtier CD,
                 pochette du boîtier DVD), avec ce qu'on voit autour d'elle */}
@@ -352,14 +391,15 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
               {obi && <span className="cv-obi cv-obi-back" />}
               <span className="cv-gloss" />
             </div>
-            <div className="cv-face cv-spine" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(-90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px` })}>
-              <SpineFace release={pulled.release} region={region} />
+            <div className="cv-face cv-spine" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(-90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${wall}px` })}>
+              <SpineFace release={pulled.release} region={region} src={spineSrc} />
               <span className="cv-gloss" />
             </div>
             {/* Côté ouverture : la seconde tranche du verso (boîtier CD), le plastique lisse et sa rainure (DVD) */}
-            <div className="cv-face cv-side" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px` })}>
+            <div className="cv-face cv-side" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${wall}px` })}>
               {/* Boîte en carton : le titre aussi sur l'autre tranche */}
-              {(kind === 'ps1' || kind === 'dc' || kind === 'nes' || kind === 'snes' || kind === 'n64' || kind === 'gb') && <SpineFace release={pulled.release} region={region} />}
+              {/* (Japon : la vraie tranche est celle de l'obi, qui n'entoure que le côté charnière) */}
+              {(kind === 'ps1' || kind === 'dc' || kind === 'nes' || kind === 'snes' || kind === 'n64' || kind === 'gb') && <SpineFace release={pulled.release} region={region} src={format === 'ps1-jp' ? null : spineSrc} />}
               {/* PS2 : la rainure où l'on glisse les doigts pour ouvrir le boîtier */}
               {kind === 'ps2' && <span className="cv-notch" />}
               <span className="cv-gloss" />
