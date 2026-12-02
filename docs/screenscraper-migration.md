@@ -78,7 +78,7 @@ Rythme pour tous les lots : une requête à la fois, au plus une toutes les 1,2 
 
 ## Questions ouvertes
 
-- **Stockage** : l'utilisateur penche pour **Cloudflare R2**, puisqu'il est gratuit (à confirmer au moment du lot 2 ; Supabase Pro reste la solution de repli).
+- **Stockage** : **Cloudflare R2 retenu** (2026-12-02). Seau `carte-memoire-images` (Europe de l'Ouest) créé par l'utilisateur, clés dans `.env.r2` ; envoi, lecture publique (r2.dev, pour les essais) et suppression vérifiés avec `node scripts/r2-verifier.mjs`. Avant la mise en ligne : un sous-domaine à nous (`images.carte-memoire.app`), ce qui demande que le domaine soit géré par Cloudflare.
 - **Images envoyées par les membres** (photos de leurs propres boîtes, versos proposés) : les remplacer aussi, ou les garder quand elles existent ?
 - **Sociétés contradictoires** : relecture d'une liste (proposé), ou ScreenScraper gagne toujours malgré ses erreurs ?
 
