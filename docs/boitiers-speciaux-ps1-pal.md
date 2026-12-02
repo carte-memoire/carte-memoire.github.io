@@ -74,8 +74,8 @@ Parasite Eve II · R4: Ridge Racer Type 4 (+ démo « Hi-Spec ») · Resident Ev
 Resident Evil 2 · Rival Schools · Shadow Madness · Spyro the Dragon (+ démo, existe aussi sans) · Star Ocean: The
 Second Story (signalé, mais la grosse boîte serait américaine) · Street Fighter Collection · Strider 2 ·
 Syphon Filter 2 · Vandal Hearts II (+ démo de Suikoden II).
-Plus les compilations « 2 jeux / 2 Games / 2 Spiele / 2 Juegos / 2 Giochi » (≈ 50 couples, liste de gunarf
-[G] p. 3), hors modèle pour l'instant (voir « Compilations »).
+Plus les compilations « 2 jeux / 2 Games / 2 Spiele / 2 Juegos / 2 Giochi » (liste de gunarf [G] p. 3) : 52 ajoutées
+le 2026-12-02 (voir « Compilations »).
 
 ## 2. Boîtier noir « petit format » (§1.3 de [G], [U1])
 
@@ -240,7 +240,7 @@ un vrai besoin des collectionneurs.
 
 **Décision de l'utilisateur (2026-12-02) : option 2, une version reliée à plusieurs jeux.**
 
-**Modèle en place** (commit 8ec70b0, migration `20261128103100_compilations`, pas encore poussée) :
+**Modèle en place** (commit 8ec70b0, migration `20261128103100_compilations`, appliquée en ligne) :
 - `public.release_game(release_id, game_id, position)` : tous les jeux de la compilation dans l'ordre de la boîte,
   `release.game_id` compris (c'est le premier jeu, la version est rangée sous sa fiche). Liste vide pour une version
   ordinaire ; sinon au moins deux jeux (contrainte vérifiée en fin de transaction). Clé primaire `(release_id, position)`
@@ -254,20 +254,46 @@ un vrai besoin des collectionneurs.
   supprimer un jeu présent dans la compilation d'un autre est refusé.
 - Pas encore d'écran de modération pour créer ou modifier une compilation (par migration seulement).
 
-Données : migration des compilations PS1 PAL ci-dessous **à faire** (liste extraite, session proposée le 2026-12-02).
+**Données ajoutées** (commit ef654b4, migration `20261128103200_ps1_pal_compilations`, à pousser) : **69 compilations**
+PS1 PAL, chacune une version PAL reliée à tous ses jeux (le jeu de la version en position 1), avec son pays, sans image
+ni code produit (les codes de disque cités par leZone pour Medal of Honor ou GTA ne sont pas sûrs) :
+- **52 « 2 … »** : 23 « 2 Games » (Royaume-Uni ; Shane Warne Cricket + Jonah Lomu Rugby rangé en Australie et
+  Nouvelle-Zélande, Shane Warne Cricket étant le titre australien de Brian Lara Cricket), 8 « 2 Jeux » (France),
+  16 « 2 Spiele » (Allemagne), 3 « 2 Juegos » (Espagne), 2 « 2 Giochi » (Italie) ;
+- **compilations** : Play 4 Fun, Velocity X3, Play Pack Volume 3 (France), Help 2001, G-Police + Firebugs + Colony Wars,
+  les trois packs Disney, Tomb Raider (Platinum) + Tomb Raider II, Tomb Raider (Platinum) + Tomb Raider II (Platinum),
+  Metal Gear Solid + Special Missions, Golf Twin Pack et Racing Twin Pack (Australie) ;
+- **bundle** : Wargames Pack (avec des maquettes Heller), Dragon Ball Z Ultimate Battle 22 + Dragon Ball GT Final Bout
+  (avec un distributeur de cartes Cardass) ;
+- **collector** : GTA + GTA London 1969 + GTA 2, Tomb Raider Collectors Edition (Australie / Nouvelle-Zélande).
 
-Non ajoutées pour l'instant : le modèle actuel rattache une version à **un** jeu. Recensées dans [G] : la série « 2 jeux / 2 Games /
-2 Spiele / 2 Juegos / 2 Giochi » (≈ 50), Play 4 Fun, Velocity X3, Play Pack Volume 3, Help 2001, Help! Charity
-Compilation, Family Games Compendium, trois packs Disney, G-Police + Firebug + Colony Wars, Wargames Pack,
-Tomb Raider + Tomb Raider 2 (deux versions), Tomb Raider 3 + 4, Metal Gear Solid + Special Missions (deux packs),
-GTA collector (GTA + London + GTA 2), Dragon Ball Z Ultimate Battle 22 + Final Bout (pack avec distributeur de
-cartes), et deux packs australiens (Golf Twin Pack, Racing Twin Pack) et le Tomb Raider Collectors Edition
-(Australie / Nouvelle-Zélande). Deux modèles possibles :
+Titres traduits rattachés à la fiche du jeu : Frontschweine = Hogs of War, Cold Blood = In Cold Blood, Les Fous du Volant
+= Wacky Races, Soul Blade = Soul Edge, Bust-A-Move = Puzzle Bobble, Need for Speed Porsche 2000 = Porsche Unleashed,
+Donald Duck Quack Attack = Goin' Quackers, Mickey's Wild Adventure = Mickey Mania, Le Monde des Bleus 2 = This is
+Football 2, Final Bout = Dragon Ball GT: Final Bout. Packs Disney : « Mulan » = Disney's Story Studio - Mulan (l'autre
+fiche, Legend of Mulan, est un jeu Phoenix Games sans lien avec Disney), « The Jungle Book » = The Jungle Book Groove
+Party (seul jeu du Livre de la jungle sur PlayStation ; Mowgli's Wild Adventure n'est sorti que sur Game Boy Color).
+Nombre de disques = somme de ceux des jeux (Driver 2 + Driver : 3 ; Syphon Filter 2 + Cold Blood : 4 ;
+G-Police + Firebugs + Colony Wars : 5). Langues laissées vides.
 
-1. **la compilation est un jeu à part entière** (une fiche « 2 Jeux : Medal of Honor + Medal of Honor Underground »,
-   reliée aux jeux qu'elle contient par une table `game_compilation(compilation_id, game_id, position)`) : rien
-   à changer à `release`, la collection et les images marchent telles quelles ; c'est ce que font Wikidata et
-   MobyGames ;
-2. **une version reliée à plusieurs jeux** (table `release_game(release_id, game_id)` en plus de `release.game_id`) :
-   plus fidèle, mais toutes les requêtes « versions d'un jeu », la carte de collection et les statistiques doivent
-   être revues.
+**Non rattachés** :
+- 2 Games : Who Wants to Be a Millionaire + 2nd Edition : la 2nd Edition a deux fiches en base
+  (`ps1/who-wants-to-be-a-millionaire-2nd-edition`, qui mélange la 2nd Edition américaine de Jellyvision et la version
+  PAL SLES-03589, et `ps1/who-wants-to-be-a-millionaire-2nd-edition-europe`) : à fusionner d'abord. Le 2 Spiele
+  allemand est, lui, rattaché : « Wer wird Millionär 2. Edition » est sur la fiche « … (Europe) ».
+- Metal Gear Solid + Special Missions : [G] parle de deux packs différents et d'un collector en fourreau ; un seul est
+  ajouté, on ne sait pas les distinguer.
+- Family Games Compendium (20 jeux, titres inconnus), Help! Charity Compilation (contenu inconnu) ; Capcom Generations,
+  Final Fantasy Anthology / Origins, Street Fighter Collection (déjà des fiches de jeu) ; Tomb Raider III + Soul Reaver
+  et Kirikou + La Panthère rose (contestés par gunarf) ; « 2 jahre » (inexpliqué). Le « Tomb Raider 3 + 4 » du §6 est
+  la paire « 2 … » déjà ajoutée.
+
+**Défauts de données vus en passant** (non corrigés ici) :
+- la fiche `ps1/wacky-races-bugs-bunny-taz-time-busters` est la compilation sous forme de jeu à part (une version sans
+  zone ni pays) : à reprendre dans le modèle des compilations puis supprimer ;
+- la fiche `ps1/tomb-raider` porte trois versions d'autres Tomb Raider : « La Revelation Finale » (FR, SLES-02239),
+  « Sur les Traces de Lara Croft » (FR, SLES-03333, Chronicles) et « Die Chronik » (DE, SLES-03334).
+
+Modèles comparés avant la décision : (1) la compilation comme fiche de jeu à part, reliée à ses jeux (comme Wikidata et
+MobyGames) ; (2) une version reliée à plusieurs jeux, plus fidèle mais qui demandait de revoir les requêtes « versions
+d'un jeu », la carte de collection et les statistiques. L'option 2 a été retenue.
