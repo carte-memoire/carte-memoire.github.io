@@ -28,3 +28,5 @@ exports/
 .covers-recompress/
 # Cache des réponses et des images de l'API ScreenScraper
 .screenscraper-cache/
+# Images ScreenScraper converties avant envoi dans Cloudflare R2, état de l'import
+.r2-import/

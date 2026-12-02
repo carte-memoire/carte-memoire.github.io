@@ -39,6 +39,8 @@ function setting(name) {
 }
 const SUPABASE_URL = setting('VITE_SUPABASE_URL').replace(/\/+$/, '');
 const KEY = setting('VITE_SUPABASE_PUBLISHABLE_KEY');
+// Images importées de ScreenScraper, rangées dans Cloudflare R2 (même règle que src/lib/imagePaths.ts)
+const IMAGES_URL = (setting('VITE_IMAGES_URL') || 'https://images.carte-memoire.app').replace(/\/+$/, '');
 const SITE = (process.env.SITE_URL || 'https://carte-memoire.app').trim().replace(/\/+$/, '');
 if (!SUPABASE_URL || !KEY) throw new Error('VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY sont nécessaires');
 if (!existsSync(join(dist, 'index.html'))) throw new Error('Lance d\'abord « npm run build » : dist/index.html est introuvable');
@@ -61,7 +63,11 @@ const languageNamesEn = new Intl.DisplayNames(['en'], { type: 'language' });
 const languageNameEn = (code) => { try { return languageNamesEn.of(code) ?? code; } catch { return code; } };
 // Adresse d'une page dans une langue : /jeu/x en français, /en/jeu/x en anglais (accueil : /en/)
 const inLang = (lang, path) => (lang === 'en' ? `/en${path}` : path);
-const coverUrl = (path) => `${SUPABASE_URL}/storage/v1/object/public/covers/${path.split('/').map(encodeURIComponent).join('/')}`;
+const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/');
+// « r2/… » : Cloudflare R2 (clé = chemin sans « r2/ ») ; sinon le stockage Supabase
+const coverUrl = (path) => (path.startsWith('r2/')
+  ? `${IMAGES_URL}/${encodePath(path.slice(3))}`
+  : `${SUPABASE_URL}/storage/v1/object/public/covers/${encodePath(path)}`);
 
 const escape = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Coupé proprement (sur un mot) pour une description de 155 caractères environ

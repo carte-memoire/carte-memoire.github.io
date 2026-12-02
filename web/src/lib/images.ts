@@ -1,4 +1,5 @@
-import { supabase, thumbPath } from './supabase';
+import { coverUrl, supabase, thumbPath } from './supabase';
+import { isR2Path, supabaseFiles } from './imagePaths';
 import type { EditionType, ImageType, ReleaseImage, Zone } from './types';
 import { LANGUAGES, countryName } from './format';
 import { tr } from './i18n';
@@ -116,9 +117,27 @@ export async function uploadThumb(path: string, image: Blob): Promise<void> {
   } catch { /* pas de vignette : la grande image s'affiche */ }
 }
 
-// Les fichiers à retirer du stockage pour des jaquettes : elles et leurs vignettes
-export function withThumbs(paths: string[]): string[] {
-  return paths.flatMap((p) => [p, thumbPath(p)]);
+// Le fichier d'une image tel qu'il est rangé (WebP) : dans R2, par son adresse publique (le
+// seau autorise la lecture depuis le site : règle CORS) ; dans Supabase, par son API
+export async function downloadCoverFile(path: string): Promise<Blob> {
+  if (isR2Path(path)) {
+    const res = await fetch(coverUrl(path));
+    if (!res.ok) throw new Error(tr('Téléchargement impossible.'));
+    return res.blob();
+  }
+  const { data, error } = await supabase.storage.from('covers').download(path);
+  if (error || !data) throw error ?? new Error(tr('Téléchargement impossible.'));
+  return data;
+}
+
+// Retire des images du stockage Supabase, avec leurs vignettes (cent fichiers par envoi).
+// Celles de Cloudflare R2 (chemin « r2/… », lib/imagePaths.ts) n'y sont pas : le site ne
+// peut pas les effacer, le ménage du seau se fait depuis scripts/.
+export async function removeCoverFiles(paths: readonly string[]): Promise<void> {
+  const files = supabaseFiles(paths);
+  for (let i = 0; i < files.length; i += 100) {
+    await supabase.storage.from('covers').remove(files.slice(i, i + 100));
+  }
 }
 
 // Envoie une image d'une version (jaquette, verso…) : fichier dans le stockage, puis
@@ -133,7 +152,7 @@ export async function uploadReleaseImage(releaseId: number, type: ImageType, fil
   const { data, error: rowError } = await supabase.from('image')
     .insert({ release_id: releaseId, type, path, uploaded_by: userId }).select('id').single();
   if (rowError) {
-    await supabase.storage.from('covers').remove(withThumbs([path]));
+    await removeCoverFiles([path]);
     throw rowError;
   }
   return { id: data.id as number, path };

@@ -76,10 +76,39 @@ Rythme pour tous les lots : une requête à la fois, au plus une toutes les 1,2 
 4. **Boîtier 3D** : afficher le verso ScreenScraper dans le bon sens par rapport au recto (à vérifier aussi quand on retourne la boîte par le haut). En option, les vraies tranches sur l'étagère et sur le boîtier, à la place des tranches dessinées.
 5. **Les autres consoles**, une par une, avec le même essai sur 10 jeux d'abord : PS2 (système 58), Dreamcast (23), puis Saturn (22), Nintendo 64 (14), GameCube (13), PS3 (59), PSP (61). Compter 1 à 3 jours de quota par console.
 
+## Images PS1 : comment c'est fait (lot 3, décembre 2026)
+
+**Rangement.** Les images ScreenScraper sont dans le seau Cloudflare R2 `carte-memoire-images`, sous la clé `ps1/<n° de version>/<type>-<empreinte>.webp` (vignette du recto : `…-240.webp`). Dans la table `image`, leur chemin commence par `r2/` : `r2/ps1/12/front-0fa10a01.webp`. Le site fabrique l'adresse d'après ce préfixe (`web/src/lib/imagePaths.ts`) : `r2/…` → `VITE_IMAGES_URL` (adresse publique du seau, pas secrète ; `https://images.carte-memoire.app` par défaut), le reste → stockage Supabase, comme avant. Même règle dans `web/scripts/prerender.mjs`. Le nom contient l'empreinte de l'image d'origine : un fichier ne change jamais de contenu, d'où le cache d'un an chez les visiteurs.
+
+Le site ne peut que **lire** dans R2 (les clés d'envoi ne quittent jamais `scripts/`). Quand un modérateur remplace ou supprime une image R2, la fiche change mais le fichier reste dans le seau ; le ménage (fichiers qu'aucune fiche n'utilise) se fera depuis `scripts/`.
+
+**Règle CORS du seau** (à poser dans le tableau de bord Cloudflare : R2 › `carte-memoire-images` › Settings › CORS Policy ; le jeton des scripts n'y a pas accès). Sans elle, la carte de collection (dessinée dans un `<canvas>`) et le téléchargement d'une image par un modérateur échouent :
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://carte-memoire.app", "http://localhost:5173", "http://localhost:4173"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["*"],
+    "MaxAgeSeconds": 86400
+  }
+]
+```
+
+**Import** : `scripts/import-screenscraper-images.mjs` (règles testées dans `scripts/lib/screenscraper-images.mjs`).
+
+- Versions concernées : éditions standard, en boîte, de région sûre. Les rééditions (Platinum, The Best…) et les éditions collector gardent leur image : ScreenScraper n'a que la boîte standard.
+- Fiche du jeu : par le code produit d'une de ses versions, puis par nom de fichier Redump + empreintes, puis, en dernier recours, par une recherche de nom qui ne retient qu'un jeu au nom **identique**. Une fiche suffit en général pour toutes les versions du jeu ; une version dont la région manque à cette fiche est cherchée à son tour par son propre code.
+- Images : seulement celles de la **région exacte** de la version. Version européenne de base → `eu` ; version française → `fr` seulement, allemande → `de`… ; américaine → `us` ; japonaise → `jp`. CD : le disque 1.
+- Contrôle : le jeu trouvé doit porter l'un de nos titres (sinon : liste à relire, rien d'importé).
+- Format du site : recto 480 × 672 WebP q72 + vignette 240 px ; verso, tranche et CD 1 000 px au plus, q80.
+- Reprise : `.r2-import/ps1/etat.json` + cache de ScreenScraper. Relancer la même commande reprend là où le quota du jour s'est arrêté. Les originaux PNG sont effacés une fois convertis (plus de 10 Go pour la console).
+- Fin : migration `…_screenscraper_images_ps1.sql`. Elle remplace, pour chaque version et chaque type importé, la ligne de la table `image`, avec un garde-fou (même version, même zone, même code produit). Elle écrit aussi la liste des anciens fichiers à supprimer après le db push : `node scripts/delete-replaced-images.mjs .r2-import/ps1/anciens-fichiers-supabase.txt --confirmer`.
+
 ## Questions ouvertes
 
 - **Stockage** : **Cloudflare R2 retenu** (2026-12-02). Seau `carte-memoire-images` (Europe de l'Ouest) créé par l'utilisateur, clés dans `.env.r2` ; envoi, lecture publique (r2.dev, pour les essais) et suppression vérifiés avec `node scripts/r2-verifier.mjs`. Avant la mise en ligne : un sous-domaine à nous (`images.carte-memoire.app`), ce qui demande que le domaine soit géré par Cloudflare.
-- **Images envoyées par les membres** (photos de leurs propres boîtes, versos proposés) : les remplacer aussi, ou les garder quand elles existent ?
+- **Images envoyées par les membres** : **remplacées aussi** (décision du 2026-12-02) quand ScreenScraper a l'image de la région exacte. Leurs fichiers restent dans le stockage Supabase (rien de perdu pour de bon).
 - **Sociétés contradictoires** : relecture d'une liste (proposé), ou ScreenScraper gagne toujours malgré ses erreurs ?
 
 ---

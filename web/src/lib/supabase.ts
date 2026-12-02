@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { tr } from './i18n';
+import { DEFAULT_IMAGES_URL, isR2Path, r2Url, thumbPath } from './imagePaths';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -24,16 +25,16 @@ export const supabase = createClient(url, publishableKey, {
 // false = lien seul (modèles de Supabase par défaut, sans code).
 export const EMAIL_CODES = true;
 
-// Adresse publique d'une jaquette validée
+// Adresse publique des images rangées dans Cloudflare R2 (lib/imagePaths.ts)
+const imagesUrl = (import.meta.env.VITE_IMAGES_URL as string | undefined)?.trim() || DEFAULT_IMAGES_URL;
+
+// Adresse publique d'une jaquette validée : Cloudflare R2 (chemin « r2/… ») ou Supabase
 export function coverUrl(path: string): string {
+  if (isR2Path(path)) return r2Url(path, imagesUrl);
   return supabase.storage.from('covers').getPublicUrl(path).data.publicUrl;
 }
 
-// Sa vignette (240 px de large au plus), pour les grilles : « releases/12/front.webp » →
-// « releases/12/front-240.webp » (même règle que scripts/lib/thumbs.mjs, qui les fabrique)
-export function thumbPath(path: string): string {
-  return `${path.replace(/\.[a-z0-9]+$/i, '')}-240.webp`;
-}
+export { thumbPath };
 
 export function coverThumbUrl(path: string): string {
   return coverUrl(thumbPath(path));

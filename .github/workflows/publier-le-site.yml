@@ -110,6 +110,9 @@ jobs:
         working-directory: web
         env:
           VITE_CONTACT_EMAIL: ${{ vars.VITE_CONTACT_EMAIL }}
+          # Adresse publique des images rangées dans Cloudflare R2 (pas secrète) ;
+          # vide = https://images.carte-memoire.app
+          VITE_IMAGES_URL: ${{ vars.VITE_IMAGES_URL }}
         run: |
           npm run build
           cp dist/index.html dist/404.html
@@ -121,6 +124,7 @@ jobs:
         working-directory: web
         env:
           SITE_URL: ${{ vars.SITE_URL || 'https://carte-memoire.app' }}
+          VITE_IMAGES_URL: ${{ vars.VITE_IMAGES_URL }}
         run: |
           node scripts/prerender.mjs
       # v5 : la première à savoir inclure les dossiers « cachés » (nom en point) comme

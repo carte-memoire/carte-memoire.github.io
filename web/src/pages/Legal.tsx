@@ -54,6 +54,9 @@ export function LegalNotice() {
       <p>
         {tr('Base de données, comptes et images : Supabase Inc. (')}<a href="https://supabase.com" target="_blank" rel="noopener noreferrer">{tr('supabase.com')}</a>{tr('), sur des serveurs Amazon Web Services situés à Paris (région eu-west-3).')}
       </p>
+      <p>
+        {tr('Images des jeux importées de ScreenScraper : Cloudflare, Inc. (service R2), 101 Townsend Street, San Francisco, CA 94107, États-Unis (')}<a href="https://www.cloudflare.com" target="_blank" rel="noopener noreferrer">{tr('cloudflare.com')}</a>{tr("), sur des serveurs situés en Europe de l'Ouest.")}
+      </p>
 
       <h2>{tr('Contenus et droits')}</h2>
       <p>
@@ -62,6 +65,11 @@ export function LegalNotice() {
       </p>
       <p>
         {tr("Les jaquettes et visuels des jeux appartiennent à leurs éditeurs respectifs ; ils illustrent les fiches et ne sont pas couverts par la licence du catalogue. Un ayant droit qui souhaite le retrait d'une image peut écrire à ")}<Contact />{tr(' : elle sera retirée rapidement.')}
+      </p>
+      <p>
+        {tr('Une grande partie des images des jeux (recto, verso, tranche et disque) vient de')}{' '}
+        <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener noreferrer">{tr('ScreenScraper')}</a>{tr(', base de données collaborative de passionnés, qui les diffuse sous licence')}{' '}
+        <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr" target="_blank" rel="noopener noreferrer">{tr('CC BY-NC-SA 4.0')}</a>{tr(" : elles peuvent être réutilisées en citant ScreenScraper, sans usage commercial et sous la même licence. Carte Mémoire les affiche gratuitement et sans publicité, redimensionnées pour le site ; elles ne sont pas couvertes par la licence du catalogue.")}
       </p>
       <p>
         {tr("Carte Mémoire est un site de fans, indépendant : il n'a aucun lien avec les constructeurs de consoles ni avec les éditeurs de jeux. Les noms de consoles, de jeux et de sociétés cités sont des marques de leurs propriétaires respectifs, employés uniquement pour désigner les produits.")}
@@ -145,7 +153,7 @@ export function Privacy() {
 
       <h2>{tr('Qui y a accès ?')}</h2>
       <p>
-        {tr("Toi ; les modérateurs pour les propositions, signalements et l'historique, et la liste des pseudos (jamais ta collection privée) ; l'administrateur du site pour la gestion des comptes : adresse e-mail, dates d'inscription et de dernière connexion, nombre de jeux de ta collection (pas son contenu) ; nos hébergeurs : Supabase, qui stocke les données sur des serveurs situés à Paris, et GitHub, qui sert les pages du site et garde l'adresse IP des visiteurs dans ses journaux de sécurité ; Brevo, société française qui envoie les e-mails du site (confirmation, codes, mot de passe oublié) ; et Cloudflare, pour la vérification anti-robots. GitHub, Supabase et Cloudflare étant des sociétés américaines, elles s'engagent par contrat (clauses contractuelles types de la Commission européenne) à protéger ces données.")}
+        {tr("Toi ; les modérateurs pour les propositions, signalements et l'historique, et la liste des pseudos (jamais ta collection privée) ; l'administrateur du site pour la gestion des comptes : adresse e-mail, dates d'inscription et de dernière connexion, nombre de jeux de ta collection (pas son contenu) ; nos hébergeurs : Supabase, qui stocke les données sur des serveurs situés à Paris, et GitHub, qui sert les pages du site et garde l'adresse IP des visiteurs dans ses journaux de sécurité ; Brevo, société française qui envoie les e-mails du site (confirmation, codes, mot de passe oublié) ; et Cloudflare, pour la vérification anti-robots et l'envoi des images des jeux (il garde l'adresse IP des visiteurs dans ses journaux techniques). GitHub, Supabase et Cloudflare étant des sociétés américaines, elles s'engagent par contrat (clauses contractuelles types de la Commission européenne) à protéger ces données.")}
       </p>
 
       <h2>{tr('Combien de temps ?')}</h2>

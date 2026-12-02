@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { supabase } from '../../lib/supabase';
 import { BOX_REGIONS, boxRegionName, EDITION_TYPES, LANGUAGES, slugify, ZONES, zoneLabel } from '../../lib/format';
 import { errorMessage } from '../../lib/errors';
-import { ACCEPT_ATTRIBUTE, imageFromClipboard, uploadReleaseImage, withThumbs } from '../../lib/images';
+import { ACCEPT_ATTRIBUTE, downloadCoverFile, imageFromClipboard, removeCoverFiles, uploadReleaseImage } from '../../lib/images';
 import { fetchWebImage, imageFromTransfer, imageUrlFromText, isImageDrag } from '../../lib/webImage';
 import type { EditionType, ImageType, Release, Zone } from '../../lib/types';
 import { useAuth } from '../../auth/AuthContext';
@@ -116,8 +116,12 @@ export function ReleaseEditor({ release, siblings, onSaved, canDelete, possibleD
   // est sur un autre domaine, le navigateur ouvrirait l'image au lieu de l'enregistrer.
   async function downloadImage(path: string, type: ImageType) {
     setError('');
-    const { data, error } = await supabase.storage.from('covers').download(path);
-    if (error || !data) return setError(errorMessage(error) || tr('Téléchargement impossible.'));
+    let data: Blob;
+    try {
+      data = await downloadCoverFile(path);
+    } catch (err) {
+      return setError(errorMessage(err) || tr('Téléchargement impossible.'));
+    }
     const label = IMAGE_TYPES.find((t) => t.value === type)?.label ?? type;
     const extension = path.split('.').pop() ?? 'webp';
     const url = URL.createObjectURL(data);
@@ -134,7 +138,7 @@ export function ReleaseEditor({ release, siblings, onSaved, canDelete, possibleD
     if (!(await confirm({ title: tr("Supprimer l'image"), message: tr('Cette image sera définitivement retirée du site.'), confirmLabel: tr('Supprimer'), danger: true }))) return;
     const { error } = await supabase.from('image').delete().eq('id', imageId);
     if (error) return setError(errorMessage(error));
-    await supabase.storage.from('covers').remove(withThumbs([path]));
+    await removeCoverFiles([path]);
     onSaved();
   }
 
