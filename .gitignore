@@ -5,6 +5,9 @@ node_modules/
 .env
 .env.*
 !.env.example
+# Identifiants ScreenScraper (remplis par l'utilisateur) ; seul le modèle est suivi
+.env.screenscraper
+!.env.screenscraper.example
 
 # Fichiers temporaires de la CLI Supabase
 supabase/.temp/
@@ -20,3 +23,5 @@ exports/
 .redump-import/
 .origins-import/
 .covers-recompress/
+# Cache des réponses et des images de l'API ScreenScraper
+.screenscraper-cache/
