@@ -21,6 +21,10 @@ export const CONSOLES = {
     thumbnails: 'libretro-thumbnails/Sony_-_PlayStation',
     // Liste des jeux sur Wikipédia en japonais (une page par année : « … (1998年) »)
     jaWikipediaList: 'PlayStationのゲームタイトル一覧',
+    // Éléments Wikidata écartés : la compilation « Wacky Races / Bugs Bunny & Taz: Time Busters »
+    // (Q51554906), dont les boîtes 2 Games / 2 Jeux sont des versions de Wacky Races reliées aux
+    // deux jeux (migrations 20261128103200 et 20261128103300)
+    wikidataExclude: ['Q51554906'],
   },
   PS2: {
     code: 'PS2',
