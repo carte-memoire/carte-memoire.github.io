@@ -289,8 +289,8 @@ G-Police + Firebugs + Colony Wars : 5). Langues laissées vides.
 **Fiches corrigées** (commit e9d47bb, migration `20261128103300_fix_ps1_compilation_fiches`, à pousser) :
 - la fiche `ps1/wacky-races-bugs-bunny-taz-time-busters` (la compilation rangée comme un jeu à part, élément Wikidata
   Q51554906, une version vide) est fusionnée dans Wacky Races, qui porte les boîtes 2 Games et 2 Jeux ; son adresse
-  mène à Wacky Races. **À faire** : ajouter Q51554906 aux `wikidataExclude` de la PS1 dans `scripts/lib/consoles.mjs`,
-  sinon un nouvel import Wikidata recréerait la fiche (fichier en cours de modification par l'import Saturn, pas touché) ;
+  mène à Wacky Races. Q51554906 est écarté de l'import Wikidata de la PS1 (`wikidataExclude` dans
+  `scripts/lib/consoles.mjs`, commit 03934b9), sinon un nouvel import recréerait la fiche ;
 - la fiche `ps1/tomb-raider` portait trois versions d'autres Tomb Raider : SLES-02239 (« La Revelation Finale », France)
   rejoint The Last Revelation, SLES-03333 (« Sur les Traces de Lara Croft », France) et SLES-03334 (« Die Chronik »,
   Allemagne) rejoignent Chronicles ;
