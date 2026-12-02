@@ -236,9 +236,11 @@ tirages comme Rayman, mais il faudrait faire pointer la collection, les échange
 une variante : trop lourd pour quelques dizaines de cas. À revoir si les tirages (dos noir / dos jaune) deviennent
 un vrai besoin des collectionneurs.
 
-## Compilations (plusieurs jeux dans une boîte) — décision à prendre
+## Compilations (plusieurs jeux dans une boîte)
 
-Non ajoutées : le modèle rattache une version à **un** jeu. Recensées dans [G] : la série « 2 jeux / 2 Games /
+**Décision de l'utilisateur (2026-12-02) : option 2, une version reliée à plusieurs jeux.** Pas encore codé.
+
+Non ajoutées pour l'instant : le modèle actuel rattache une version à **un** jeu. Recensées dans [G] : la série « 2 jeux / 2 Games /
 2 Spiele / 2 Juegos / 2 Giochi » (≈ 50), Play 4 Fun, Velocity X3, Play Pack Volume 3, Help 2001, Help! Charity
 Compilation, Family Games Compendium, trois packs Disney, G-Police + Firebug + Colony Wars, Wargames Pack,
 Tomb Raider + Tomb Raider 2 (deux versions), Tomb Raider 3 + 4, Metal Gear Solid + Special Missions (deux packs),
