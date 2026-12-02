@@ -1414,6 +1414,12 @@ await egal('plus de version vide à côté de vraies versions sur la même conso
     and exists (select 1 from public.release o where o.game_id = r.game_id and o.platform_id = r.platform_id and o.zone is not null)`), [{ n: 0 }]);
 await egal('chaque version retirée est notée dans le journal des suppressions', val(`
   select (count(*) > 0) as notee from public.catalog_deletion where kind = 'release' and reason like 'Version vide en double%'`), [{ notee: true }]);
+await egal('Asteroids : le Power Pack sur la fiche des versions PlayStation, aux adresses de la base en ligne', val(`
+  select g.slug, (select h.game_id = g.id from public.game_slug_history h where h.slug = 'ps1/asteroids-1998') as ancienne_adresse,
+         (select slug from public.game where wikidata_id = 'Q51000295') as fiche_gbc
+  from public.release r join public.game g on g.id = r.game_id
+  where r.edition_type = 'bundle' and r.edition_name = 'Power Pack' and r.local_title = 'Asteroids'`),
+  [{ slug: 'ps1/asteroids', ancienne_adresse: true, fiche_gbc: 'gbc/asteroids' }]);
 
 console.log('\nFiches vides : fantômes supprimés, doublons sous un autre titre fusionnés');
 await egal('les fiches fantômes ont disparu (Deadly Premonition, WWE \'12, Placid Plastic Duck Simulator « sur PS1 »)', val(`
