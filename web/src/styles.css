@@ -3435,10 +3435,11 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .case-inlay { position: absolute; display: block; object-fit: cover; }
 .case-lid-back { transform: rotateY(180deg); }
 .case-well, .case-hub { position: absolute; inset: 0; margin: auto; aspect-ratio: 1; height: auto; border-radius: 50%; }
-/* Le disque : trois étages pour un trajet courbe (la course vers la droite, la montée, puis la
-   hauteur et la rotation) */
-.case-disc-x, .case-disc-y { position: absolute; transform-style: preserve-3d; }
-.case-disc-y { inset: 0; }
+/* Le disque : quatre étages, chacun son rythme. La course vers la droite et la montée font un
+   trajet courbe ; la hauteur le garde au-dessus de tout le boîtier ouvert jusqu'à sa place, puis
+   il descend dans la cuvette ; il tourne sur lui-même */
+.case-disc-x, .case-disc-y, .case-disc-z { position: absolute; transform-style: preserve-3d; }
+.case-disc-y, .case-disc-z { inset: 0; }
 .case-disc { position: absolute; inset: 0; border-radius: 50%; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); }
 .case-disc .media-disc-face { display: block; width: 100%; height: 100%; }
 

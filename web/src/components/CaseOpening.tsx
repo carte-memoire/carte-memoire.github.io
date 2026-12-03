@@ -100,8 +100,8 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
     // Le déroulé, en millisecondes
     const arrive = 520;
     const open = obi ? arrive + 260 : arrive - 40;
-    const discIn = open + 300;
-    const landed = discIn + 680 + (opening.discs.length - 1) * 160;
+    const discIn = open + 360;
+    const landed = discIn + 700 + (opening.discs.length - 1) * 160;
     const close = landed + 200;
     const shut = close + 340;
     const depart = obi ? shut + 300 : shut + 60;
@@ -171,36 +171,48 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
       ], options));
     }
 
-    // Les disques arrivent du bas à gauche de l'écran, l'un après l'autre : leur trajet se
-    // courbe parce que la montée finit avant la course vers la droite ; ils tournent, ralentissent
-    // et se posent sur la rosace (un léger tassement)
+    // Les disques arrivent du bas à gauche de l'écran, l'un après l'autre. Ils volent au-dessus de
+    // tout le boîtier ouvert (plus haut que le bord relevé du couvercle, qui ne pose pas tout à
+    // fait à plat), glissent en courbe jusqu'au-dessus de leur place, en tournant, puis descendent
+    // presque à la verticale dans la cuvette et s'y posent (un léger tassement)
+    const high = d + w * 0.25 + 24;
     slots.forEach(({ slot, rest }, i) => {
       const lane = slot.querySelector<HTMLElement>('.case-disc-y');
+      const height = slot.querySelector<HTMLElement>('.case-disc-z');
       const spin = slot.querySelector<HTMLElement>('.case-disc');
-      if (!lane || !spin) return;
+      if (!lane || !height || !spin) return;
       const start = discIn + i * 160;
-      const land = start + 680;
+      const over = start + 560;
+      const land = start + 700;
       const fromX = -rest.width * 0.7 - (rest.left + rest.width / 2 + shift);
       const fromY = (window.innerHeight + rest.height * 0.4 - (rest.top + rest.height / 2)) / Math.cos((TILT * Math.PI) / 180);
       animations.push(
         slot.animate([
           { transform: `translateX(${fromX}px)`, offset: 0 },
           { transform: `translateX(${fromX}px)`, offset: at(start), easing: 'cubic-bezier(0.4, 0.1, 0.3, 1)' },
-          { transform: 'translateX(0px)', offset: at(land) },
+          { transform: 'translateX(0px)', offset: at(over) },
           { transform: 'translateX(0px)' },
         ], options),
         lane.animate([
           { transform: `translateY(${fromY}px)`, offset: 0 },
           { transform: `translateY(${fromY}px)`, offset: at(start), easing: 'cubic-bezier(0.2, 0.85, 0.35, 1)' },
-          { transform: 'translateY(0px)', offset: at(land) },
+          { transform: 'translateY(0px)', offset: at(over) },
           { transform: 'translateY(0px)' },
         ], options),
+        height.animate([
+          { transform: `translateZ(${high}px)`, offset: 0 },
+          { transform: `translateZ(${high}px)`, offset: at(start + 480), easing: 'cubic-bezier(0.45, 0, 0.35, 1)' },
+          { transform: 'translateZ(10px)', offset: at(land), easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
+          { transform: 'translateZ(2px)', offset: at(land + 110) },
+          { transform: 'translateZ(2px)' },
+        ], options),
         spin.animate([
-          { transform: 'translateZ(90px) rotate(-420deg) scale(1)', offset: 0 },
-          { transform: 'translateZ(90px) rotate(-420deg) scale(1)', offset: at(start), easing: 'cubic-bezier(0.25, 0.6, 0.3, 1)' },
-          { transform: 'translateZ(10px) rotate(0deg) scale(1.02)', offset: at(land), easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
-          { transform: 'translateZ(2px) rotate(0deg) scale(1)', offset: at(land + 110) },
-          { transform: 'translateZ(2px) rotate(0deg) scale(1)' },
+          { transform: 'rotate(-420deg) scale(1)', offset: 0 },
+          { transform: 'rotate(-420deg) scale(1)', offset: at(start), easing: 'cubic-bezier(0.25, 0.6, 0.3, 1)' },
+          { transform: 'rotate(0deg) scale(1)', offset: at(start + 620) },
+          { transform: 'rotate(0deg) scale(1.02)', offset: at(land), easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
+          { transform: 'rotate(0deg) scale(1)', offset: at(land + 110) },
+          { transform: 'rotate(0deg) scale(1)' },
         ], options),
       );
     });
@@ -284,8 +296,8 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
           )}
           {opening.discs.map((label, i) => (
             <div key={i} className="case-disc-x" style={{ left: disc.x - size / 2, top: disc.y - size / 2, width: size, height: size }}>
-              <div className="case-disc-y">
-                <div className={`case-disc media-disc-${media}`}><DiscFace media={media} label={label} /></div>
+              <div className="case-disc-y"><div className="case-disc-z">
+                <div className={`case-disc media-disc-${media}`}><DiscFace media={media} label={label} /></div></div>
               </div>
             </div>
           ))}
