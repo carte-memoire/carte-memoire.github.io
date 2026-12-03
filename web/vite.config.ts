@@ -12,16 +12,20 @@ import react from '@vitejs/plugin-react';
 // (En <meta> : GitHub Pages ne permet pas d'en-têtes ; les outils qui ne lisent
 // que les en-têtes la croient absente, mais les navigateurs l'appliquent.)
 // (Pas en développement : le rechargement à chaud de Vite a besoin de scripts en ligne.)
-function contentSecurityPolicy(supabaseUrl: string): Plugin {
+// Images : aussi le seau Cloudflare R2 (images ScreenScraper, chemins « r2/… »,
+// lib/imagePaths.ts), en img-src et en connect-src (téléchargement modérateur, carte
+// de collection) : sans lui, le site publié bloque toutes ces images.
+function contentSecurityPolicy(supabaseUrl: string, imagesUrl: string): Plugin {
   const realtime = supabaseUrl.replace(/^https:/, 'wss:');
+  const images = new URL(imagesUrl).origin;
   const policy = [
     "default-src 'self'",
     "script-src 'self' https://challenges.cloudflare.com",
     'frame-src https://challenges.cloudflare.com',
     "style-src 'self'",
     "font-src 'self'",
-    `img-src 'self' data: blob: ${supabaseUrl}`,
-    `connect-src 'self' ${supabaseUrl} ${realtime} https://api.pwnedpasswords.com`,
+    `img-src 'self' data: blob: ${supabaseUrl} ${images}`,
+    `connect-src 'self' ${supabaseUrl} ${realtime} ${images} https://api.pwnedpasswords.com`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -40,7 +44,8 @@ export default defineConfig(({ mode }) => {
   // VITE_… (fichiers .env) et PORT (variable d'environnement, lue aussi par loadEnv)
   const env = loadEnv(mode, '.', ['VITE_', 'PORT']);
   return {
-    plugins: [react(), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? '')],
+    // Même adresse d'images par défaut que lib/imagePaths.ts
+    plugins: [react(), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? '', env.VITE_IMAGES_URL || 'https://images.carte-memoire.app')],
     // 5173 par défaut (adresse autorisée pour les liens reçus par e-mail) ; un autre port
     // si PORT est fourni (deux serveurs de développement en même temps)
     server: { port: Number(env.PORT) || 5173, strictPort: true },
