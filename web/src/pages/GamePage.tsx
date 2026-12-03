@@ -294,6 +294,7 @@ export function GamePage() {
     publisher: ((c) => (c ? c.era_name ?? c.company.name : null))(r.release_company.find((c) => c.role === 'publisher') ?? r.release_company[0]),
     year: (r.release_region.map((x) => x.release_date).filter(Boolean).sort()[0] ?? game.first_release_date ?? '').slice(0, 4) || null,
     art: ((front) => (front ? coverUrl(front.path) : null))(r.image.find((i) => i.type === 'front')),
+    photo: ((disc) => (disc ? coverUrl(disc.path) : null))(r.image.find((i) => i.type === 'disc')),
   });
   const discLabel = heroRelease ? discLabelOf(heroRelease) : null;
 

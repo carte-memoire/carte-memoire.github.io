@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { Zone } from '../lib/types';
 
 // Le disque du jeu, derrière sa jaquette en haut de la fiche : il roule hors du boîtier à
@@ -25,6 +25,9 @@ export interface DiscLabel {
   year: string | null;
   // Adresse du recto de la jaquette, imprimé sur le disque (sinon, l'étiquette noire seule)
   art?: string | null;
+  // Adresse de la vraie image du disque (ScreenScraper, type « disc ») : elle remplace
+  // l'étiquette dessinée ; si elle ne se charge pas, on revient au dessin
+  photo?: string | null;
 }
 
 export function hasDisc(platform: string | undefined): boolean {
@@ -126,6 +129,15 @@ export function discMedia(platform: string | undefined): string | undefined {
 // CaseOpening.tsx) : toujours sur les CD de PlayStation, et sur les autres disques dès que
 // la jaquette est là pour être imprimée. Le parent porte la classe media-disc-<support>.
 export function DiscFace({ media, label }: { media: string; label?: DiscLabel | null }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const photo = label?.photo;
+  if (photo && failed !== photo) {
+    return (
+      <span className="media-disc-face has-photo">
+        <img className="media-disc-photo" src={photo} alt="" draggable={false} decoding="async" onError={() => setFailed(photo)} />
+      </span>
+    );
+  }
   const printed = label && (media === 'cd-noir' || label.art) ? label : null;
   return (
     <span className={printed ? 'media-disc-face has-label' : 'media-disc-face'}>
