@@ -322,11 +322,12 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
             <span className="case-lid-edge" />
             <span className="case-lid-wall case-lid-wall-top" />
             <span className="case-lid-wall case-lid-wall-bottom" />
-            {/* PS1 Europe : les bras du couvercle descendent jusqu'au téton, sur l'axe (5 mm du bord,
-                mi-épaisseur), par-dessus la charnière noire : on y voit la jonction */}
+            {/* PS1 Europe : les bras du couvercle (la même pièce que lui), sur toute la hauteur de la
+                charnière noire, par-dessus elle, tournent autour du téton, sur l'axe (5 mm du bord,
+                mi-épaisseur) */}
             {format === 'ps1-pal' && ['top', 'bottom'].map((side) => (
               <span key={side} className={`case-lid-knuckle case-lid-knuckle-${side}`}
-                style={{ left: pivot - lidLeft - PIN * k, width: lidLeft - pivot + PIN * k + 2, height: d / 2 + PIN * k }} />
+                style={{ left: pivot - lidLeft - PIN * k, width: lidLeft - pivot + PIN * k, height: d }} />
             ))}
           </div>
           {obi && (
