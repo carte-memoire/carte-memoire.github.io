@@ -14,7 +14,8 @@ import { prefersReducedMotion } from '../lib/motion';
 // ou un changement de page l'effacent aussitôt (en 0,15 s), et l'onglet s'éclaire quand même.
 // Boîtiers dessinés d'après les modèles officiels, aux mesures du boîtier 3D (CASE_MM) :
 //   PS1 Europe (PAL) : la charnière noire, avec « PlayStation » moulé, est fixée à la base ; le
-//     couvercle en acrylique pivote sur ses tétons, à 5 mm du bord, et se pose à sa gauche ;
+//     couvercle en acrylique, une coque peu profonde, bascule à plat sur un axe à 5 mm du bord et à
+//     mi-épaisseur, et se pose à côté de la base ;
 //   PS1 Amérique du Nord et Japon : boîtier CD classique ; le couvercle pivote sur son bord
 //     gauche, la bande de la charnière (alvéoles, nervures) reste sur la base. Au Japon, l'obi
 //     glisse vers la gauche avant l'ouverture et revient après la fermeture ;
@@ -32,13 +33,17 @@ function formatOf(platform: string, zone: string | null | undefined): Format | n
 // comme le boîtier 3D (styles.css, .cv-ps1-*) : la bande de la charnière, fixée à la base ; le
 // bord gauche du couvercle ; la jaquette (gauche, droite, haut et bas) ; l'axe du couvercle, en
 // mm depuis le bord gauche du boîtier
-interface Face { hinge: number; lid: number; inlay: [number, number, number]; pivot: number }
-const JEWEL_PAL: Face = { hinge: 0.09, lid: 0.09, inlay: [0.105, 0.013, 0.016], pivot: 5 };
-const DVD: Face = { hinge: 0, lid: 0, inlay: [0, 0, 0], pivot: 0 };
+// lidDepth : part de l'épaisseur qui revient au couvercle (ses bords en haut, en bas et côté ouverture) ;
+// la base a le reste, et la charnière (PS1 Europe) toute l'épaisseur : c'est un bloc du plateau noir,
+// affleurant la face (photos de boîtiers PAL vides, ouverts et fermés). Le joint du boîtier 3D est à 64 %
+// (styles.css, .cv-ps1-pal .cv-edge, --seam)
+interface Face { hinge: number; lid: number; inlay: [number, number, number]; pivot: number; lidDepth: number }
+const JEWEL_PAL: Face = { hinge: 0.09, lid: 0.09, inlay: [0.105, 0.013, 0.016], pivot: 5, lidDepth: 0.36 };
+const DVD: Face = { hinge: 0, lid: 0, inlay: [0, 0, 0], pivot: 0, lidDepth: 0.12 };
 const FACE: Record<Format, Face> = {
   'ps1-pal': JEWEL_PAL,
-  'ps1-us': { hinge: 0.085, lid: 0, inlay: [0.085, 0.02, 0.02], pivot: 1.5 },
-  'ps1-jp': { hinge: 0.095, lid: 0, inlay: [0.12, 0.022, 0.038], pivot: 1.5 },
+  'ps1-us': { hinge: 0.085, lid: 0, inlay: [0.085, 0.02, 0.02], pivot: 0, lidDepth: 0.33 },
+  'ps1-jp': { hinge: 0.095, lid: 0, inlay: [0.12, 0.022, 0.038], pivot: 0, lidDepth: 0.33 },
   ps2: DVD, 'ps2-us': DVD, 'ps2-jp': DVD,
 };
 // L'obi japonais : son rabat couvre 13 % de la face (styles.css, .cv-obi)
@@ -142,13 +147,13 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
         { transform: flat, offset: at(shut + 110) },
         { transform: flat },
       ], options),
-      // Le couvercle bute un peu au-delà de sa position ouverte, puis s'y pose ; il se referme d'un coup
+      // Le couvercle bascule à plat (180°), sur un axe à mi-épaisseur : ouvert, il pose face contre
+      // la table à côté de la base, comme un vrai boîtier ; il se referme d'un coup
       lid.animate([
         { transform: `translateZ(${d}px) rotateY(0deg)`, offset: 0 },
         { transform: `translateZ(${d}px) rotateY(0deg)`, offset: at(open + 40), easing: 'cubic-bezier(0.45, 0, 0.25, 1)' },
-        { transform: `translateZ(${d}px) rotateY(-176deg)`, offset: at(open + 400), easing: 'cubic-bezier(0.3, 0, 0.4, 1)' },
-        { transform: `translateZ(${d}px) rotateY(-171deg)`, offset: at(open + 480) },
-        { transform: `translateZ(${d}px) rotateY(-171deg)`, offset: at(close), easing: 'cubic-bezier(0.55, 0, 0.85, 0.35)' },
+        { transform: `translateZ(${d}px) rotateY(-180deg)`, offset: at(open + 460) },
+        { transform: `translateZ(${d}px) rotateY(-180deg)`, offset: at(close), easing: 'cubic-bezier(0.55, 0, 0.85, 0.35)' },
         { transform: `translateZ(${d}px) rotateY(0deg)`, offset: at(shut) },
         { transform: `translateZ(${d}px) rotateY(0deg)` },
       ], options),
@@ -266,7 +271,8 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
   // Au Japon, la vraie tranche est celle de l'obi : sans obi, la tranche dessinée
   const spineSrc = format === 'ps1-jp' && !obi ? null : opening.spineSrc;
   const vars = {
-    ['--depth' as string]: `${d}px`, ['--case-w' as string]: `${w}px`, ['--case-h' as string]: `${h}px`,
+    ['--depth' as string]: `${d}px`, ['--lid-depth' as string]: `${d * face.lidDepth}px`, ['--base-depth' as string]: `${d * (1 - face.lidDepth)}px`,
+    ['--hinge-z' as string]: `${format === 'ps1-pal' ? d : d * (1 - face.lidDepth)}px`, ['--case-w' as string]: `${w}px`, ['--case-h' as string]: `${h}px`,
     ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${1.5 * k}px`,
   } as CSSProperties;
   return createPortal(
@@ -301,7 +307,7 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
               </div>
             </div>
           ))}
-          <div className="case-lid" style={{ left: lidLeft, width: w - lidLeft, transformOrigin: `${pivot - lidLeft}px 50%` }}>
+          <div className="case-lid" style={{ left: lidLeft, width: w - lidLeft, transformOrigin: `${pivot - lidLeft}px 50% ${-d / 2}px` }}>
             <div className="case-lid-front">
               {format === 'ps1-pal' && <span className="case-lid-step" style={{ width: (inL - face.lid) * w }} />}
               <img className="case-inlay" src={opening.src} alt="" draggable={false}
@@ -310,6 +316,8 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
             <div className="case-lid-back"><span className="case-clip case-clip-top" /><span className="case-clip case-clip-bottom" /></div>
             {/* La tranche du couvercle, côté ouverture : visible quand il pivote */}
             <span className="case-lid-edge" />
+            <span className="case-lid-wall case-lid-wall-top" />
+            <span className="case-lid-wall case-lid-wall-bottom" />
           </div>
           {obi && (
             <span className="case-obi" style={{ width: OBI_W * w, ...obiColors(opening.release.local_title) }}>

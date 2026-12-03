@@ -3418,10 +3418,10 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .case-base { transform-style: preserve-3d; }
 /* Les parois de la base, debout sur ses quatre bords (hauteur : l'épaisseur du boîtier) */
 .case-wall { position: absolute; display: block; background: var(--wall); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
-.case-wall-top { left: 0; right: 0; top: 0; height: var(--depth); transform-origin: top; transform: rotateX(90deg); }
-.case-wall-bottom { left: 0; right: 0; bottom: 0; height: var(--depth); transform-origin: bottom; transform: rotateX(-90deg); }
+.case-wall-top { left: 0; right: 0; top: 0; height: var(--base-depth); transform-origin: top; transform: rotateX(90deg); }
+.case-wall-bottom { left: 0; right: 0; bottom: 0; height: var(--base-depth); transform-origin: bottom; transform: rotateX(-90deg); }
 .case-wall-left { top: 0; bottom: 0; left: 0; width: var(--depth); transform-origin: left; transform: rotateY(-90deg); }
-.case-wall-right { top: 0; bottom: 0; right: 0; width: var(--depth); transform-origin: right; transform: rotateY(90deg); }
+.case-wall-right { top: 0; bottom: 0; right: 0; width: var(--base-depth); transform-origin: right; transform: rotateY(90deg); }
 /* À gauche, la tranche : le scan de la version, sinon la tranche dessinée (Spine.tsx). On la voit
    quand le boîtier se tourne pour partir vers « Ma collection », comme rangé sur une étagère */
 .case-spine { overflow: hidden; background: #0b0b0d; }
@@ -3429,6 +3429,11 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .case-spine .spine-face { height: 100%; }
 /* La tranche du couvercle, côté ouverture, qui descend vers la base */
 .case-lid-edge { position: absolute; top: 0; bottom: 0; right: 0; width: var(--lid-depth); transform-origin: right; transform: rotateY(-90deg); background: var(--wall-edge, var(--wall)); }
+/* Le couvercle est une coque : ses bords du haut et du bas descendent vers la base (la base a les
+   siens, plus hauts : --base-depth) ; ouvert à plat, ils se relèvent autour du dos du livret */
+.case-lid-wall { position: absolute; left: 0; right: 0; height: var(--lid-depth); background: var(--wall-edge, var(--wall)); }
+.case-lid-wall-top { top: 0; transform-origin: top; transform: rotateX(-90deg); }
+.case-lid-wall-bottom { bottom: 0; transform-origin: bottom; transform: rotateX(90deg); }
 .case-base, .case-lid, .case-lid-front, .case-lid-back { position: absolute; inset: 0; }
 .case-lid { transform-style: preserve-3d; transform: translateZ(var(--depth)); }
 .case-lid-front, .case-lid-back { width: 100%; height: 100%; backface-visibility: hidden; border-radius: 3px; }
@@ -3444,7 +3449,7 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .case-disc .media-disc-face { display: block; width: 100%; height: 100%; }
 
 /* PS1 : boîtier CD, cadre cristal, plateau noir */
-.case-jewel { --wall: linear-gradient(90deg, rgba(225, 230, 245, 0.34), rgba(160, 168, 190, 0.18)); --wall-edge: rgba(225, 230, 245, 0.45); --lid-depth: max(3px, calc(var(--depth) * 0.22)); }
+.case-jewel { --wall: linear-gradient(90deg, rgba(225, 230, 245, 0.34), rgba(160, 168, 190, 0.18)); --wall-edge: rgba(225, 230, 245, 0.45); }
 .case-jewel .case-base {
   border-radius: 3px;
   background: linear-gradient(160deg, #18181c, #0b0b0e);
@@ -3475,7 +3480,7 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
    il s'ouvre. Europe : noire, « PlayStation » moulé ; Amérique du Nord : alvéoles (même dessin que
    le boîtier 3D, .cv-ps1-us .cv-hinge) ; Japon : nervures verticales */
 .case-hinge { position: absolute; left: 0; top: 0; bottom: 0; transform-style: preserve-3d; }
-.case-hinge-top { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transform: translateZ(calc(var(--depth) - 0.5px)); border-radius: 3px 0 0 3px; }
+.case-hinge-top { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transform: translateZ(calc(var(--hinge-z) - 0.5px)); border-radius: 3px 0 0 3px; }
 .case-ps1-pal .case-hinge-top {
   background: linear-gradient(90deg, rgba(244, 247, 252, 0.42), rgba(236, 240, 250, 0.18) 7%, rgba(255, 255, 255, 0.05) 17%, transparent 28%), linear-gradient(90deg, #1e1e22, #0e0e10 55%, #19191c);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.12), inset 1px 0 0 rgba(255, 255, 255, 0.08);
@@ -3504,7 +3509,7 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 
 /* PS2 : boîtier DVD européen, bleu translucide. À droite, le porte-carte mémoire moulé en
    haut, puis la cuvette (plus bas) et son ergot à trois branches ; à gauche, deux agrafes. */
-.case-dvd { --wall: linear-gradient(90deg, #3f44c2, #2a2d92); --wall-edge: #3a3fb6; --lid-depth: calc(var(--depth) * 0.5); }
+.case-dvd { --wall: linear-gradient(90deg, #3f44c2, #2a2d92); --wall-edge: #3a3fb6; }
 .case-dvd .case-base, .case-dvd .case-lid-back {
   border-radius: 4px 7px 7px 4px;
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.16), transparent 35%, rgba(255, 255, 255, 0.07) 70%, transparent), linear-gradient(160deg, #4b50d2, #2c2f9a);
