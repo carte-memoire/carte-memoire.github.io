@@ -36,10 +36,11 @@ function formatOf(platform: string, zone: string | null | undefined): Format | n
 // Les deux coques, en part de l'épaisseur : lidDepth, les rabats du couvercle (en haut, en bas et côté
 // ouverture) ; baseDepth, les bords de la base ; inset, le retrait des bords de la base (mm) quand ceux
 // du couvercle passent par-dessus. PS1 Europe (l'utilisateur, boîtiers en main) : le couvercle recouvre
-// la base comme une boîte, ses rabats font presque toute l'épaisseur. La charnière noire, elle, fait
+// la base comme une boîte, ses rabats font presque toute l'épaisseur et s'enclenchent (le clic) sur
+// les tout petits rebords de la base. La charnière noire, elle, fait
 // toute l'épaisseur : c'est un bloc du plateau noir, affleurant la face (photos de boîtiers PAL vides)
 interface Face { hinge: number; lid: number; inlay: [number, number, number]; pivot: number; lidDepth: number; baseDepth: number; inset: number }
-const JEWEL_PAL: Face = { hinge: 0.09, lid: 0.09, inlay: [0.105, 0.013, 0.016], pivot: 5, lidDepth: 0.9, baseDepth: 0.64, inset: 1.2 };
+const JEWEL_PAL: Face = { hinge: 0.09, lid: 0.09, inlay: [0.105, 0.013, 0.016], pivot: 5, lidDepth: 0.9, baseDepth: 0.12, inset: 1.2 };
 const DVD: Face = { hinge: 0, lid: 0, inlay: [0, 0, 0], pivot: 0, lidDepth: 0.12, baseDepth: 0.88, inset: 0 };
 const FACE: Record<Format, Face> = {
   'ps1-pal': JEWEL_PAL,
