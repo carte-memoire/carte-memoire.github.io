@@ -64,5 +64,7 @@ test('contrôle du nom', () => {
 
 test('clé dans le seau : console, version, type et empreinte', () => {
   assert.equal(r2Key('ps1', 12, 'front', '0FA10A018590E827F764F1D4F3D4DC21'), 'ps1/12/front-0fa10a01.webp');
+  assert.equal(r2Key('ps1', 12, 'back', '0FA10A018590E827F764F1D4F3D4DC21', 'avif'), 'ps1/12/back-0fa10a01.avif');
+  assert.throws(() => r2Key('ps1', 12, 'back', '0fa10a01', 'png'), /Format/);
   assert.throws(() => r2Key('ps1', 12, 'front', ''), /md5/);
 });

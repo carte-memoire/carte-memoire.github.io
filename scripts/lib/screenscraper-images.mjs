@@ -26,13 +26,15 @@ const BROAD = new Set(['europe', 'north-america', 'oceania', 'world']);
 // Version sans région précisée : celle de sa zone
 const ZONE_REGION = { PAL: 'eu', 'NTSC-U': 'us', 'NTSC-J': 'jp' };
 
-// Les quatre images importées : type chez nous, type chez ScreenScraper, format du site
-// (web/src/lib/images.ts : recto 480 × 672 WebP q72 + vignette 240 px, le reste 1 000 px q80)
+// Les quatre images importées : type chez nous, type chez ScreenScraper, format du site.
+// Recto 480 × 672 WebP q72 + vignette 240 px (comme les envois des membres, web/src/lib/images.ts,
+// et les aperçus des réseaux sociaux, qui lisent mal l'AVIF) ; tranche WebP q80 (petit texte, 4 Ko) ;
+// verso et CD en AVIF q45 (2026-12-03 : moitié moins lourds que le WebP q80, texte du verso lisible)
 export const IMAGE_KINDS = [
-  { type: 'front', media: 'box-2D', label: 'recto', width: 480, height: 672, quality: 72, thumb: true },
-  { type: 'back', media: 'box-2D-back', label: 'verso', width: 1000, height: 1000, quality: 80 },
-  { type: 'spine', media: 'box-2D-side', label: 'tranche', width: 1000, height: 1000, quality: 80 },
-  { type: 'disc', media: 'support-2D', label: 'CD', width: 1000, height: 1000, quality: 80 },
+  { type: 'front', media: 'box-2D', label: 'recto', width: 480, height: 672, format: 'webp', quality: 72, thumb: true },
+  { type: 'back', media: 'box-2D-back', label: 'verso', width: 1000, height: 1000, format: 'avif', quality: 45 },
+  { type: 'spine', media: 'box-2D-side', label: 'tranche', width: 1000, height: 1000, format: 'webp', quality: 80 },
+  { type: 'disc', media: 'support-2D', label: 'CD', width: 1000, height: 1000, format: 'avif', quality: 45 },
 ];
 
 // Régions ScreenScraper d'une version ({ zone, release_region: [{ region: { code } }] }),
@@ -109,8 +111,9 @@ export function namesMatch(theirNames, ourTitles) {
 // Clé de l'image dans le seau R2, et son chemin dans la table image (« r2/ » + clé, lu par
 // web/src/lib/imagePaths.ts). Le nom contient l'empreinte de l'image d'origine : un fichier
 // ne change jamais de contenu sous le même nom (cache d'un an chez les visiteurs).
-export function r2Key(consoleSlug, releaseId, type, md5) {
+export function r2Key(consoleSlug, releaseId, type, md5, format = 'webp') {
   if (!/^[a-f0-9]{8,}$/i.test(String(md5 ?? ''))) throw new Error(`Empreinte md5 invalide : ${md5}`);
-  return `${consoleSlug}/${releaseId}/${type}-${String(md5).slice(0, 8).toLowerCase()}.webp`;
+  if (!['webp', 'avif'].includes(format)) throw new Error(`Format d'image inconnu : ${format}`);
+  return `${consoleSlug}/${releaseId}/${type}-${String(md5).slice(0, 8).toLowerCase()}.${format}`;
 }
 export const R2_PATH_PREFIX = 'r2/';

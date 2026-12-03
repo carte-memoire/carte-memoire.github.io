@@ -7,8 +7,9 @@
 //      + empreintes. Une seule fiche suffit en général pour toutes les versions d'un jeu ;
 //      une version dont la région manque à cette fiche est cherchée à son tour par son code ;
 //   2. prend les images de SA région exacte (règles : lib/screenscraper-images.mjs, testées) ;
-//   3. les convertit au format du site (recto 480 × 672 WebP q72 + vignette 240 px, le reste
-//      1 000 px q80) et les envoie dans le seau R2 (clé « ps1/<version>/<type>-<md5>.webp ») ;
+//   3. les convertit au format du site (recto 480 × 672 WebP q72 + vignette 240 px, tranche WebP,
+//      verso et CD 1 000 px AVIF : IMAGE_KINDS) et les envoie dans le seau R2 (clé
+//      « ps1/<version>/<type>-<md5>.webp|avif ») ;
 //   4. écrit la migration qui remplace les lignes de la table image, et la liste des anciens
 //      fichiers du stockage Supabase à supprimer ensuite (scripts/delete-replaced-images.mjs).
 //
@@ -321,10 +322,10 @@ async function lookup(release) {
 
 // Conversion au format du site
 async function convert(file, kind) {
-  const { data, info } = await sharp(file, { failOn: 'error' })
-    .resize({ width: kind.width, height: kind.height, fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: kind.quality, effort: 6 })
-    .toBuffer({ resolveWithObject: true });
+  const resized = sharp(file, { failOn: 'error' })
+    .resize({ width: kind.width, height: kind.height, fit: 'inside', withoutEnlargement: true });
+  const encoded = kind.format === 'avif' ? resized.avif({ quality: kind.quality, effort: 4 }) : resized.webp({ quality: kind.quality, effort: 6 });
+  const { data, info } = await encoded.toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height };
 }
 
@@ -333,7 +334,7 @@ const pending = new Set();
 let uploadError = null;
 async function upload(key, data) {
   if (state.uploaded[key]) return;
-  await r2.put(key, data, { contentType: 'image/webp' });
+  await r2.put(key, data, { contentType: key.endsWith('.avif') ? 'image/avif' : 'image/webp' });
   state.uploaded[key] = data.length;
 }
 async function enqueue(task) {
@@ -360,7 +361,7 @@ async function processImage(release, kind, m) {
     // Même image déjà convertie pour une autre version : copie sous la clé de cette version
     meta = state.converted[convKey];
     if (meta.rejected) return { rejected: meta.rejected };
-    key = r2Key(CONSOLE.slug, release.id, kind.type, md5);
+    key = r2Key(CONSOLE.slug, release.id, kind.type, md5, kind.format);
     stats.reused++;
   } else {
     const file = await client.mediaFromUrl(m.url);
@@ -376,7 +377,7 @@ async function processImage(release, kind, m) {
     }
     const bytes = readFileSync(source);
     const realMd5 = createHash('md5').update(bytes).digest('hex');
-    key = r2Key(CONSOLE.slug, release.id, kind.type, md5 ?? realMd5);
+    key = r2Key(CONSOLE.slug, release.id, kind.type, md5 ?? realMd5, kind.format);
     const out = await convert(bytes, kind);
     const rejected = await rejectReason(out.data, (md5 ?? realMd5).slice(0, 8));
     if (rejected) {
@@ -409,9 +410,9 @@ if (!DRY) {
   let removed = 0;
   for (const entry of Object.values(state.releases)) {
     for (const [type, img] of Object.entries(entry.images ?? {})) {
-      if (img.checked && !EXCLUDED[img.key.match(/-([0-9a-f]{8})\.webp$/)?.[1]]) continue;
+      if (img.checked && !EXCLUDED[img.key.match(/-([0-9a-f]{8})\.(?:webp|avif)$/)?.[1]]) continue;
       const file = join(FILES, img.key);
-      const reason = EXCLUDED[img.key.match(/-([0-9a-f]{8})\.webp$/)?.[1]] ?? (existsSync(file) ? await rejectReason(readFileSync(file), '') : null);
+      const reason = EXCLUDED[img.key.match(/-([0-9a-f]{8})\.(?:webp|avif)$/)?.[1]] ?? (existsSync(file) ? await rejectReason(readFileSync(file), '') : null);
       img.checked = true;
       if (!reason) continue;
       delete entry.images[type];
@@ -426,6 +427,56 @@ if (!DRY) {
   }
   if (removed) console.log(`Contrôle : ${removed} image(s) déjà importée(s) rejetée(s) (exclusion ou image unie), retirées du seau.`);
   saveState();
+}
+
+// Changement de format (2026-12-03 : versos et CD passés du WebP q80 à l'AVIF q45) : les images
+// déjà importées sont réencodées depuis leur fichier local, envoyées sous leur nouvelle clé, et
+// l'ancienne sort du seau. Seulement AVANT la mise en ligne de la migration : après, l'ancienne
+// clé serait encore lue par le site (et gardée un an dans le cache des visiteurs).
+if (!DRY) {
+  const KIND = Object.fromEntries(IMAGE_KINDS.map((k) => [k.type, k]));
+  const stale = [];
+  for (const entry of Object.values(state.releases)) {
+    for (const [type, img] of Object.entries(entry.images ?? {})) {
+      if (KIND[type] && !img.key.endsWith(`.${KIND[type].format}`)) stale.push([type, img]);
+    }
+  }
+  if (stale.length) {
+    console.log(`Format : ${stale.length} image(s) à réencoder (${[...new Set(stale.map(([t]) => KIND[t].label))].join(', ')})…`);
+    const convertedByKey = new Map(Object.entries(state.converted ?? {}).filter(([, v]) => v?.key).map(([ck, v]) => [v.key, ck]));
+    let before = 0;
+    let after = 0;
+    let done = 0;
+    for (const [type, img] of stale) {
+      const oldKey = img.key;
+      const file = join(FILES, oldKey);
+      if (!existsSync(file)) throw new Error(`Fichier local absent, impossible de le réencoder : ${oldKey}`);
+      const key = oldKey.replace(/\.[a-z0-9]+$/, `.${KIND[type].format}`);
+      const source = readFileSync(file);
+      const out = await convert(source, KIND[type]);
+      writeFileSync(join(FILES, key), out.data);
+      before += source.length;
+      after += out.data.length;
+      await enqueue(async () => {
+        await upload(key, out.data);
+        Object.assign(img, { key, width: out.width, height: out.height, bytes: out.data.length });
+        const ck = convertedByKey.get(oldKey);
+        if (ck) state.converted[ck] = { ...state.converted[ck], key, width: out.width, height: out.height, bytes: out.data.length };
+        await r2.delete(oldKey);
+        delete state.uploaded[oldKey];
+        rmSync(file, { force: true });
+      });
+      if (++done % 500 === 0) {
+        await Promise.allSettled(pending);
+        saveState();
+        console.log(`  ${done} / ${stale.length} réencodées — ${Math.round(before / 1048576)} → ${Math.round(after / 1048576)} Mo`);
+      }
+    }
+    await Promise.allSettled(pending);
+    saveState();
+    if (uploadError) throw new Error(`Envoi R2 impossible : ${r2.mask(uploadError.message)}`);
+    console.log(`Format : ${stale.length} image(s) réencodée(s), ${Math.round(before / 1048576)} → ${Math.round(after / 1048576)} Mo.`);
+  }
 }
 
 // Rattrapage : fichiers convertis lors d'un passage précédent dont l'envoi n'a pas abouti
