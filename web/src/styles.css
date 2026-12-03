@@ -3418,10 +3418,10 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .case-base { transform-style: preserve-3d; }
 /* Les parois de la base, debout sur ses quatre bords (hauteur : l'épaisseur du boîtier) */
 .case-wall { position: absolute; display: block; background: var(--wall); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
-.case-wall-top { left: 0; right: 0; top: 0; height: var(--base-depth); transform-origin: top; transform: rotateX(90deg); }
-.case-wall-bottom { left: 0; right: 0; bottom: 0; height: var(--base-depth); transform-origin: bottom; transform: rotateX(-90deg); }
+.case-wall-top { left: 0; right: var(--wall-inset, 0px); top: var(--wall-inset, 0px); height: var(--base-depth); transform-origin: top; transform: rotateX(90deg); }
+.case-wall-bottom { left: 0; right: var(--wall-inset, 0px); bottom: var(--wall-inset, 0px); height: var(--base-depth); transform-origin: bottom; transform: rotateX(-90deg); }
 .case-wall-left { top: 0; bottom: 0; left: 0; width: var(--depth); transform-origin: left; transform: rotateY(-90deg); }
-.case-wall-right { top: 0; bottom: 0; right: 0; width: var(--base-depth); transform-origin: right; transform: rotateY(90deg); }
+.case-wall-right { top: var(--wall-inset, 0px); bottom: var(--wall-inset, 0px); right: var(--wall-inset, 0px); width: var(--base-depth); transform-origin: right; transform: rotateY(90deg); }
 /* À gauche, la tranche : le scan de la version, sinon la tranche dessinée (Spine.tsx). On la voit
    quand le boîtier se tourne pour partir vers « Ma collection », comme rangé sur une étagère */
 .case-spine { overflow: hidden; background: #0b0b0d; }
@@ -3429,8 +3429,9 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .case-spine .spine-face { height: 100%; }
 /* La tranche du couvercle, côté ouverture, qui descend vers la base */
 .case-lid-edge { position: absolute; top: 0; bottom: 0; right: 0; width: var(--lid-depth); transform-origin: right; transform: rotateY(-90deg); background: var(--wall-edge, var(--wall)); }
-/* Le couvercle est une coque : ses bords du haut et du bas descendent vers la base (la base a les
-   siens, plus hauts : --base-depth) ; ouvert à plat, ils se relèvent autour du dos du livret */
+/* Le couvercle est une coque : ses rabats du haut et du bas descendent vers la base (la base a ses
+   bords : --base-depth ; en Europe, les rabats passent par-dessus, les bords de la base sont en
+   retrait : --wall-inset) ; ouvert à plat, ils se relèvent autour du dos du livret */
 .case-lid-wall { position: absolute; left: 0; right: 0; height: var(--lid-depth); background: var(--wall-edge, var(--wall)); }
 .case-lid-wall-top { top: 0; transform-origin: top; transform: rotateX(-90deg); }
 .case-lid-wall-bottom { bottom: 0; transform-origin: bottom; transform: rotateX(90deg); }

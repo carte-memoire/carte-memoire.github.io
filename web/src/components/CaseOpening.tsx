@@ -33,17 +33,18 @@ function formatOf(platform: string, zone: string | null | undefined): Format | n
 // comme le boîtier 3D (styles.css, .cv-ps1-*) : la bande de la charnière, fixée à la base ; le
 // bord gauche du couvercle ; la jaquette (gauche, droite, haut et bas) ; l'axe du couvercle, en
 // mm depuis le bord gauche du boîtier
-// lidDepth : part de l'épaisseur qui revient au couvercle (ses bords en haut, en bas et côté ouverture) ;
-// la base a le reste, et la charnière (PS1 Europe) toute l'épaisseur : c'est un bloc du plateau noir,
-// affleurant la face (photos de boîtiers PAL vides, ouverts et fermés). Le joint du boîtier 3D est à 64 %
-// (styles.css, .cv-ps1-pal .cv-edge, --seam)
-interface Face { hinge: number; lid: number; inlay: [number, number, number]; pivot: number; lidDepth: number }
-const JEWEL_PAL: Face = { hinge: 0.09, lid: 0.09, inlay: [0.105, 0.013, 0.016], pivot: 5, lidDepth: 0.36 };
-const DVD: Face = { hinge: 0, lid: 0, inlay: [0, 0, 0], pivot: 0, lidDepth: 0.12 };
+// Les deux coques, en part de l'épaisseur : lidDepth, les rabats du couvercle (en haut, en bas et côté
+// ouverture) ; baseDepth, les bords de la base ; inset, le retrait des bords de la base (mm) quand ceux
+// du couvercle passent par-dessus. PS1 Europe (l'utilisateur, boîtiers en main) : le couvercle recouvre
+// la base comme une boîte, ses rabats font presque toute l'épaisseur. La charnière noire, elle, fait
+// toute l'épaisseur : c'est un bloc du plateau noir, affleurant la face (photos de boîtiers PAL vides)
+interface Face { hinge: number; lid: number; inlay: [number, number, number]; pivot: number; lidDepth: number; baseDepth: number; inset: number }
+const JEWEL_PAL: Face = { hinge: 0.09, lid: 0.09, inlay: [0.105, 0.013, 0.016], pivot: 5, lidDepth: 0.9, baseDepth: 0.64, inset: 1.2 };
+const DVD: Face = { hinge: 0, lid: 0, inlay: [0, 0, 0], pivot: 0, lidDepth: 0.12, baseDepth: 0.88, inset: 0 };
 const FACE: Record<Format, Face> = {
   'ps1-pal': JEWEL_PAL,
-  'ps1-us': { hinge: 0.085, lid: 0, inlay: [0.085, 0.02, 0.02], pivot: 0, lidDepth: 0.33 },
-  'ps1-jp': { hinge: 0.095, lid: 0, inlay: [0.12, 0.022, 0.038], pivot: 0, lidDepth: 0.33 },
+  'ps1-us': { hinge: 0.085, lid: 0, inlay: [0.085, 0.02, 0.02], pivot: 0, lidDepth: 0.33, baseDepth: 0.67, inset: 0 },
+  'ps1-jp': { hinge: 0.095, lid: 0, inlay: [0.12, 0.022, 0.038], pivot: 0, lidDepth: 0.33, baseDepth: 0.67, inset: 0 },
   ps2: DVD, 'ps2-us': DVD, 'ps2-jp': DVD,
 };
 // L'obi japonais : son rabat couvre 13 % de la face (styles.css, .cv-obi)
@@ -271,8 +272,8 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
   // Au Japon, la vraie tranche est celle de l'obi : sans obi, la tranche dessinée
   const spineSrc = format === 'ps1-jp' && !obi ? null : opening.spineSrc;
   const vars = {
-    ['--depth' as string]: `${d}px`, ['--lid-depth' as string]: `${d * face.lidDepth}px`, ['--base-depth' as string]: `${d * (1 - face.lidDepth)}px`,
-    ['--hinge-z' as string]: `${format === 'ps1-pal' ? d : d * (1 - face.lidDepth)}px`, ['--case-w' as string]: `${w}px`, ['--case-h' as string]: `${h}px`,
+    ['--depth' as string]: `${d}px`, ['--lid-depth' as string]: `${d * face.lidDepth}px`, ['--base-depth' as string]: `${d * face.baseDepth}px`, ['--wall-inset' as string]: `${face.inset * k}px`,
+    ['--hinge-z' as string]: `${format === 'ps1-pal' ? d : d * face.baseDepth}px`, ['--case-w' as string]: `${w}px`, ['--case-h' as string]: `${h}px`,
     ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${1.5 * k}px`,
   } as CSSProperties;
   return createPortal(
