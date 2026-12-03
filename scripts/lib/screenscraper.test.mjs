@@ -196,6 +196,24 @@ describe('client', () => {
     assert.equal((await client.gameInfos({ systemeid: 57, romnom: 'FF7.bin' })).id, '19066');
   });
 
+  test('« informations obligatoires manquantes » en texte (statut 200) : refus de cette requête, le client continue', async () => {
+    const net = fakeNet([json(200, USER()), new Response('Erreur : informations obligatoires manquantes ! ', { status: 200 }), json(200, JEU)]);
+    const client = createClient({ credentials: CREDS, cacheDir: tempDir(), ...net.options });
+    await client.start();
+    await assert.rejects(client.searchGames('Q*', 57), (err) => err.status === 400 && !err.stop && /informations obligatoires manquantes/.test(err.message));
+    assert.equal(client.stopped, null);
+    assert.equal((await client.gameInfos({ systemeid: 57, romnom: 'FF7.bin' })).id, '19066');
+  });
+
+  test('réponse illisible (pas du JSON) : arrêt propre', async () => {
+    const net = fakeNet([json(200, USER()), new Response('<html>Serveur en maintenance</html>', { status: 200 })]);
+    const client = createClient({ credentials: CREDS, cacheDir: tempDir(), ...net.options });
+    await client.start();
+    await assert.rejects(client.gameInfos({ systemeid: 57, serialnum: 'X' }), (err) => err.stop && /illisible/.test(err.message));
+    await assert.rejects(client.gameInfos({ systemeid: 57, romnom: 'FF7.bin' }), /arrêté : réponse illisible/);
+    assert.equal(net.calls.length, 2);
+  });
+
   test('erreur du serveur : nouveaux essais, puis arrêt', async () => {
     const net = fakeNet([json(200, USER()), new Response('', { status: 503 }), json(200, JEU)]);
     const client = createClient({ credentials: CREDS, cacheDir: tempDir(), ...net.options });
