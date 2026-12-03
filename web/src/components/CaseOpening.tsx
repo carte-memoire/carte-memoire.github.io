@@ -51,6 +51,8 @@ const FACE: Record<Format, Face> = {
 // L'obi japonais : son rabat couvre 13 % de la face (styles.css, .cv-obi)
 const OBI_W = 0.13;
 const TILT = 22;
+// Le téton de la charnière (PS1 Europe) : rayon du bout arrondi des bras du couvercle, en mm
+const PIN = 1.8;
 
 export function hasCase(platform: string | undefined): boolean {
   return Boolean(platform && formatOf(platform, null) && discMedia(platform));
@@ -309,7 +311,7 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
               </div>
             </div>
           ))}
-          <div className="case-lid" style={{ left: lidLeft, width: w - lidLeft, transformOrigin: `${pivot - lidLeft}px 50% ${-d / 2}px` }}>
+          <div className="case-lid" style={{ left: lidLeft, width: w - lidLeft, ['--pin-r' as string]: `${PIN * k}px`, transformOrigin: `${pivot - lidLeft}px 50% ${-d / 2}px` }}>
             <div className="case-lid-front">
               {format === 'ps1-pal' && <span className="case-lid-step" style={{ width: (inL - face.lid) * w }} />}
               <img className="case-inlay" src={opening.src} alt="" draggable={false}
@@ -320,6 +322,12 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
             <span className="case-lid-edge" />
             <span className="case-lid-wall case-lid-wall-top" />
             <span className="case-lid-wall case-lid-wall-bottom" />
+            {/* PS1 Europe : les bras du couvercle descendent jusqu'au téton, sur l'axe (5 mm du bord,
+                mi-épaisseur), par-dessus la charnière noire : on y voit la jonction */}
+            {format === 'ps1-pal' && ['top', 'bottom'].map((side) => (
+              <span key={side} className={`case-lid-knuckle case-lid-knuckle-${side}`}
+                style={{ left: pivot - lidLeft - PIN * k, width: lidLeft - pivot + PIN * k + 2, height: d / 2 + PIN * k }} />
+            ))}
           </div>
           {obi && (
             <span className="case-obi" style={{ width: OBI_W * w, ...obiColors(opening.release.local_title) }}>
