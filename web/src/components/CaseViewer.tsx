@@ -13,7 +13,7 @@ import { tr } from '../lib/i18n';
 // PS1 : trois formats. Europe (PAL) : boîtier épais, charnière noire avec « PlayStation »
 // moulé ; Amérique du Nord : boîtier CD plat, charnière noire à alvéoles ; Japon : boîtier
 // presque aussi épais que l'européen, charnière à nervures verticales, et la bande cartonnée (obi).
-const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
+export const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   // Face mesurée sur un boîtier PAL : 143 × 130 mm. Épaisseur des PS1 : la largeur des tranches de
   // ScreenScraper (toutes la même dans une région : 65 × 680 px en Europe, soit 12,4 mm pour
   // 130 mm ; 37 × 680 au Japon, l'obi, 7,1 mm ; 7,5 mm pour 130 aux États-Unis), plus l'épaisseur

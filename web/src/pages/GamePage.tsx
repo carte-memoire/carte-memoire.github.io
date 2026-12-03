@@ -43,6 +43,7 @@ import { loadOrReload } from '../lib/reload';
 import { usePageTitle } from '../lib/title';
 import { VOYAGE, type Voyage } from '../lib/voyage';
 import { collectionTarget, flyToCollection } from '../lib/fly';
+import { isMultitapPack } from '../lib/cases';
 import { prefersReducedMotion } from '../lib/motion';
 
 // Page publiée de la fiche (scripts/prerender.mjs) : elle contient les données du jeu. La
@@ -312,14 +313,21 @@ export function GamePage() {
     });
   };
 
-  // Version ajoutée à la collection : son boîtier s'ouvre et le disque part vers « Ma
-  // collection » (CaseOpening) ; sans disque dessiné, ou mise en recherche, c'est la
-  // jaquette qui s'envole
-  function celebrate(releaseId: number, owned: boolean) {
+  // Version ajoutée à la collection : son boîtier arrive, s'ouvre, son CD s'y range, puis il part
+  // vers « Ma collection » (CaseOpening) ; sans disque dessiné, pack en carton, ou mise en
+  // recherche, c'est la jaquette qui s'envole
+  function celebrate(releaseId: number, owned: boolean, spineCard?: boolean | null) {
     const image = document.querySelector<HTMLImageElement>(`#version-${releaseId} .cover img`);
     const release = releases.find((r) => r.id === releaseId);
-    if (owned && image && release && hasCase(release.platform.short_name) && !prefersReducedMotion() && collectionTarget()) {
-      setOpening({ from: image.getBoundingClientRect(), src: image.currentSrc || image.src, platform: release.platform.short_name, zone: release.zone, label: discLabelOf(release) });
+    if (owned && image && release && hasCase(release.platform.short_name) && !isMultitapPack(release.platform.short_name, release.edition_type, release.edition_name)
+      && !prefersReducedMotion() && collectionTarget()) {
+      const front = release.image.find((i) => i.type === 'front');
+      const spine = release.image.find((i) => i.type === 'spine');
+      setOpening({
+        platform: release.platform.short_name, zone: release.zone, release, spineCard,
+        src: front ? coverUrl(front.path) : image.currentSrc || image.src, spineSrc: spine ? coverUrl(spine.path) : null,
+        discs: [discLabelOf(release)],
+      });
     } else {
       flyToCollection(image);
     }
@@ -492,7 +500,7 @@ export function GamePage() {
           <AddToCollection open={adding !== null} initialReleaseId={adding} onClose={() => setAdding(null)} onSaved={(saved) => {
             showToast({ text: savedText(saved), saved: true });
             // La fenêtre se ferme, puis la jaquette de la version part vers « Ma collection »
-            window.setTimeout(() => celebrate(saved.releaseId, saved.status === 'owned'), 120);
+            window.setTimeout(() => celebrate(saved.releaseId, saved.status === 'owned', saved.spineCard), 120);
             if (saved.status === 'owned') setJustAdded(saved.releaseId);
             else setJustWanted(saved.releaseId);
             setMineVersion((v) => v + 1);

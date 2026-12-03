@@ -24,6 +24,8 @@ export interface SavedItem {
   title: string;
   status: ItemStatus;
   edited: boolean;
+  // PS1 japonaise : l'exemplaire a-t-il son obi ? (le boîtier qui s'ouvre le montre ou non)
+  spineCard?: boolean | null;
 }
 
 // « Mario est dans ta collection. », « … dans ta liste de recherche. », « Exemplaire enregistré. »
@@ -235,7 +237,7 @@ function ItemForm({ release, item, onBack, onSaved, onRemoved }: {
     setSaving(false);
     if (error) return setError(errorMessage(error));
     notifyCollectionChanged();
-    onSaved({ releaseId: release.id, title: release.local_title, status, edited: Boolean(item) });
+    onSaved({ releaseId: release.id, title: release.local_title, status, edited: Boolean(item), spineCard: owned && spineCard ? hasSpineCard : null });
   }
 
   // « Retirer » vit ici plutôt que sur chaque carte : une action destructrice, pas exposée

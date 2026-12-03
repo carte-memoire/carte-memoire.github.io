@@ -1,168 +1,309 @@
-import { useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { DiscFace, discMedia, type DiscLabel } from './Disc';
+import { CASE_MM } from './CaseViewer';
+import { obiColors, SpineFace } from './Spine';
 import { collectionTarget, receiveInCollection } from '../lib/fly';
 import { prefersReducedMotion } from '../lib/motion';
 
-// Une version vient d'entrer dans la collection : son boîtier se soulève, s'ouvre, le
-// disque sort de son logement et file jusqu'à l'onglet « Ma collection », puis le boîtier
-// se referme et se repose. Les boîtiers sont dessinés d'après les modèles officiels :
-//   PS1 : boîtier CD simple (cristal), plateau noir, cuvette ronde, rosace à dents,
-//         couvercle transparent à deux pattes pour le livret ; en Europe (PAL), une
-//         charnière noire à gauche, qui reste immobile quand le couvercle en acrylique
-//         s'ouvre, et le décroché de l'acrylique entre elle et la jaquette ;
-//   PS2 : boîtier DVD européen, bleu translucide, tranche à nervures, deux agrafes à
-//         notice à gauche ; à droite le porte-carte mémoire moulé en haut, puis la
-//         cuvette et son ergot à trois branches.
+// Une version vient d'entrer dans la collection : on range le jeu. Son boîtier fermé (celui de
+// cette version : format de sa région, sa jaquette) arrive de la droite au centre de l'écran,
+// s'ouvre comme un livre (charnière à gauche), le CD arrive du bas à gauche et se pose sur sa
+// rosace ; le boîtier se referme, se tourne sur la tranche comme sur une étagère et file vers
+// l'onglet « Ma collection », qui s'éclaire. Rien n'est bloqué : un clic, une touche, la molette
+// ou un changement de page l'effacent aussitôt (en 0,15 s), et l'onglet s'éclaire quand même.
+// Boîtiers dessinés d'après les modèles officiels, aux mesures du boîtier 3D (CASE_MM) :
+//   PS1 Europe (PAL) : la charnière noire, avec « PlayStation » moulé, est fixée à la base ; le
+//     couvercle en acrylique pivote sur ses tétons, à 5 mm du bord, et se pose à sa gauche ;
+//   PS1 Amérique du Nord et Japon : boîtier CD classique ; le couvercle pivote sur son bord
+//     gauche, la bande de la charnière (alvéoles, nervures) reste sur la base. Au Japon, l'obi
+//     glisse vers la gauche avant l'ouverture et revient après la fermeture ;
+//   PS2 : boîtier DVD (bleu en Europe, noir ailleurs), le couvercle pivote sur la tranche.
 // (Sans le logo PlayStation moulé : c'est une marque.)
-const CASE: Record<string, string> = { PS1: 'jewel', PS2: 'dvd' };
+type Format = 'ps1-pal' | 'ps1-us' | 'ps1-jp' | 'ps2' | 'ps2-us' | 'ps2-jp';
 
-// PS1 européen (ou de zone inconnue) : charnière noire à gauche de la jaquette (styles.css,
-// .case-jewel-pal : 10,5 % de sa largeur, puis 1,6 % de décroché) ; le couvercle pivote sur
-// les tétons, à 4,2 % du bord extérieur (5 mm sur un livret de 120)
-function isPal(opening: Opening): boolean {
-  return CASE[opening.platform] === 'jewel' && (!opening.zone || opening.zone === 'PAL');
+function formatOf(platform: string, zone: string | null | undefined): Format | null {
+  if (platform === 'PS1') return zone === 'NTSC-U' ? 'ps1-us' : zone === 'NTSC-J' ? 'ps1-jp' : 'ps1-pal';
+  if (platform === 'PS2') return zone === 'NTSC-U' ? 'ps2-us' : zone === 'NTSC-J' ? 'ps2-jp' : 'ps2';
+  return null;
 }
-const HINGE = 0.105;
-const STEP = 0.016;
-const PIVOT = 0.042;
+
+// La face, en fractions de la largeur (et de la hauteur pour le haut et le bas de la jaquette),
+// comme le boîtier 3D (styles.css, .cv-ps1-*) : la bande de la charnière, fixée à la base ; le
+// bord gauche du couvercle ; la jaquette (gauche, droite, haut et bas) ; l'axe du couvercle, en
+// mm depuis le bord gauche du boîtier
+interface Face { hinge: number; lid: number; inlay: [number, number, number]; pivot: number }
+const JEWEL_PAL: Face = { hinge: 0.09, lid: 0.09, inlay: [0.105, 0.013, 0.016], pivot: 5 };
+const DVD: Face = { hinge: 0, lid: 0, inlay: [0, 0, 0], pivot: 0 };
+const FACE: Record<Format, Face> = {
+  'ps1-pal': JEWEL_PAL,
+  'ps1-us': { hinge: 0.085, lid: 0, inlay: [0.085, 0.02, 0.02], pivot: 1.5 },
+  'ps1-jp': { hinge: 0.095, lid: 0, inlay: [0.12, 0.022, 0.038], pivot: 1.5 },
+  ps2: DVD, 'ps2-us': DVD, 'ps2-jp': DVD,
+};
+// L'obi japonais : son rabat couvre 13 % de la face (styles.css, .cv-obi)
+const OBI_W = 0.13;
+const TILT = 22;
 
 export function hasCase(platform: string | undefined): boolean {
-  return Boolean(platform && CASE[platform] && discMedia(platform));
+  return Boolean(platform && formatOf(platform, null) && discMedia(platform));
 }
 
 export interface Opening {
-  from: DOMRect;
-  src: string;
   platform: string;
-  // Zone de la version : les boîtiers PS1 européens (ou de zone inconnue) ont la charnière noire
   zone?: string | null;
-  label: DiscLabel | null;
-}
-
-const DURATION = 2300;
-
-// Épaisseur de la base, à l'échelle de la jaquette : 10 mm pour 142 de large (boîtier CD),
-// 14 mm pour 135 (boîtier DVD) ; le couvercle a la sienne (CSS, .case-lid-edge)
-function boxDepth(platform: string, width: number): number {
-  return Math.round(width * (CASE[platform] === 'dvd' ? 0.1 : 0.07));
+  // Recto de la version, et sa vraie tranche (scan) s'il y en a une
+  src: string;
+  spineSrc?: string | null;
+  // Pour la tranche dessinée (sans scan) et l'obi
+  release: Parameters<typeof SpineFace>[0]['release'];
+  // PS1 japonaise : l'exemplaire a-t-il son obi ? Sans réponse : oui, comme vendu
+  spineCard?: boolean | null;
+  // Les disques de la version, dans l'ordre (aujourd'hui le CD 1 seulement ; plusieurs : à venir)
+  discs: DiscLabel[];
 }
 
 export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const finish = useEffectEvent(() => onDone());
 
+  // Les mesures, une fois pour toutes au lancement (un nouveau rendu de la page ne relance rien)
+  const { format, kind, face, obi, k, w, h, d, pivot, lidLeft, size, disc } = useMemo(() => {
+    const format = formatOf(opening.platform, opening.zone) ?? 'ps1-pal';
+    const kind = format.startsWith('ps1') ? 'jewel' : 'dvd';
+    const face = FACE[format];
+    const mm = CASE_MM[format];
+    // Le boîtier ouvert (couvercle posé à gauche de l'axe) doit tenir dans l'écran
+    const k = Math.min((window.innerHeight * 0.42) / mm.h, 340 / mm.h, (window.innerWidth - 40) / (2 * mm.w - 2 * face.pivot));
+    const [w, h] = [mm.w * k, mm.h * k];
+    // Le disque (12 cm) : au centre de la jaquette (PS1), en bas du boîtier DVD (PS2)
+    const size = 120 * k;
+    const [inL, inR] = face.inlay;
+    return {
+      format, kind, face, k, w, h, d: Math.max(6, mm.d * k), pivot: face.pivot * k, lidLeft: face.lid * w, size,
+      obi: format === 'ps1-jp' && opening.spineCard !== false,
+      disc: kind === 'jewel' ? { x: ((inL + 1 - inR) / 2) * w, y: h / 2 } : { x: w / 2, y: h * 0.935 - size / 2 },
+    };
+  }, [opening]);
+  const [inL, inR, inTB] = face.inlay;
+
   useLayoutEffect(() => {
-    const box = root.current?.querySelector<HTMLElement>('.case-box');
-    const lid = root.current?.querySelector<HTMLElement>('.case-lid');
-    const disc = root.current?.querySelector<HTMLElement>('.case-disc');
+    const scene = root.current;
+    const travel = scene?.querySelector<HTMLElement>('.case-travel');
+    const box = scene?.querySelector<HTMLElement>('.case-box');
+    const lid = scene?.querySelector<HTMLElement>('.case-lid');
     const target = collectionTarget();
-    if (!box || !lid || !disc || !target || prefersReducedMotion()) {
+    if (!scene || !travel || !box || !lid || !target || prefersReducedMotion()) {
       finish();
       return;
     }
-    const { from } = opening;
-    const to = target.icon.getBoundingClientRect();
-    // Le boîtier grandit (petites jaquettes surtout) et se décale pour que, ouvert, il
-    // tienne dans l'écran : la charnière (bord gauche) au centre de la jaquette, si possible
-    const scale = Math.min(1.7, Math.max(1.1, 230 / from.width));
-    const half = from.width * scale;
-    // Ouvert, le couvercle d'un boîtier PS1 européen se pose plus à gauche : il pivote sur
-    // les tétons, près du bord extérieur de la charnière noire
-    const extra = isPal(opening) ? from.width * 2 * (HINGE + STEP - PIVOT) * scale : 0;
-    const hinge = Math.min(Math.max(from.left + from.width / 2, 16 + half + extra), window.innerWidth - 16 - half);
-    const shift = hinge - from.left;
-    // Trajet du disque, mesuré dans le boîtier agrandi
-    const cx = hinge + (from.width / 2) * scale;
-    const cy = from.top + from.height / 2;
-    const dx = (to.left + to.width / 2 - cx) / scale;
-    const dy = (to.top + to.height / 2 - cy) / scale;
-    const discSize = disc.getBoundingClientRect().width || from.width * 0.85;
-    const end = Math.max(0.04, (to.width * 1.3) / (discSize * scale));
-    const lift = -(60 + Math.abs(dx) * 0.1);
+    // Le déroulé, en millisecondes
+    const arrive = 520;
+    const open = obi ? arrive + 260 : arrive - 40;
+    const discIn = open + 300;
+    const landed = discIn + 680 + (opening.discs.length - 1) * 160;
+    const close = landed + 200;
+    const shut = close + 340;
+    const depart = obi ? shut + 300 : shut + 60;
+    const total = depart + 640;
+    const at = (ms: number) => Math.min(1, ms / total);
+    const options: KeyframeAnimationOptions = { duration: total, fill: 'forwards' };
 
-    // Épaisseur du boîtier : le couvercle repose sur les parois de la base. Pendant
-    // l'ouverture, le boîtier penche vers soi : on voit ses parois et la tranche du
-    // couvercle ; il se remet à plat avant que le disque ne parte.
-    const depth = boxDepth(opening.platform, from.width);
-    const tilt = 'rotateX(24deg) rotateY(-10deg)';
-    const flat = 'rotateX(0deg) rotateY(0deg)';
+    // Ouvert, le boîtier glisse vers la droite pour rester centré (le couvercle se pose à gauche)
+    const shift = w / 2 - pivot;
+    const flat = `translateX(0px) rotateX(0deg) scale(1)`;
+    const tilted = `translateX(${shift}px) rotateX(${TILT}deg) scale(1)`;
+    // Le départ : vers l'icône de l'onglet, en arc, de plus en plus petit (on voit la tranche)
+    const to = target.icon.getBoundingClientRect();
+    const dx = to.left + to.width / 2 - window.innerWidth / 2;
+    const dy = to.top + to.height / 2 - window.innerHeight / 2;
+    const end = Math.max(0.05, (to.height * 1.5) / h);
+    const lift = -(50 + Math.abs(dx) * 0.08);
+    const enter = window.innerWidth / 2 + w;
+    // La place de chaque disque dans le boîtier, mesurée avant que le boîtier ne parte à droite
+    const slots = [...scene.querySelectorAll<HTMLElement>('.case-disc-x')].map((slot) => ({ slot, rest: slot.getBoundingClientRect() }));
+
     const animations = [
+      travel.animate([
+        { transform: `translate3d(${enter}px, 0px, 0px) rotateY(-24deg) scale(0.94)`, offset: 0, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+        { transform: 'translate3d(0px, 0px, 0px) rotateY(0deg) scale(1)', offset: at(arrive) },
+        { transform: 'translate3d(0px, 0px, 0px) rotateY(0deg) scale(1)', offset: at(depart), easing: 'cubic-bezier(0.45, 0, 0.4, 1)' },
+        { transform: 'translate3d(0px, -8px, 0px) rotateY(90deg) scale(0.92)', offset: at(depart + 260), easing: 'cubic-bezier(0.3, 0, 0.6, 0.6)' },
+        { transform: `translate3d(${dx * 0.4}px, ${dy * 0.4 + lift}px, 0px) rotateY(90deg) scale(${Math.max(end, 0.6)})`, offset: at(depart + 440), easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)' },
+        { transform: `translate3d(${dx}px, ${dy}px, 0px) rotateY(90deg) scale(${end})` },
+      ], options),
       box.animate([
-        { transform: `translateX(0) scale(1) ${flat}`, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-        { transform: `translateX(${shift}px) scale(${scale}) ${tilt}`, offset: 0.18 },
-        { transform: `translateX(${shift}px) scale(${scale}) ${tilt}`, offset: 0.34, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
-        { transform: `translateX(${shift}px) scale(${scale}) ${flat}`, offset: 0.42 },
-        { transform: `translateX(${shift}px) scale(${scale}) ${flat}`, offset: 0.82, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' },
-        { transform: `translateX(0) scale(1) ${flat}` },
-      ], { duration: DURATION, fill: 'forwards' }),
+        { transform: flat, offset: 0 },
+        { transform: flat, offset: at(open), easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+        { transform: tilted, offset: at(open + 440) },
+        { transform: tilted, offset: at(close), easing: 'cubic-bezier(0.5, 0, 0.6, 1)' },
+        // Le « clac » de la fermeture : le boîtier se tasse à peine, puis se remet à plat
+        { transform: `translateX(0px) rotateX(${TILT * 0.35}deg) scale(0.985)`, offset: at(shut), easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
+        { transform: flat, offset: at(shut + 110) },
+        { transform: flat },
+      ], options),
+      // Le couvercle bute un peu au-delà de sa position ouverte, puis s'y pose ; il se referme d'un coup
       lid.animate([
-        { transform: `translateZ(${depth}px) rotateY(0deg)`, offset: 0 },
-        { transform: `translateZ(${depth}px) rotateY(0deg)`, offset: 0.1, easing: 'cubic-bezier(0.3, 1.25, 0.5, 1)' },
-        { transform: `translateZ(${depth}px) rotateY(-172deg)`, offset: 0.32 },
-        { transform: `translateZ(${depth}px) rotateY(-172deg)`, offset: 0.62, easing: 'cubic-bezier(0.5, 0, 0.3, 1)' },
-        { transform: `translateZ(${depth}px) rotateY(0deg)`, offset: 0.8 },
-        { transform: `translateZ(${depth}px) rotateY(0deg)` },
-      ], { duration: DURATION, fill: 'forwards' }),
-      disc.animate([
-        { transform: 'translateZ(2px) translate(0, 0) rotate(0deg) scale(1)', opacity: 1, offset: 0 },
-        { transform: 'translateZ(2px) translate(0, 0) rotate(0deg) scale(1)', opacity: 1, offset: 0.3, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
-        { transform: `translateZ(${depth * 2}px) translate(0, -6%) rotate(40deg) scale(1.1)`, opacity: 1, offset: 0.42, easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)' },
-        { transform: `translateZ(${depth * 2}px) translate(${dx * 0.45}px, ${dy * 0.45 + lift}px) rotate(320deg) scale(${Math.max(end, 0.5)})`, opacity: 1, offset: 0.57, easing: 'cubic-bezier(0.6, 0, 0.9, 0.5)' },
-        { transform: `translateZ(0px) translate(${dx}px, ${dy}px) rotate(640deg) scale(${end})`, opacity: 0.4, offset: 0.76 },
-        { transform: `translateZ(0px) translate(${dx}px, ${dy}px) rotate(640deg) scale(${end})`, opacity: 0, offset: 0.78 },
-        { transform: `translateZ(0px) translate(${dx}px, ${dy}px) rotate(640deg) scale(${end})`, opacity: 0 },
-      ], { duration: DURATION, fill: 'forwards' }),
-      root.current!.animate([{ opacity: 1 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], { duration: DURATION, fill: 'forwards' }),
+        { transform: `translateZ(${d}px) rotateY(0deg)`, offset: 0 },
+        { transform: `translateZ(${d}px) rotateY(0deg)`, offset: at(open + 40), easing: 'cubic-bezier(0.45, 0, 0.25, 1)' },
+        { transform: `translateZ(${d}px) rotateY(-176deg)`, offset: at(open + 400), easing: 'cubic-bezier(0.3, 0, 0.4, 1)' },
+        { transform: `translateZ(${d}px) rotateY(-171deg)`, offset: at(open + 480) },
+        { transform: `translateZ(${d}px) rotateY(-171deg)`, offset: at(close), easing: 'cubic-bezier(0.55, 0, 0.85, 0.35)' },
+        { transform: `translateZ(${d}px) rotateY(0deg)`, offset: at(shut) },
+        { transform: `translateZ(${d}px) rotateY(0deg)` },
+      ], options),
+      // Fondu à l'arrivée dans l'onglet (sur la scène : une opacité sur le boîtier l'aplatirait)
+      scene.animate([{ opacity: 1 }, { opacity: 1, offset: at(total - 90) }, { opacity: 0 }], options),
     ];
-    const received = window.setTimeout(() => receiveInCollection(target.link), DURATION * 0.77);
-    let cancelled = false;
-    Promise.all(animations.map((a) => a.finished)).then(() => { if (!cancelled) finish(); }, () => undefined);
+
+    // L'obi glisse vers la gauche avant l'ouverture, et revient une fois le boîtier fermé
+    const band = scene.querySelector<HTMLElement>('.case-obi');
+    if (band) {
+      const away = `translateZ(${d + 1}px) translateX(${-(w * OBI_W + 36)}px)`;
+      const home = `translateZ(${d + 1}px) translateX(0px)`;
+      animations.push(band.animate([
+        { transform: home, opacity: 1, offset: 0 },
+        { transform: home, opacity: 1, offset: at(arrive), easing: 'cubic-bezier(0.5, 0, 0.5, 1)' },
+        { transform: away, opacity: 0, offset: at(arrive + 260) },
+        { transform: away, opacity: 0, offset: at(shut + 20), easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
+        { transform: home, opacity: 1, offset: at(shut + 280) },
+        { transform: home, opacity: 1 },
+      ], options));
+    }
+
+    // Les disques arrivent du bas à gauche de l'écran, l'un après l'autre : leur trajet se
+    // courbe parce que la montée finit avant la course vers la droite ; ils tournent, ralentissent
+    // et se posent sur la rosace (un léger tassement)
+    slots.forEach(({ slot, rest }, i) => {
+      const lane = slot.querySelector<HTMLElement>('.case-disc-y');
+      const spin = slot.querySelector<HTMLElement>('.case-disc');
+      if (!lane || !spin) return;
+      const start = discIn + i * 160;
+      const land = start + 680;
+      const fromX = -rest.width * 0.7 - (rest.left + rest.width / 2 + shift);
+      const fromY = (window.innerHeight + rest.height * 0.4 - (rest.top + rest.height / 2)) / Math.cos((TILT * Math.PI) / 180);
+      animations.push(
+        slot.animate([
+          { transform: `translateX(${fromX}px)`, offset: 0 },
+          { transform: `translateX(${fromX}px)`, offset: at(start), easing: 'cubic-bezier(0.4, 0.1, 0.3, 1)' },
+          { transform: 'translateX(0px)', offset: at(land) },
+          { transform: 'translateX(0px)' },
+        ], options),
+        lane.animate([
+          { transform: `translateY(${fromY}px)`, offset: 0 },
+          { transform: `translateY(${fromY}px)`, offset: at(start), easing: 'cubic-bezier(0.2, 0.85, 0.35, 1)' },
+          { transform: 'translateY(0px)', offset: at(land) },
+          { transform: 'translateY(0px)' },
+        ], options),
+        spin.animate([
+          { transform: 'translateZ(90px) rotate(-420deg) scale(1)', offset: 0 },
+          { transform: 'translateZ(90px) rotate(-420deg) scale(1)', offset: at(start), easing: 'cubic-bezier(0.25, 0.6, 0.3, 1)' },
+          { transform: 'translateZ(10px) rotate(0deg) scale(1.02)', offset: at(land), easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
+          { transform: 'translateZ(2px) rotate(0deg) scale(1)', offset: at(land + 110) },
+          { transform: 'translateZ(2px) rotate(0deg) scale(1)' },
+        ], options),
+      );
+    });
+
+    // Interrompu (clic, touche, molette, glissé du doigt) : tout s'arrête là et s'efface en
+    // 0,15 s ; le geste agit normalement sur la page, et l'onglet s'éclaire quand même
+    let state: 'running' | 'stopped' | 'done' = 'running';
+    const begun = performance.now();
+    const stop = () => {
+      if (state !== 'running') return;
+      state = 'stopped';
+      for (const a of animations) a.pause();
+      receiveInCollection(target.link);
+      scene.animate([{ opacity: getComputedStyle(scene).opacity }, { opacity: 0 }], { duration: 150, fill: 'forwards' })
+        .finished.then(() => finish(), () => undefined);
+    };
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
+    for (const type of events) window.addEventListener(type, stop, { capture: true, passive: true });
+    Promise.all(animations.map((a) => a.finished)).then(() => {
+      if (state !== 'running') return;
+      state = 'done';
+      receiveInCollection(target.link);
+      finish();
+    }, () => undefined);
+
     return () => {
-      cancelled = true;
-      window.clearTimeout(received);
+      for (const type of events) window.removeEventListener(type, stop, { capture: true });
+      // Changement de page en cours de route : la scène, figée là où elle en était (styles posés
+      // par le DOM, que la politique de sécurité du site autorise), est remise dans la page une
+      // fois retirée par React, et s'efface en 0,15 s ; l'onglet, qui reste, s'éclaire
+      if (state === 'running' && performance.now() - begun > 150) {
+        const opacity = getComputedStyle(scene).opacity;
+        for (const a of animations) {
+          a.pause();
+          try { a.commitStyles(); } catch { /* scène déjà retirée */ }
+        }
+        queueMicrotask(() => {
+          document.body.append(scene);
+          scene.animate([{ opacity }, { opacity: 0 }], { duration: 150, fill: 'forwards' }).finished.finally(() => scene.remove());
+        });
+        receiveInCollection(target.link);
+      }
+      state = 'done';
       for (const a of animations) a.cancel();
     };
-  }, [opening]);
+  }, [opening, w, h, d, pivot, obi]);
 
-  const kind = CASE[opening.platform];
-  const pal = isPal(opening);
-  // PS2 d'Amérique du Nord ou du Japon : boîtier noir, sans porte-carte mémoire
-  const blackDvd = kind === 'dvd' && (opening.zone === 'NTSC-U' || opening.zone === 'NTSC-J');
+  const blackDvd = kind === 'dvd' && format !== 'ps2';
   const media = discMedia(opening.platform)!;
-  const { from } = opening;
-  const depth = boxDepth(opening.platform, from.width);
-  // La perspective part du centre du boîtier (sinon il serait vu de biais depuis le
-  // milieu de l'écran)
-  const origin = `${from.left + from.width / 2}px ${from.top + from.height / 2}px`;
+  const region = format.endsWith('-us') ? 'us' : format.endsWith('-jp') ? 'jp' : undefined;
+  // Au Japon, la vraie tranche est celle de l'obi : sans obi, la tranche dessinée
+  const spineSrc = format === 'ps1-jp' && !obi ? null : opening.spineSrc;
+  const vars = {
+    ['--depth' as string]: `${d}px`, ['--case-w' as string]: `${w}px`, ['--case-h' as string]: `${h}px`,
+    ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${1.5 * k}px`,
+  } as CSSProperties;
   return createPortal(
-    <div ref={root} className="case-fly" aria-hidden="true" style={{ perspectiveOrigin: origin }}>
-      <div className={`case-box case-${kind}${pal ? ' case-jewel-pal' : ''}${blackDvd ? ' case-dvd-black' : ''}`} style={{ left: from.left, top: from.top, width: from.width, height: from.height, ['--depth' as string]: `${depth}px`, ['--case-w' as string]: `${from.width}px` }}>
-        <div className="case-base">
-          {kind === 'dvd' && !blackDvd && <span className="case-memory"><span className="case-memory-slot" /><span>MEMORY CARD<br />HOLDER</span></span>}
-          <span className="case-well"><span className="case-hub" /></span>
-          {/* Les parois : la base a une épaisseur, le couvercle repose dessus */}
-          <span className="case-wall case-wall-top" />
-          <span className="case-wall case-wall-bottom" />
-          <span className="case-wall case-wall-left" />
-          <span className="case-wall case-wall-right" />
-        </div>
-        {/* PS1 Europe : la charnière noire, fixée à la base (elle ne bouge pas à l'ouverture),
-            avec « PlayStation » moulé, et ses parois noires */}
-        {pal && (
-          <div className="case-hinge">
-            <span className="case-hinge-top"><span className="case-hinge-text">PlayStation</span></span>
-            <span className="case-hinge-wall case-hinge-wall-top" />
-            <span className="case-hinge-wall case-hinge-wall-bottom" />
+    <div ref={root} className="case-fly" aria-hidden="true">
+      <div className="case-travel" style={{ left: (window.innerWidth - w) / 2, top: (window.innerHeight - h) / 2, width: w, height: h }}>
+        <div className={`case-box case-${kind} case-${format}${blackDvd ? ' case-dvd-black' : ''}`} style={vars}>
+          <div className="case-base">
+            {kind === 'dvd' && !blackDvd && <span className="case-memory"><span className="case-memory-slot" /><span>MEMORY CARD<br />HOLDER</span></span>}
+            <span className="case-well" style={kind === 'jewel' ? { left: disc.x - size * 0.52, top: disc.y - size * 0.52, width: size * 1.04, height: size * 1.04, margin: 0 } : undefined}>
+              <span className="case-hub" />
+            </span>
+            {/* Les parois : la base a une épaisseur, le couvercle repose dessus ; à gauche, la tranche */}
+            <span className="case-wall case-wall-top" />
+            <span className="case-wall case-wall-bottom" />
+            <span className="case-wall case-wall-right" />
+            <span className="case-wall case-wall-left case-spine">
+              {spineSrc ? <img src={spineSrc} alt="" /> : <SpineFace release={opening.release} region={region} />}
+            </span>
           </div>
-        )}
-        <div className={`case-disc media-disc-${media}`}><DiscFace media={media} label={opening.label} /></div>
-        <div className="case-lid">
-          <img className="case-lid-front" src={opening.src} alt="" />
-          {pal && <span className="case-lid-step" />}
-          <div className="case-lid-back"><span className="case-clip case-clip-top" /><span className="case-clip case-clip-bottom" /></div>
-          {/* La tranche du couvercle, côté ouverture : visible quand il pivote */}
-          <span className="case-lid-edge" />
+          {/* PS1 : la bande de la charnière, fixée à la base (elle ne bouge pas à l'ouverture) ;
+              en Europe, noire, avec « PlayStation » moulé, et ses parois */}
+          {face.hinge > 0 && (
+            <div className="case-hinge" style={{ width: face.hinge * w }}>
+              <span className="case-hinge-top">{format === 'ps1-pal' && <span className="case-hinge-text">PlayStation</span>}</span>
+              {format === 'ps1-pal' && <><span className="case-hinge-wall case-hinge-wall-top" /><span className="case-hinge-wall case-hinge-wall-bottom" /></>}
+            </div>
+          )}
+          {opening.discs.map((label, i) => (
+            <div key={i} className="case-disc-x" style={{ left: disc.x - size / 2, top: disc.y - size / 2, width: size, height: size }}>
+              <div className="case-disc-y">
+                <div className={`case-disc media-disc-${media}`}><DiscFace media={media} label={label} /></div>
+              </div>
+            </div>
+          ))}
+          <div className="case-lid" style={{ left: lidLeft, width: w - lidLeft, transformOrigin: `${pivot - lidLeft}px 50%` }}>
+            <div className="case-lid-front">
+              {format === 'ps1-pal' && <span className="case-lid-step" style={{ width: (inL - face.lid) * w }} />}
+              <img className="case-inlay" src={opening.src} alt="" draggable={false}
+                style={{ left: inL * w - lidLeft, top: inTB * h, width: (1 - inL - inR) * w, height: (1 - 2 * inTB) * h }} />
+            </div>
+            <div className="case-lid-back"><span className="case-clip case-clip-top" /><span className="case-clip case-clip-bottom" /></div>
+            {/* La tranche du couvercle, côté ouverture : visible quand il pivote */}
+            <span className="case-lid-edge" />
+          </div>
+          {obi && (
+            <span className="case-obi" style={{ width: OBI_W * w, ...obiColors(opening.release.local_title) }}>
+              <span className="case-obi-label">NTSC J</span><span className="case-obi-title">{opening.release.local_title}</span>
+            </span>
+          )}
         </div>
       </div>
     </div>,

@@ -2167,8 +2167,8 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
    en creux (≈ 5 mm sur 1,4 mm, une tous les 2,9 mm, soit ≈ 43 sur la hauteur : gris moyen, le
    bord du bas clair, le haut dans l'ombre), puis la gouttière transparente de la charnière, rayée de clair ; la jaquette commence à
    12 mm du bord. Un motif SVG d'un pas (12,1 × 2,9 mm), répété sur toute la hauteur */
-.cv-ps1-us .cv-hinge {
-  width: 8.5%;
+.cv-ps1-us .cv-hinge { width: 8.5%; }
+.cv-ps1-us .cv-hinge, .case-ps1-us .case-hinge-top {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 121 29'%3E%3Crect width='121' height='29' fill='%2308080a'/%3E%3Crect width='14' height='29' fill='%23c9ced8' fill-opacity='0.3'/%3E%3Crect x='13' width='1.5' height='29' fill='%23ffffff' fill-opacity='0.35'/%3E%3Cellipse cx='53' cy='15.4' rx='26' ry='7.4' fill='%23686c76'/%3E%3Cellipse cx='53' cy='14.4' rx='25' ry='6.6' fill='%2333363e'/%3E%3Cellipse cx='53' cy='12.6' rx='21' ry='4.2' fill='%2322242a'/%3E%3Cellipse cx='53' cy='11.4' rx='14' ry='2' fill='%23141418'/%3E%3Crect x='92' width='29' height='29' fill='%23b9bfca' fill-opacity='0.14'/%3E%3Crect x='94' width='2.5' height='29' fill='%23ffffff' fill-opacity='0.38'/%3E%3Crect x='103' width='1.5' height='29' fill='%23ffffff' fill-opacity='0.2'/%3E%3Crect x='112' width='3' height='29' fill='%23dfe3ea' fill-opacity='0.3'/%3E%3Crect x='119.5' width='1.5' height='29' fill='%23000000' fill-opacity='0.5'/%3E%3C/svg%3E") left top / 100% auto repeat-y, #08080a;
 }
 .cv-ps1-us .cv-front .cv-inlay { left: 8.5%; right: 2%; }
@@ -2176,17 +2176,17 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 /* L'obi (PS1 japonaise, CaseViewer.tsx) : son rabat sur la face, par-dessus la charnière et le bord
    de la jaquette, aux couleurs du jeu ; en haut, l'étiquette blanche « NTSC J » ; le titre de haut
    en bas. Au dos, son autre rabat, côté charnière */
-.cv-obi {
+.cv-obi, .case-obi {
   left: 0; top: 0; bottom: 0; width: 13%; display: flex; flex-direction: column; align-items: center; gap: calc(var(--case-h) * 0.025);
   padding-top: calc(var(--case-h) * 0.04); overflow: hidden; color: var(--obi-text, #fff);
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.2), transparent 35%, rgba(255, 255, 255, 0.06)), var(--obi-back, #c8202a);
   box-shadow: 1px 0 2px rgba(0, 0, 0, 0.45);
 }
-.cv-obi-label {
+.cv-obi-label, .case-obi-label {
   position: static; padding: calc(var(--case-h) * 0.008) calc(var(--case-h) * 0.01); background: #f4f4f2; color: #111;
   font: 700 calc(var(--case-h) * 0.03) / 1 system-ui, sans-serif; letter-spacing: 0.04em; white-space: nowrap;
 }
-.cv-obi-title {
+.cv-obi-title, .case-obi-title {
   position: static; flex: 1 1 auto; min-height: 0; overflow: hidden; writing-mode: vertical-rl; white-space: nowrap;
   font: 800 calc(var(--case-h) * 0.05) / 1.1 system-ui, 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif;
 }
@@ -3405,47 +3405,62 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .motion .nav-link.is-receiving { color: #fff; }
 .motion .nav-link.is-receiving .nav-icon { animation: receive 0.6s var(--ease); }
 
-/* ---------- Boîtier qui s'ouvre (CaseOpening.tsx) ----------
-   Dessinés d'après les boîtiers officiels ; le couvercle pivote sur la charnière (à gauche),
-   le disque sort de sa cuvette. Les animations sont réglées dans le composant. */
-/* Une scène en 3D : la perspective vient du conteneur (son point de fuite est posé au
-   centre du boîtier, CaseOpening.tsx) ; rien d'aplatissant (filtre, overflow) sur le
-   boîtier, sinon ses parois seraient écrasées */
+/* ---------- Boîtier qu'on range dans la collection (CaseOpening.tsx) ----------
+   Dessinés d'après les boîtiers officiels, aux mesures du boîtier 3D : le couvercle pivote sur la
+   charnière (à gauche), le disque arrive et se pose dans sa cuvette. Les animations et les mesures
+   (charnière, place de la jaquette et du disque, axe du couvercle) sont réglées dans le composant. */
+/* Une scène en 3D : la perspective vient du conteneur (point de fuite au centre de l'écran, où se
+   joue l'animation) ; rien d'aplatissant (filtre, opacité, overflow) sur le boîtier ni sur ce qui
+   le porte, sinon ses parois seraient écrasées */
 .case-fly { position: fixed; inset: 0; z-index: 1000; pointer-events: none; perspective: 1300px; }
-.case-box { position: absolute; transform-origin: left center; transform-style: preserve-3d; }
+.case-travel { position: absolute; transform-style: preserve-3d; }
+.case-box { position: absolute; inset: 0; transform-origin: center; transform-style: preserve-3d; }
 .case-base { transform-style: preserve-3d; }
-/* Les parois de la base, debout sur ses quatre bords (hauteur : --depth) */
+/* Les parois de la base, debout sur ses quatre bords (hauteur : l'épaisseur du boîtier) */
 .case-wall { position: absolute; display: block; background: var(--wall); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
 .case-wall-top { left: 0; right: 0; top: 0; height: var(--depth); transform-origin: top; transform: rotateX(90deg); }
 .case-wall-bottom { left: 0; right: 0; bottom: 0; height: var(--depth); transform-origin: bottom; transform: rotateX(-90deg); }
 .case-wall-left { top: 0; bottom: 0; left: 0; width: var(--depth); transform-origin: left; transform: rotateY(-90deg); }
 .case-wall-right { top: 0; bottom: 0; right: 0; width: var(--depth); transform-origin: right; transform: rotateY(90deg); }
+/* À gauche, la tranche : le scan de la version, sinon la tranche dessinée (Spine.tsx). On la voit
+   quand le boîtier se tourne pour partir vers « Ma collection », comme rangé sur une étagère */
+.case-spine { overflow: hidden; background: #0b0b0d; }
+.case-spine img { display: block; width: 100%; height: 100%; object-fit: fill; }
+.case-spine .spine-face { height: 100%; }
 /* La tranche du couvercle, côté ouverture, qui descend vers la base */
 .case-lid-edge { position: absolute; top: 0; bottom: 0; right: 0; width: var(--lid-depth); transform-origin: right; transform: rotateY(-90deg); background: var(--wall-edge, var(--wall)); }
 .case-base, .case-lid, .case-lid-front, .case-lid-back { position: absolute; inset: 0; }
-.case-lid { transform-origin: left center; transform-style: preserve-3d; transform: translateZ(var(--depth)); }
+.case-lid { transform-style: preserve-3d; transform: translateZ(var(--depth)); }
 .case-lid-front, .case-lid-back { width: 100%; height: 100%; backface-visibility: hidden; border-radius: 3px; }
-.case-lid-front { object-fit: cover; }
+.case-inlay { position: absolute; display: block; object-fit: cover; }
 .case-lid-back { transform: rotateY(180deg); }
-.case-well, .case-hub, .case-disc { position: absolute; inset: 0; margin: auto; aspect-ratio: 1; height: auto; border-radius: 50%; }
-.case-disc { width: 84%; max-height: 92%; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); }
+.case-well, .case-hub { position: absolute; inset: 0; margin: auto; aspect-ratio: 1; height: auto; border-radius: 50%; }
+/* Le disque : trois étages pour un trajet courbe (la course vers la droite, la montée, puis la
+   hauteur et la rotation) */
+.case-disc-x, .case-disc-y { position: absolute; transform-style: preserve-3d; }
+.case-disc-y { inset: 0; }
+.case-disc { position: absolute; inset: 0; border-radius: 50%; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); }
 .case-disc .media-disc-face { display: block; width: 100%; height: 100%; }
 
-/* PS1 : boîtier CD simple, cadre cristal, plateau noir */
-.case-jewel { --wall: linear-gradient(90deg, rgba(225, 230, 245, 0.34), rgba(160, 168, 190, 0.18)); --wall-edge: rgba(225, 230, 245, 0.45); --lid-depth: max(3px, calc(var(--depth) * 0.3)); }
+/* PS1 : boîtier CD, cadre cristal, plateau noir */
+.case-jewel { --wall: linear-gradient(90deg, rgba(225, 230, 245, 0.34), rgba(160, 168, 190, 0.18)); --wall-edge: rgba(225, 230, 245, 0.45); --lid-depth: max(3px, calc(var(--depth) * 0.22)); }
 .case-jewel .case-base {
   border-radius: 3px;
-  background:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.1) 0 2px, transparent 2px 5px) left / 7% 100% no-repeat,
-    linear-gradient(90deg, transparent 7%, rgba(255, 255, 255, 0.16) 7% calc(7% + 1px), transparent calc(7% + 1px)),
-    linear-gradient(160deg, #18181c, #0b0b0e);
+  background: linear-gradient(160deg, #18181c, #0b0b0e);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), inset 0 0 0 3px rgba(0, 0, 0, 0.55), 0 28px 50px rgba(0, 0, 0, 0.55);
 }
-.case-jewel .case-well { width: 90%; max-height: 96%; background: radial-gradient(circle, #131317 0 62%, #09090b 100%); box-shadow: inset 0 0 0 2px #202026, inset 0 3px 8px rgba(0, 0, 0, 0.85); }
+.case-jewel .case-well { background: radial-gradient(circle, #131317 0 62%, #09090b 100%); box-shadow: inset 0 0 0 2px #202026, inset 0 3px 8px rgba(0, 0, 0, 0.85); }
 .case-jewel .case-hub {
   width: 23%;
   background: radial-gradient(circle, #050507 0 27%, transparent 28%), repeating-conic-gradient(#30303a 0 9deg, #0d0d10 9deg 30deg);
   box-shadow: 0 0 0 2px #050507, 0 0 0 3px rgba(255, 255, 255, 0.12);
+}
+/* Le couvercle en acrylique transparent : bords clairs qui prennent la lumière, la jaquette dessous,
+   un reflet par-dessus ; autour d'elle, on voit le plateau noir et la charnière au travers */
+.case-jewel .case-lid-front { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), inset 0 0 0 4px rgba(225, 230, 242, 0.18); }
+.case-jewel .case-lid-front::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06) 30%, transparent 50%, rgba(255, 255, 255, 0.1) 76%, transparent);
 }
 /* Couvercle vu de l'intérieur : plastique transparent sur le dos du livret, deux pattes */
 .case-jewel .case-lid-back {
@@ -3455,44 +3470,36 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .case-jewel .case-clip { position: absolute; left: 0; width: 6%; height: 10%; background: rgba(255, 255, 255, 0.38); border-radius: 0 3px 3px 0; }
 .case-jewel .case-clip-top { top: 9%; }
 .case-jewel .case-clip-bottom { bottom: 9%; }
-/* PS1 Europe (PAL), d'après photos : à gauche de la jaquette, la charnière noire (≈ 13 mm
-   pour un livret de 120) fixée à la base, puis le décroché de l'acrylique (≈ 2 mm). Le
-   boîtier reste calé sur la jaquette de la page : base et couvercle s'étendent à gauche,
-   et le couvercle pivote sur le bord de la charnière noire, qui ne bouge pas. */
-/* (mêmes proportions que HINGE, STEP et PIVOT dans CaseOpening.tsx) */
-.case-jewel-pal { --hinge-w: calc(var(--case-w) * 0.105); --step: calc(var(--case-w) * 0.016); --pivot: calc(var(--case-w) * 0.042); }
-.case-jewel-pal .case-base { left: calc(-1 * (var(--hinge-w) + var(--step))); background: linear-gradient(160deg, #18181c, #0b0b0e); }
-.case-jewel-pal .case-wall-left { background: #0b0b0d; }
-.case-jewel-pal .case-wall-top, .case-jewel-pal .case-wall-bottom { background: linear-gradient(90deg, #121214 0 var(--hinge-w), transparent 0), var(--wall); }
-/* Le couvercle pivote sur les tétons, près du bord extérieur de la charnière (5 mm) : ouvert,
-   il se pose à gauche et laisse voir la charnière noire, restée en place entre lui et le plateau */
-.case-jewel-pal .case-lid { left: calc(-1 * var(--step)); transform-origin: calc(var(--pivot) - var(--hinge-w)) 50%; }
-.case-jewel-pal .case-lid-front { left: var(--step); width: calc(100% - var(--step)); border-radius: 0 3px 3px 0; }
-.case-lid-step {
-  position: absolute; left: 0; top: 0; bottom: 0; width: var(--step); backface-visibility: hidden;
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.7) 0 1px, transparent 1px calc(100% - 1px), rgba(0, 0, 0, 0.55) calc(100% - 1px)),
-    linear-gradient(90deg, rgba(232, 236, 246, 0.5), rgba(214, 220, 234, 0.32) 60%, rgba(200, 206, 222, 0.22)), #0b0b0e;
-}
-.case-hinge {
-  position: absolute; top: 0; bottom: 0; left: calc(-1 * (var(--hinge-w) + var(--step))); width: var(--hinge-w);
-  transform-style: preserve-3d;
-}
-.case-hinge-top {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transform: translateZ(var(--depth));
-  border-radius: 3px 0 0 3px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08) 9%, transparent 22%), linear-gradient(90deg, #1e1e22, #0e0e10 55%, #19191c);
+/* La bande de la charnière, fixée à la base, juste sous le couvercle : elle reste en place quand
+   il s'ouvre. Europe : noire, « PlayStation » moulé ; Amérique du Nord : alvéoles (même dessin que
+   le boîtier 3D, .cv-ps1-us .cv-hinge) ; Japon : nervures verticales */
+.case-hinge { position: absolute; left: 0; top: 0; bottom: 0; transform-style: preserve-3d; }
+.case-hinge-top { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transform: translateZ(calc(var(--depth) - 0.5px)); border-radius: 3px 0 0 3px; }
+.case-ps1-pal .case-hinge-top {
+  background: linear-gradient(90deg, rgba(244, 247, 252, 0.42), rgba(236, 240, 250, 0.18) 7%, rgba(255, 255, 255, 0.05) 17%, transparent 28%), linear-gradient(90deg, #1e1e22, #0e0e10 55%, #19191c);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.12), inset 1px 0 0 rgba(255, 255, 255, 0.08);
 }
+.case-ps1-jp .case-hinge-top { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 1px, rgba(255, 255, 255, 0.02) 1px 3px), #141417; box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.3); }
 .case-hinge-text {
   writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: 0.02em;
-  font: 600 calc(var(--case-w) * 0.062) / 1 system-ui, sans-serif; color: #0b0b0d;
+  font: 600 calc(var(--case-h) * 0.06) / 1 system-ui, sans-serif; color: #0b0b0d;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.16), 0 -1px 0 rgba(0, 0, 0, 0.7);
 }
-/* Les parois de la charnière (vues quand le boîtier penche) : noires */
+/* Les parois de la charnière européenne (vues quand le boîtier penche) : noires */
 .case-hinge-wall { position: absolute; left: 0; right: 0; height: var(--depth); background: #121214; }
 .case-hinge-wall-top { top: 0; transform-origin: top; transform: rotateX(90deg); }
 .case-hinge-wall-bottom { bottom: 0; transform-origin: bottom; transform: rotateX(-90deg); }
+.case-ps1-pal .case-wall-top, .case-ps1-pal .case-wall-bottom { background: linear-gradient(90deg, #121214 0 9%, transparent 0), var(--wall); }
+/* PS1 Europe : le décroché de l'acrylique, entre la charnière noire et la jaquette (bord gauche
+   du couvercle) */
+.case-lid-step {
+  position: absolute; left: 0; top: 0; bottom: 0; backface-visibility: hidden;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.7) 0 1px, transparent 1px calc(100% - 1px), rgba(0, 0, 0, 0.55) calc(100% - 1px)),
+    linear-gradient(90deg, rgba(232, 236, 246, 0.5), rgba(214, 220, 234, 0.32) 60%, rgba(200, 206, 222, 0.22));
+}
+/* PS1 japonaise : l'obi, par-dessus le couvercle (même dessin que le boîtier 3D, .cv-obi) */
+.case-obi { position: absolute; transform: translateZ(calc(var(--depth) + 1px)); backface-visibility: hidden; }
 
 /* PS2 : boîtier DVD européen, bleu translucide. À droite, le porte-carte mémoire moulé en
    haut, puis la cuvette (plus bas) et son ergot à trois branches ; à gauche, deux agrafes. */
@@ -3519,7 +3526,7 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
   -webkit-mask: radial-gradient(circle, #000 0 70%, transparent 71%);
   mask: radial-gradient(circle, #000 0 70%, transparent 71%);
 }
-.case-dvd .case-disc { inset: auto 6.5% 6.5% 6.5%; width: auto; max-height: none; margin: 0; }
+.case-dvd .case-inlay { border-radius: 3px; }
 /* Le porte-carte mémoire : une encoche à la forme de la carte, et son inscription moulée */
 .case-memory {
   position: absolute; left: 24%; top: 3%; width: 52%; height: 24%;
