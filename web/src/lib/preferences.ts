@@ -82,10 +82,12 @@ export const rememberedCollectionView = (): CollectionView => {
 export const rememberCollectionView = (value: CollectionView) => write(COLLECTION_VIEW_KEY, value);
 
 // Déconnexion après inactivité, réglée pour CET appareil (un PC partagé n'a pas besoin
-// du même délai qu'un téléphone personnel). Modérateurs : une heure au plus.
-export const IDLE_CHOICES = [15, 30, 60, 240, 1440, 10080];
+// du même délai qu'un téléphone personnel). Modérateurs : une journée au plus (leur compte
+// peut modifier le catalogue). « Rester connecté sur cet appareil », à la connexion : 30 jours.
+export const IDLE_CHOICES = [15, 30, 60, 240, 1440, 10080, 43200];
 export const DEFAULT_IDLE_MINUTES = 60;
-export const MODERATOR_MAX_IDLE_MINUTES = 60;
+export const STAY_SIGNED_IN_MINUTES = 43200;
+export const MODERATOR_MAX_IDLE_MINUTES = 1440;
 const IDLE_KEY = 'carte-memoire:inactivite';
 const ACTIVITY_KEY = 'carte-memoire:derniere-activite';
 
@@ -95,6 +97,8 @@ export function idleMinutes(moderator: boolean): number {
   return moderator ? Math.min(minutes, MODERATOR_MAX_IDLE_MINUTES) : minutes;
 }
 export const rememberIdleMinutes = (minutes: number) => write(IDLE_KEY, String(minutes));
+// La case « Rester connecté » est-elle cochée sur cet appareil (un délai d'au moins une journée) ?
+export const staysSignedIn = () => (Number(read(IDLE_KEY, '')) || 0) >= 1440;
 
 export const lastActivity = () => Number(read(ACTIVITY_KEY, '0')) || 0;
 export const touchActivity = (at: number) => write(ACTIVITY_KEY, String(at));

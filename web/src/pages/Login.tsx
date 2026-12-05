@@ -5,6 +5,7 @@ import { errorMessage } from '../lib/errors';
 import { safeNext } from '../auth/RequireAuth';
 import { useAuth } from '../auth/AuthContext';
 import { codeStillNeeded } from '../lib/trust';
+import { DEFAULT_IDLE_MINUTES, rememberIdleMinutes, STAY_SIGNED_IN_MINUTES, staysSignedIn } from '../lib/preferences';
 import { tr } from '../lib/i18n';
 import { usePageTitle } from '../lib/title';
 import { useTurnstile } from '../lib/turnstile';
@@ -19,12 +20,16 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Rester connecté sur cet appareil : 30 jours sans activité avant la déconnexion automatique
+  // (modérateurs : une journée, lib/preferences.ts), sinon le délai conseillé (une heure)
+  const [stay, setStay] = useState(staysSignedIn);
   const { refresh } = useAuth();
   const turnstile = useTurnstile('login');
   const passkeysSupported = typeof window !== 'undefined' && 'PublicKeyCredential' in window;
 
   // Après connexion : le code du second facteur, sauf passkey ou navigateur de confiance
   async function afterSignIn() {
+    rememberIdleMinutes(stay ? STAY_SIGNED_IN_MINUTES : DEFAULT_IDLE_MINUTES);
     const { data } = await supabase.auth.getSession();
     if (data.session && await codeStillNeeded(data.session)) {
       navigate(`/connexion/verification?next=${encodeURIComponent(next)}`, { replace: true });
@@ -67,6 +72,14 @@ export function Login() {
       {next.startsWith('/collection') && (
         <p className="notice">{tr('Connecte-toi pour ranger ta collection : les versions que tu possèdes, celles que tu cherches, leur état et leur prix. Pas encore de compte ?')} <Link to="/inscription">{tr('Crée-le gratuitement')}</Link>.</p>
       )}
+
+      <label className="check-row">
+        <input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} />
+        <span>
+          {tr('Rester connecté sur cet appareil')}
+          <span className="hint">{tr('30 jours sans activité avant d’être déconnecté (une journée pour un modérateur). Pas sur un ordinateur partagé. Modifiable dans Mon compte.')}</span>
+        </span>
+      </label>
 
       {passkeysSupported && (
         <>
