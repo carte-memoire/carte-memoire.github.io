@@ -780,7 +780,7 @@ export const EN: Record<string, string> = {
   "Ce que montre ton image": "What your image shows",
   "Ce que montre l’image": "What the image shows",
   "Dos seul : pose les coins sur les plis, sans les tranches.": "Back only: put the corners on the folds, without the spines.",
-  "Dos avec ses deux tranches : pose les coins aux bords de la feuille entière, tranches comprises. Elles apparaîtront sur les côtés du boîtier en 3D.": "Back with both spines: put the corners on the edges of the whole sheet, spines included. They will show on the sides of the 3D case.",
+  "Dos avec ses deux tranches : pose les coins aux bords de la feuille entière, tranches comprises. Les pointillés doivent tomber sur les plis : sinon, ajuste les coins. Les tranches apparaîtront sur les côtés du boîtier en 3D.": "Back with both spines: put the corners on the edges of the whole sheet, spines included. The dotted lines must fall on the folds: if not, adjust the corners. The spines will show on the sides of the 3D case.",
   "Sans cadre : les proportions des coins posés, telles quelles.": "No frame: the proportions of the corners you placed, as they are.",
   "Image trop lourde (25 Mo maximum).": "Image too large (25 MB maximum).",
   "Appareil photo": "Camera",

@@ -16,8 +16,9 @@ export type Quad = [Point, Point, Point, Point];
 // pour les éditions collector, les bundles, les boîtes en carton…). Le boîtier de
 // chaque console est dans lib/cases.ts.
 // Un format proposé au recadrage : proportions fixes (`ratio`), ou celles des coins posés,
-// bornées par `min` et `max`
-export interface FormatChoice<F extends string = string> { value: F; label: string; ratio: number | null; min?: number; max?: number }
+// bornées par `min` et `max` ; `guides` : des traits verticaux à montrer au recadrage (part de la
+// largeur : les plis d'un verso avec ses tranches)
+export interface FormatChoice<F extends string = string> { value: F; label: string; ratio: number | null; min?: number; max?: number; guides?: number[] }
 
 export const CASE_FORMATS: FormatChoice<CaseFormat>[] = [
   { value: 'cd', label: tr('Boîtier CD (carré)'), ratio: CASE_RATIO.cd },
@@ -60,7 +61,8 @@ export function backFormats(zone?: string | null): FormatChoice<BackFormat>[] {
   return [
     { value: 'back', label: tr('Dos seul'), ratio: back },
     measured
-      ? { value: 'back-spines', label: tr('Dos avec ses deux tranches'), ratio: PS1_PAL_SHEET_MM.w / PS1_PAL_SHEET_MM.h }
+      ? { value: 'back-spines', label: tr('Dos avec ses deux tranches'), ratio: PS1_PAL_SHEET_MM.w / PS1_PAL_SHEET_MM.h,
+        guides: [PS1_PAL_SHEET_MM.spine / PS1_PAL_SHEET_MM.w, 1 - PS1_PAL_SHEET_MM.spine / PS1_PAL_SHEET_MM.w] }
       : { value: 'back-spines', label: tr('Dos avec ses deux tranches'), ratio: null, min: back * (FOLDED_MIN + 0.02), max: back * (FOLDED_MAX - 0.02) },
     { value: 'free', label: tr('Sans cadre (libre)'), ratio: null },
   ];
@@ -99,6 +101,14 @@ function squareToQuad(q: Quad) {
     d: p1.y - p0.y + g * p1.y, e: p3.y - p0.y + h * p3.y, f: p0.y,
     g, h,
   };
+}
+
+// Le point (s, t) du carré unité (0 à 1, de gauche à droite et de haut en bas) dans le
+// quadrilatère, perspective comprise : un trait de pli suit la photo prise de biais
+export function pointInQuad(quad: Quad, s: number, t: number): Point {
+  const m = squareToQuad(quad);
+  const w = m.g * s + m.h * t + 1;
+  return { x: (m.a * s + m.b * t + m.c) / w, y: (m.d * s + m.e * t + m.f) / w };
 }
 
 // La jaquette redressée : chaque point de l'image finale va chercher sa couleur dans la

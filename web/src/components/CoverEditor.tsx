@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
-  CASE_FORMATS, coverRatio, insetQuad, outputSize, rotatePhoto, warpCover, type FormatChoice, type Point, type Quad,
+  CASE_FORMATS, coverRatio, insetQuad, outputSize, pointInQuad, rotatePhoto, warpCover, type FormatChoice, type Point, type Quad,
 } from '../lib/coverPhoto';
 import { encodeImage } from '../lib/images';
 import { errorMessage } from '../lib/errors';
@@ -9,6 +9,7 @@ import { tr } from '../lib/i18n';
 const HANDLE = 15; // rayon des poignées, en pixels d'écran
 const LOUPE = 112; // taille de la loupe
 const ZOOM = 3;
+const NO_GUIDES: number[] = [];
 
 // Les coins forment-ils un quadrilatère « propre » (convexe, dans le bon ordre) ?
 function isConvex(q: Quad): boolean {
@@ -53,6 +54,9 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
   const svg = useRef<SVGSVGElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
   const loupe = useRef<HTMLCanvasElement>(null);
+  // Traits de pli du format choisi (verso avec ses tranches), sur la photo et sur l'aperçu : s'ils ne
+  // tombent pas sur les plis de la feuille, les coins sont mal posés
+  const guides = formats.find((f) => f.value === format)?.guides ?? NO_GUIDES;
 
   // La photo elle-même est affichée telle quelle (canvas, mis en forme par
   // .cover-editor-holder > canvas), sous les coins
@@ -77,10 +81,20 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
       const out = warpCover(source, quad, width, height);
       target.width = width;
       target.height = height;
-      target.getContext('2d')!.drawImage(out, 0, 0);
+      const context = target.getContext('2d')!;
+      context.drawImage(out, 0, 0);
+      context.save();
+      context.setLineDash([4, 3]);
+      context.lineWidth = 1.5;
+      context.strokeStyle = '#2fd6a6';
+      for (const g of guides) {
+        const x = Math.round(g * width) + 0.5;
+        context.beginPath(); context.moveTo(x, 0); context.lineTo(x, height); context.stroke();
+      }
+      context.restore();
     });
     return () => cancelAnimationFrame(frame);
-  }, [source, quad, format, formats]);
+  }, [source, quad, format, formats, guides]);
 
   // Loupe : le coin déplacé, grossi, pour le poser précisément (le doigt le cache)
   useEffect(() => {
@@ -165,6 +179,10 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
             role="img" aria-label={tr('Coins de la jaquette sur la photo')}>
             <path className="cover-editor-shade" fillRule="evenodd" d={`M0 0H${source.width}V${source.height}H0Z M${points.replace(/ /g, ' L')}Z`} />
             <polygon className="cover-editor-edge" points={points} />
+            {isConvex(quad) && guides.map((g) => {
+              const top = pointInQuad(quad, g, 0), bottom = pointInQuad(quad, g, 1);
+              return <line key={g} className="cover-editor-guide" x1={top.x} y1={top.y} x2={bottom.x} y2={bottom.y} />;
+            })}
             {quad.map((p, i) => (
               <circle key={i} className={drag === i ? 'cover-editor-handle is-active' : 'cover-editor-handle'} cx={p.x} cy={p.y} r={r} strokeWidth={2.5 * scale} />
             ))}

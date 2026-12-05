@@ -112,3 +112,16 @@ describe('formats du verso PS1 au recadrage', () => {
     expect(backFormats('NTSC-U').find((f) => f.value === 'back-spines')!.ratio).toBeNull();
   });
 });
+
+describe('traits de pli au recadrage', () => {
+  it('suivent la perspective des coins posés (rectangle : simple proportion)', async () => {
+    const { backFormats, pointInQuad } = await import('./coverPhoto');
+    const guides = backFormats('PAL').find((f) => f.value === 'back-spines')!.guides!;
+    expect(guides[0]).toBeCloseTo(13 / 163, 5);
+    expect(guides[1]).toBeCloseTo(150 / 163, 5);
+    const quad = [{ x: 0, y: 0 }, { x: 1630, y: 0 }, { x: 1630, y: 1220 }, { x: 0, y: 1220 }] as const;
+    const p = pointInQuad([...quad] as never, guides[0], 1);
+    expect(p.x).toBeCloseTo(130, 5);
+    expect(p.y).toBeCloseTo(1220, 5);
+  });
+});

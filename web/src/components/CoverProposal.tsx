@@ -405,6 +405,6 @@ export function backFormatHint(format: BackFormat): string {
   return format === 'back'
     ? tr('Dos seul : pose les coins sur les plis, sans les tranches.')
     : format === 'back-spines'
-      ? tr('Dos avec ses deux tranches : pose les coins aux bords de la feuille entière, tranches comprises. Elles apparaîtront sur les côtés du boîtier en 3D.')
+      ? tr('Dos avec ses deux tranches : pose les coins aux bords de la feuille entière, tranches comprises. Les pointillés doivent tomber sur les plis : sinon, ajuste les coins. Les tranches apparaîtront sur les côtés du boîtier en 3D.')
       : tr('Sans cadre : les proportions des coins posés, telles quelles.');
 }
