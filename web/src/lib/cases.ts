@@ -138,11 +138,13 @@ export function caseFormatFor(platform?: string | null, editionType?: string | n
 
 // Verso PS1 : la feuille glissée sous le plateau. Elle peut être envoyée seule (le dos) ou
 // entière, avec ses deux tranches pliées de part et d'autre (tranche gauche | dos | tranche
-// droite, d'une seule pièce). Largeur / hauteur du dos seul, mesurées sur les versos
-// ScreenScraper : 1,125 en Europe (et zone inconnue), 1,168 en Amérique du Nord, 1,165 au Japon.
-// Pas le pack avec Multitap (une boîte en carton).
+// droite, d'une seule pièce). Feuille PAL mesurée par l'utilisateur (2026-12-05) : 163 × 122 mm,
+// chaque tranche 13 mm, donc un dos de 137 × 122 mm (1,123, comme les versos ScreenScraper) ;
+// Amérique du Nord et Japon : le dos seul des versos ScreenScraper, 1,168 et 1,165 (feuille pas
+// encore mesurée). Pas le pack avec Multitap (une boîte en carton).
+export const PS1_PAL_SHEET_MM = { w: 163, h: 122, spine: 13 };
 export function ps1BackRatio(zone?: string | null): number {
-  return zone === 'NTSC-U' ? 1.168 : zone === 'NTSC-J' ? 1.165 : 1.125;
+  return zone === 'NTSC-U' ? 1.168 : zone === 'NTSC-J' ? 1.165 : (PS1_PAL_SHEET_MM.w - 2 * PS1_PAL_SHEET_MM.spine) / PS1_PAL_SHEET_MM.h;
 }
 export const hasFoldedBack = (platform?: string | null, editionType?: string | null, editionName?: string | null): boolean =>
   platform === 'PS1' && !isMultitapPack(platform, editionType, editionName);
@@ -150,9 +152,12 @@ export const hasFoldedBack = (platform?: string | null, editionType?: string | n
 // Europe) ; recadré « avec ses tranches », il reste entre ces bornes
 export const FOLDED_MIN = 1.08;
 export const FOLDED_MAX = 1.5;
-// La part de la largeur d'un verso que prend CHAQUE tranche (0 : le dos seul), d'après ses
-// proportions ; les deux tranches ont la même largeur
+// La part de la largeur d'un verso que prend CHAQUE tranche (0 : le dos seul) ; les deux tranches
+// ont la même largeur. PAL : la part mesurée sur la feuille (13 / 163), qui reste juste sur un scan
+// un peu étiré en largeur ou en hauteur (Toshinden : 1000 × 728, plis à 74 et 926 px) ; ailleurs,
+// d'après le dos seul
 export function backSpineShare(ratio: number, zone?: string | null): number {
   const back = ps1BackRatio(zone);
-  return ratio >= back * FOLDED_MIN && ratio <= back * FOLDED_MAX ? (ratio - back) / 2 / ratio : 0;
+  if (ratio < back * FOLDED_MIN || ratio > back * FOLDED_MAX) return 0;
+  return zone === 'NTSC-U' || zone === 'NTSC-J' ? (ratio - back) / 2 / ratio : PS1_PAL_SHEET_MM.spine / PS1_PAL_SHEET_MM.w;
 }

@@ -20,7 +20,9 @@ export const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   // des faces avant et arrière (CASE_WALL_MM), pour que les boîtiers sans scan aient la même que
   // les autres. Un boîtier dont la tranche est scannée prend exactement la largeur de son scan,
   // plus ses faces.
-  'ps1-pal': { w: 143, h: 130, d: 15.4 },
+  // Mesures de l'utilisateur sur un boîtier PAL (2026-12-05) : 143 × 130 × 17 mm, la tranche de la
+  // feuille 13 mm entre deux faces de 2 mm
+  'ps1-pal': { w: 143, h: 130, d: 17 },
   // Amérique du Nord : boîtier CD d'un disque, 142 × 125 mm (≈ 10 mm d'épaisseur, comme un
   // boîtier CD ordinaire) ; Japon : 142 × 130 mm
   'ps1-us': { w: 142, h: 125, d: 10.2 },
@@ -78,6 +80,7 @@ export const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
 // qui a en plus l'épaisseur de sa face avant et de sa face arrière, 1,5 mm chacune (dans tous les
 // boîtiers). Boîte en carton : son côté est la tranche elle-même, rien ne s'ajoute.
 const CASE_WALL_MM = 1.5;
+const PAL_WALL_MM = 2;
 const CARDBOARD = new Set(['nes', 'nes-jp', 'snes', 'snes-jp', 'gb', 'gb-jp', 'gba-jp', 'n64', 'n64-jp', 'ps1-multitap', 'gc-jp']);
 
 // Dreamcast (provisoire) : l'aspect des boîtiers CD de la PS1, épais en Europe, fin ailleurs
@@ -188,7 +191,9 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // elle, va sur un côté du boîtier. Vue de dos, la tranche gauche de la feuille est du côté de
   // l'ouverture (cv-side), la droite du côté de la charnière (cv-spine) : pliées, elles s'y posent
   // telles quelles, sans les retourner
-  const sheet = share > 0 ? { width: `${100 / (1 - 2 * share)}%`, marginLeft: `${(-100 * share) / (1 - 2 * share)}%`, maxWidth: 'none' } as CSSProperties : undefined;
+  // (posé en absolu : le cadre du dos centre son contenu, ce qui décalait l'image élargie et
+  // laissait voir le début de la tranche droite)
+  const sheet = share > 0 ? { position: 'absolute', top: 0, height: '100%', width: `${100 / (1 - 2 * share)}%`, left: `${(-100 * share) / (1 - 2 * share)}%`, maxWidth: 'none' } as CSSProperties : undefined;
   const sheetSpine = (from: number) => share > 0 && pulled.backSrc ? (
     <span className="cv-sheet-spine" aria-hidden="true">
       <img src={pulled.backSrc} alt="" draggable={false} style={{ width: `${100 / share}%`, marginLeft: `${(-100 * from) / share}%` }} />
@@ -215,7 +220,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // Épaisseur : la largeur de la vraie tranche sur toute sa hauteur, plus les deux faces (bornée,
   // au cas où un scan serait mal recadré), sinon celle du format. La tranche scannée est posée
   // entre les deux faces (--spine-wall, Spine.tsx)
-  const wall = CARDBOARD.has(format) ? 0 : CASE_WALL_MM * k;
+  const wall = CARDBOARD.has(format) ? 0 : (format === 'ps1-pal' ? PAL_WALL_MM : CASE_WALL_MM) * k;
   // Verso avec ses tranches : la largeur d'une de ses tranches (prioritaire sur le scan de la tranche)
   const stripRatio = share > 0 && backRatio ? share * backRatio : spineSrc ? spineRatio : null;
   const d = stripRatio ? Math.min(Math.max((h - 2 * round) * stripRatio + 2 * wall, mm.d * k * 0.5), mm.d * k * 1.6) : mm.d * k;

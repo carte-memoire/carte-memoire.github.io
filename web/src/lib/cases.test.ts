@@ -81,9 +81,14 @@ describe('exposition : les vraies dimensions des boîtes', () => {
 
 describe('verso PS1 avec ses deux tranches', () => {
   it('reconnaît la feuille entière à sa largeur (scan Actua Soccer, 1934 × 1433)', () => {
-    const share = backSpineShare(1934 / 1433, 'PAL');
-    // chaque tranche ≈ 161 px sur 1934
-    expect(share * 1934).toBeCloseTo(161, -1);
+    // PAL : chaque tranche fait 13 mm sur une feuille de 163 mm
+    expect(backSpineShare(1934 / 1433, 'PAL')).toBeCloseTo(13 / 163, 5);
+    expect(backSpineShare(163 / 122, null)).toBeCloseTo(13 / 163, 5);
+  });
+  it('scan un peu étiré (Toshinden, 1000 × 728, plis à 74 et 926 px) : la tranche coupée couvre le pli', () => {
+    const cut = backSpineShare(1000 / 728, 'PAL') * 1000;
+    expect(cut).toBeGreaterThan(74);
+    expect(cut).toBeLessThan(85);
   });
   it('le dos seul, ou une image carrée, n’a pas de tranches', () => {
     expect(backSpineShare(ps1BackRatio('PAL'), 'PAL')).toBe(0);
