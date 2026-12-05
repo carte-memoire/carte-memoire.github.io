@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
-  CASE_FORMATS, coverRatio, insetQuad, outputSize, pointInQuad, rotatePhoto, warpCover, type FormatChoice, type Point, type Quad,
+  CASE_FORMATS, alignmentGrid, coverRatio, insetQuad, outputSize, pointInQuad, rotatePhoto, warpCover, type FormatChoice, type Point, type Quad,
 } from '../lib/coverPhoto';
 import { encodeImage } from '../lib/images';
 import { errorMessage } from '../lib/errors';
@@ -57,6 +57,10 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
   // Traits de pli du format choisi (verso avec ses tranches), sur la photo et sur l'aperçu : s'ils ne
   // tombent pas sur les plis de la feuille, les coins sont mal posés
   const guides = formats.find((f) => f.value === format)?.guides ?? NO_GUIDES;
+  // Grille d'alignement, sur tous les recadrages : les lignes de texte et les bords de la jaquette
+  // doivent la suivre ; masquable si elle gêne pour poser un coin
+  const [showGrid, setShowGrid] = useState(true);
+  const grid = showGrid && isConvex(quad) ? alignmentGrid(coverRatio(format, quad, formats)) : null;
 
   // La photo elle-même est affichée telle quelle (canvas, mis en forme par
   // .cover-editor-holder > canvas), sous les coins
@@ -84,6 +88,18 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
       const context = target.getContext('2d')!;
       context.drawImage(out, 0, 0);
       context.save();
+      if (grid) {
+        context.lineWidth = 1;
+        context.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+        for (const g of grid.cols) {
+          const x = Math.round(g * width) + 0.5;
+          context.beginPath(); context.moveTo(x, 0); context.lineTo(x, height); context.stroke();
+        }
+        for (const g of grid.rows) {
+          const y = Math.round(g * height) + 0.5;
+          context.beginPath(); context.moveTo(0, y); context.lineTo(width, y); context.stroke();
+        }
+      }
       context.setLineDash([4, 3]);
       context.lineWidth = 1.5;
       context.strokeStyle = '#2fd6a6';
@@ -94,7 +110,7 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
       context.restore();
     });
     return () => cancelAnimationFrame(frame);
-  }, [source, quad, format, formats, guides]);
+  }, [source, quad, format, formats, guides, showGrid]);
 
   // Loupe : le coin déplacé, grossi, pour le poser précisément (le doigt le cache)
   useEffect(() => {
@@ -169,7 +185,7 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
 
   return (
     <div className="cover-editor">
-      <p className="hint">{tr('Place chaque rond sur un coin de la jaquette (touche ou clique près d’un coin pour l’y amener). L’aperçu montre le résultat redressé.')}</p>
+      <p className="hint">{tr('Place chaque rond sur un coin de la jaquette (touche ou clique près d’un coin pour l’y amener). L’aperçu montre le résultat redressé.')} {tr('Les lignes de texte et les bords doivent suivre la grille.')}</p>
       <div className="cover-editor-body">
         <div className="cover-editor-stage">
           <div className="cover-editor-frame">
@@ -179,6 +195,14 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
             role="img" aria-label={tr('Coins de la jaquette sur la photo')}>
             <path className="cover-editor-shade" fillRule="evenodd" d={`M0 0H${source.width}V${source.height}H0Z M${points.replace(/ /g, ' L')}Z`} />
             <polygon className="cover-editor-edge" points={points} />
+            {grid?.cols.map((g) => {
+              const top = pointInQuad(quad, g, 0), bottom = pointInQuad(quad, g, 1);
+              return <line key={`c${g}`} className="cover-editor-grid" x1={top.x} y1={top.y} x2={bottom.x} y2={bottom.y} />;
+            })}
+            {grid?.rows.map((g) => {
+              const left = pointInQuad(quad, 0, g), right = pointInQuad(quad, 1, g);
+              return <line key={`r${g}`} className="cover-editor-grid" x1={left.x} y1={left.y} x2={right.x} y2={right.y} />;
+            })}
             {isConvex(quad) && guides.map((g) => {
               const top = pointInQuad(quad, g, 0), bottom = pointInQuad(quad, g, 1);
               return <line key={g} className="cover-editor-guide" x1={top.x} y1={top.y} x2={bottom.x} y2={bottom.y} />;
@@ -196,6 +220,9 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
             <button type="button" className="button button-small" onClick={() => rotate(-1)} title={tr("Tourner d'un quart de tour vers la gauche")}>{tr('↺ Tourner')}</button>
             <button type="button" className="button button-small" onClick={() => rotate(1)} title={tr("Tourner d'un quart de tour vers la droite")}>{tr('↻ Tourner')}</button>
             <button type="button" className="link-button small" onClick={() => setQuad(insetQuad(source.width, source.height))}>{tr('Replacer les coins')}</button>
+            <button type="button" className="link-button small" aria-pressed={showGrid} onClick={() => setShowGrid((v) => !v)}>
+              {showGrid ? tr('Masquer la grille') : tr('Afficher la grille')}
+            </button>
           </div>
         </div>
       </div>

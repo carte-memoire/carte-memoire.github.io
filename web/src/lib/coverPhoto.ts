@@ -116,6 +116,14 @@ function squareToQuad(q: Quad) {
   };
 }
 
+// Grille d'alignement du recadrage : des cases à peu près carrées, 6 rangées sur la hauteur ;
+// une tranche étroite n'a que des traits horizontaux. Parts de la largeur (cols) et de la hauteur (rows)
+export function alignmentGrid(ratio: number, rowCount = 6): { cols: number[]; rows: number[] } {
+  const colCount = Math.max(1, Math.round(rowCount * ratio));
+  const cuts = (n: number) => Array.from({ length: n - 1 }, (_, i) => (i + 1) / n);
+  return { cols: cuts(colCount), rows: cuts(rowCount) };
+}
+
 // Le point (s, t) du carré unité (0 à 1, de gauche à droite et de haut en bas) dans le
 // quadrilatère, perspective comprise : un trait de pli suit la photo prise de biais
 export function pointInQuad(quad: Quad, s: number, t: number): Point {

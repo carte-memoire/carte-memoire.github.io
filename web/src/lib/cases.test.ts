@@ -125,3 +125,13 @@ describe('traits de pli au recadrage', () => {
     expect(p.y).toBeCloseTo(1220, 5);
   });
 });
+
+describe("grille d'alignement au recadrage", () => {
+  it('des cases à peu près carrées, et seulement des traits horizontaux sur une tranche', async () => {
+    const { alignmentGrid } = await import('./coverPhoto');
+    expect(alignmentGrid(1)).toEqual({ cols: [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6], rows: [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6] });
+    expect(alignmentGrid(0.5).cols).toEqual([1 / 3, 2 / 3]);
+    expect(alignmentGrid(13 / 122).cols).toEqual([]);
+    expect(alignmentGrid(13 / 122).rows).toHaveLength(5);
+  });
+});
