@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOX_MM, CASE_RATIO, caseFormatFor, exhibitBox, exhibitSpan, hasSpineCard, isCartridge, platformCase } from './cases';
+import { backSpineShare, BOX_MM, CASE_RATIO, caseFormatFor, exhibitBox, exhibitSpan, hasFoldedBack, hasSpineCard, isCartridge, platformCase, ps1BackRatio } from './cases';
 
 describe('boîtier selon la console et la zone', () => {
   it('une version japonaise NES (Famicom) prend la boîte en largeur', () => {
@@ -76,5 +76,24 @@ describe('exposition : les vraies dimensions des boîtes', () => {
     expect(exhibitBox('PS2', 'collector', 'PAL')).toEqual({ format: null, w: 135, h: 190 });
     expect(exhibitBox('PS1', 'bundle', 'PAL', 'Pack console')).toEqual({ format: null, w: 130, h: 130 });
     expect(exhibitBox('PS5', 'standard', 'PAL').format).toBeNull();
+  });
+});
+
+describe('verso PS1 avec ses deux tranches', () => {
+  it('reconnaît la feuille entière à sa largeur (scan Actua Soccer, 1934 × 1433)', () => {
+    const share = backSpineShare(1934 / 1433, 'PAL');
+    // chaque tranche ≈ 161 px sur 1934
+    expect(share * 1934).toBeCloseTo(161, -1);
+  });
+  it('le dos seul, ou une image carrée, n’a pas de tranches', () => {
+    expect(backSpineShare(ps1BackRatio('PAL'), 'PAL')).toBe(0);
+    expect(backSpineShare(ps1BackRatio('NTSC-U'), 'NTSC-U')).toBe(0);
+    expect(backSpineShare(1, 'PAL')).toBe(0);
+    expect(backSpineShare(2.5, 'PAL')).toBe(0);
+  });
+  it('seulement les boîtiers PS1, pas le pack avec Multitap', () => {
+    expect(hasFoldedBack('PS1', 'standard', null)).toBe(true);
+    expect(hasFoldedBack('PS1', 'bundle', 'Multitap')).toBe(false);
+    expect(hasFoldedBack('PS2', 'standard', null)).toBe(false);
   });
 });

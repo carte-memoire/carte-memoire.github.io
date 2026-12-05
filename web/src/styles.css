@@ -2142,6 +2142,10 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .cv-nocover strong { color: var(--text); font-size: 1.05rem; line-height: 1.25; text-wrap: balance; }
 .cv-nocover .cover-missing-text { font-size: 0.68rem; }
 .cv-spine .spine-face, .cv-side .spine-face { height: 100%; }
+/* Verso envoyé avec ses deux tranches : chacune sur un côté du boîtier, entre ses faces avant et
+   arrière (CaseViewer.tsx, sheetSpine), la feuille élargie pour n'en montrer que la tranche */
+.cv-sheet-spine { position: absolute; top: 0; bottom: 0; left: var(--spine-wall, 0px); right: var(--spine-wall, 0px); overflow: hidden; pointer-events: none; }
+.cv-sheet-spine img { display: block; height: 100%; max-width: none; pointer-events: none; }
 /* Le reflet du plastique, sur toutes les faces vues de face */
 .cv-gloss { inset: 0; pointer-events: none; background: linear-gradient(120deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 32%, transparent 52%, rgba(255, 255, 255, 0.06) 78%, transparent); }
 .cv-back-inlay { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: rgba(255, 255, 255, 0.55); font-weight: 700; text-align: center; padding: 12%; }

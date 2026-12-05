@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { obiColors, SpineFace, spineKind } from './Spine';
 import { CameraIcon } from './Cover';
 import { prefersReducedMotion } from '../lib/motion';
-import { isMultitapPack } from '../lib/cases';
+import { backSpineShare, hasFoldedBack, isMultitapPack } from '../lib/cases';
 import { tr } from '../lib/i18n';
 
 // Un jeu sorti de l'étagère : son boîtier glisse vers soi, tranche en avant, puis pivote
@@ -171,6 +171,29 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
     img.decode().then(() => { if (active && img.naturalHeight) setSpineRatio(img.naturalWidth / img.naturalHeight); }, () => undefined);
     return () => { active = false; };
   }, [spineSrc, spineRatio]);
+  // Verso PS1 envoyé entier, avec ses deux tranches (tranche gauche | dos | tranche droite) : la part
+  // de la largeur que prend chaque tranche (0 : le dos seul), d'après ses proportions (lib/cases.ts)
+  const folded = kind === 'ps1' && hasFoldedBack(pulled.release.platform.short_name, pulled.release.edition_type, pulled.release.edition_name);
+  const [backRatio, setBackRatio] = useState<number | null>(null);
+  useEffect(() => {
+    if (!folded || !pulled.backSrc) return;
+    let active = true;
+    const img = new Image();
+    img.src = pulled.backSrc;
+    img.decode().then(() => { if (active && img.naturalHeight) setBackRatio(img.naturalWidth / img.naturalHeight); }, () => undefined);
+    return () => { active = false; };
+  }, [folded, pulled.backSrc]);
+  const share = folded && pulled.backSrc && backRatio ? backSpineShare(backRatio, pulled.release.zone) : 0;
+  // Le dos, au milieu de la feuille, élargi pour que ses tranches sortent du cadre ; chaque tranche,
+  // elle, va sur un côté du boîtier. Vue de dos, la tranche gauche de la feuille est du côté de
+  // l'ouverture (cv-side), la droite du côté de la charnière (cv-spine) : pliées, elles s'y posent
+  // telles quelles, sans les retourner
+  const sheet = share > 0 ? { width: `${100 / (1 - 2 * share)}%`, marginLeft: `${(-100 * share) / (1 - 2 * share)}%`, maxWidth: 'none' } as CSSProperties : undefined;
+  const sheetSpine = (from: number) => share > 0 && pulled.backSrc ? (
+    <span className="cv-sheet-spine" aria-hidden="true">
+      <img src={pulled.backSrc} alt="" draggable={false} style={{ width: `${100 / share}%`, marginLeft: `${(-100 * from) / share}%` }} />
+    </span>
+  ) : null;
   // Boîte Super Famicom dont l'illustration est imprimée de côté (Square : Final Fantasy VI,
   // Chrono Trigger…) : la jaquette, plus large que haute, est tournée d'un quart de tour
   const [sideways, setSideways] = useState(false);
@@ -193,7 +216,9 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // au cas où un scan serait mal recadré), sinon celle du format. La tranche scannée est posée
   // entre les deux faces (--spine-wall, Spine.tsx)
   const wall = CARDBOARD.has(format) ? 0 : CASE_WALL_MM * k;
-  const d = spineSrc && spineRatio ? Math.min(Math.max((h - 2 * round) * spineRatio + 2 * wall, mm.d * k * 0.5), mm.d * k * 1.6) : mm.d * k;
+  // Verso avec ses tranches : la largeur d'une de ses tranches (prioritaire sur le scan de la tranche)
+  const stripRatio = share > 0 && backRatio ? share * backRatio : spineSrc ? spineRatio : null;
+  const d = stripRatio ? Math.min(Math.max((h - 2 * round) * stripRatio + 2 * wall, mm.d * k * 0.5), mm.d * k * 1.6) : mm.d * k;
 
   // Trajet entre la tranche sur l'étagère et le centre de la scène
   function keyframes(): Keyframe[] {
@@ -385,21 +410,23 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
               {kind === 'fds' && <span className="cv-diskette" />}
               <span className={pulled.backSrc ? 'cv-inlay cv-back-inlay has-image' : 'cv-inlay cv-back-inlay'}>
                 {pulled.backSrc
-                  ? <img src={pulled.backSrc} alt="" draggable={false} />
+                  ? <img src={pulled.backSrc} alt="" draggable={false} style={sheet} />
                   : <><span>{title}</span>{pulled.release.product_code && <small>{pulled.release.product_code}</small>}</>}
               </span>
               {obi && <span className="cv-obi cv-obi-back" />}
               <span className="cv-gloss" />
             </div>
             <div className="cv-face cv-spine" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(-90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${wall}px` })}>
-              <SpineFace release={pulled.release} region={region} src={spineSrc} />
+              {/* Japon avec son obi : l'obi couvre la tranche de la feuille */}
+              {share > 0 && !obi ? sheetSpine(1 - share) : <SpineFace release={pulled.release} region={region} src={spineSrc} />}
               <span className="cv-gloss" />
             </div>
             {/* Côté ouverture : la seconde tranche du verso (boîtier CD), le plastique lisse et sa rainure (DVD) */}
             <div className="cv-face cv-side" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${wall}px` })}>
               {/* Boîte en carton : le titre aussi sur l'autre tranche */}
               {/* (Japon : la vraie tranche est celle de l'obi, qui n'entoure que le côté charnière) */}
-              {(kind === 'ps1' || kind === 'dc' || kind === 'nes' || kind === 'snes' || kind === 'n64' || kind === 'gb') && <SpineFace release={pulled.release} region={region} src={format === 'ps1-jp' ? null : spineSrc} />}
+              {share > 0 ? sheetSpine(0)
+                : (kind === 'ps1' || kind === 'dc' || kind === 'nes' || kind === 'snes' || kind === 'n64' || kind === 'gb') && <SpineFace release={pulled.release} region={region} src={format === 'ps1-jp' ? null : spineSrc} />}
               {/* PS2 : la rainure où l'on glisse les doigts pour ouvrir le boîtier */}
               {kind === 'ps2' && <span className="cv-notch" />}
               <span className="cv-gloss" />

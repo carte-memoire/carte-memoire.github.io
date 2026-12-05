@@ -1,5 +1,5 @@
 import { tr } from './i18n';
-import { CASE_RATIO, type CaseFormat } from './cases';
+import { CASE_RATIO, FOLDED_MAX, FOLDED_MIN, ps1BackRatio, type CaseFormat } from './cases';
 
 export { caseFormatFor, type CaseFormat } from './cases';
 
@@ -15,7 +15,11 @@ export type Quad = [Point, Point, Point, Point];
 // 135 × 190 mm), ou libre (sans cadre : les proportions de ce qui est photographié,
 // pour les éditions collector, les bundles, les boîtes en carton…). Le boîtier de
 // chaque console est dans lib/cases.ts.
-export const CASE_FORMATS: { value: CaseFormat; label: string; ratio: number | null }[] = [
+// Un format proposé au recadrage : proportions fixes (`ratio`), ou celles des coins posés,
+// bornées par `min` et `max`
+export interface FormatChoice<F extends string = string> { value: F; label: string; ratio: number | null; min?: number; max?: number }
+
+export const CASE_FORMATS: FormatChoice<CaseFormat>[] = [
   { value: 'cd', label: tr('Boîtier CD (carré)'), ratio: CASE_RATIO.cd },
   { value: 'dvd', label: tr('Boîtier DVD (PS2, GameCube)'), ratio: CASE_RATIO.dvd },
   { value: 'carton', label: tr('Boîte en carton (NES)'), ratio: CASE_RATIO.carton },
@@ -37,13 +41,29 @@ export const fixedRatio = (format: CaseFormat): number => CASE_FORMATS.find((f) 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // Largeur / hauteur : celle du format, ou estimée d'après les côtés du quadrilatère
-export function coverRatio(format: CaseFormat, quad: Quad): number {
-  const ratio = CASE_FORMATS.find((f) => f.value === format)?.ratio;
-  if (ratio) return ratio;
+export function coverRatio(format: string, quad: Quad, formats: FormatChoice[] = CASE_FORMATS): number {
+  const choice = formats.find((f) => f.value === format);
+  if (choice?.ratio) return choice.ratio;
   const width = (distance(quad[0], quad[1]) + distance(quad[3], quad[2])) / 2;
   const height = (distance(quad[0], quad[3]) + distance(quad[1], quad[2])) / 2;
-  return height > 0 ? Math.min(3, Math.max(1 / 3, width / height)) : 1;
+  return height > 0 ? Math.min(choice?.max ?? 3, Math.max(choice?.min ?? 1 / 3, width / height)) : 1;
 }
+
+// Verso PS1 (lib/cases.ts, ps1BackRatio) : le dos seul, aux proportions fixes de la zone, ou la
+// feuille entière avec ses deux tranches, aux proportions des coins posés (bornées : le boîtier
+// 3D reconnaît ses tranches à sa largeur), ou libre
+export type BackFormat = 'back' | 'back-spines' | 'free';
+export function backFormats(zone?: string | null): FormatChoice<BackFormat>[] {
+  const back = ps1BackRatio(zone);
+  return [
+    { value: 'back', label: tr('Dos seul'), ratio: back },
+    { value: 'back-spines', label: tr('Dos avec ses deux tranches'), ratio: null, min: back * (FOLDED_MIN + 0.02), max: back * (FOLDED_MAX - 0.02) },
+    { value: 'free', label: tr('Sans cadre (libre)'), ratio: null },
+  ];
+}
+// Le format de départ d'un verso : avec ses tranches si l'image est nettement plus large que le dos seul
+export const guessBackFormat = (ratio: number, zone?: string | null): BackFormat =>
+  (ratio >= ps1BackRatio(zone) * FOLDED_MIN ? 'back-spines' : 'back');
 
 // Taille finale : dans 480 × 672, comme les jaquettes du site
 export function outputSize(ratio: number, maxWidth = 480, maxHeight = 672): { width: number; height: number } {

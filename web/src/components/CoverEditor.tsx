@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
-  CASE_FORMATS, coverRatio, insetQuad, outputSize, rotatePhoto, warpCover, type CaseFormat, type Point, type Quad,
+  CASE_FORMATS, coverRatio, insetQuad, outputSize, rotatePhoto, warpCover, type FormatChoice, type Point, type Quad,
 } from '../lib/coverPhoto';
 import { encodeImage } from '../lib/images';
 import { errorMessage } from '../lib/errors';
@@ -25,11 +25,19 @@ function isConvex(q: Quad): boolean {
 
 // Recadrage d'une photo de jaquette : on pose chaque coin sur un coin de la boîte
 // (toucher l'image déplace le coin le plus proche), l'aperçu montre le résultat redressé.
-export function CoverEditor({ image, quad: initialQuad, format, onFormat, onBack, onDone, backLabel = tr('Autre photo'), doneLabel = tr('Valider ce recadrage') }: {
+// `formats` : les formats proposés (par défaut, les boîtes des consoles) ; `maxSize` : la
+// taille de l'image finale (verso : plus grande, pour que son texte reste lisible) ;
+// `formatHint` : une explication sous les formats (où poser les coins)
+export function CoverEditor<F extends string>({ image, quad: initialQuad, format, onFormat, onBack, onDone, backLabel = tr('Autre photo'), doneLabel = tr('Valider ce recadrage'),
+  formats = CASE_FORMATS as unknown as FormatChoice<F>[], formatsLabel = tr('Format de la jaquette'), formatHint, maxSize = [480, 672] }: {
   image: HTMLCanvasElement;
   quad?: Quad;
-  format: CaseFormat;
-  onFormat: (format: CaseFormat) => void;
+  format: F;
+  onFormat: (format: F) => void;
+  formats?: FormatChoice<F>[];
+  formatsLabel?: string;
+  formatHint?: string;
+  maxSize?: [number, number];
   onBack: () => void;
   onDone: (blob: Blob) => Promise<void> | void;
   backLabel?: string;
@@ -65,14 +73,14 @@ export function CoverEditor({ image, quad: initialQuad, format, onFormat, onBack
     const frame = requestAnimationFrame(() => {
       const target = preview.current;
       if (!target || !isConvex(quad)) return;
-      const { width, height } = outputSize(coverRatio(format, quad), 150, 210);
+      const { width, height } = outputSize(coverRatio(format, quad, formats), 150, 210);
       const out = warpCover(source, quad, width, height);
       target.width = width;
       target.height = height;
       target.getContext('2d')!.drawImage(out, 0, 0);
     });
     return () => cancelAnimationFrame(frame);
-  }, [source, quad, format]);
+  }, [source, quad, format, formats]);
 
   // Loupe : le coin déplacé, grossi, pour le poser précisément (le doigt le cache)
   useEffect(() => {
@@ -131,7 +139,7 @@ export function CoverEditor({ image, quad: initialQuad, format, onFormat, onBack
     setBusy(true);
     setError('');
     try {
-      const { width, height } = outputSize(coverRatio(format, quad));
+      const { width, height } = outputSize(coverRatio(format, quad, formats), ...maxSize);
       await onDone(await encodeImage(warpCover(source, quad, width, height)));
     } catch (e) {
       setError(errorMessage(e));
@@ -173,13 +181,14 @@ export function CoverEditor({ image, quad: initialQuad, format, onFormat, onBack
           </div>
         </div>
       </div>
-      <div className="pills" role="group" aria-label={tr('Format de la jaquette')}>
-        {CASE_FORMATS.map((f) => (
+      <div className="pills" role="group" aria-label={formatsLabel}>
+        {formats.map((f) => (
           <button key={f.value} type="button" className={f.value === format ? 'pill active' : 'pill'} aria-pressed={f.value === format} onClick={() => onFormat(f.value)}>
             {f.label}
           </button>
         ))}
       </div>
+      {formatHint && <p className="hint">{formatHint}</p>}
       {error && <p className="error">{error}</p>}
       <div className="actions">
         <button type="button" className="button" onClick={onBack} disabled={busy}>{backLabel}</button>

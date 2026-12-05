@@ -1,10 +1,11 @@
-import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../lib/errors';
 import { cameraAvailable, isTouchDevice } from '../lib/barcode';
-import { caseFormatFor, type CaseFormat, type Quad } from '../lib/coverPhoto';
+import { backFormats, caseFormatFor, guessBackFormat, type BackFormat, type CaseFormat, type Quad } from '../lib/coverPhoto';
+import { hasFoldedBack } from '../lib/cases';
 import { extensionOf, imageFromClipboard, loadPhoto, removeCoverFiles } from '../lib/images';
 import { fetchWebImage, imageFromTransfer, imageUrlFromText, isImageDrag } from '../lib/webImage';
 import { usePhotoReceiver } from '../lib/photoLink';
@@ -64,6 +65,10 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
   const [step, setStep] = useState<Step>('choose');
   const [format, setFormat] = useState<CaseFormat>(() => caseFormatFor(release.platform.short_name, release.edition_type, release.zone, release.edition_name));
   const [photo, setPhoto] = useState<{ image: HTMLCanvasElement; quad?: Quad } | null>(null);
+  // Verso PS1 : le dos seul, ou la feuille entière avec ses deux tranches (lib/cases.ts)
+  const folded = back && hasFoldedBack(release.platform.short_name, release.edition_type, release.edition_name);
+  const foldedFormats = useMemo(() => backFormats(release.zone), [release.zone]);
+  const [backFormat, setBackFormat] = useState<BackFormat>('back');
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [sent, setSent] = useState('');
@@ -80,16 +85,22 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
   // Photo prise sur le téléphone relié : le recadrage s'ouvre ici
   const receiver = usePhotoReceiver(step === 'phone' ? link : null, (p) => {
     setFormat(p.format);
-    setPhoto({ image: p.image, quad: p.quad });
-    setStep('edit');
+    edit(p.image, p.quad);
   });
+
+  // Recadrage de l'image reçue. Verso PS1 : avec ses tranches si elle est nettement plus large
+  // que le dos seul (le membre peut changer)
+  function edit(image: HTMLCanvasElement, quad?: Quad) {
+    if (folded) setBackFormat(guessBackFormat(image.width / image.height, release.zone));
+    setPhoto({ image, quad });
+    setStep('edit');
+  }
 
   async function openFile(file: Blob | null | undefined) {
     if (!file) return;
     setError('');
     try {
-      setPhoto({ image: await loadPhoto(file) });
-      setStep('edit');
+      edit(await loadPhoto(file));
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -332,7 +343,7 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
 
       {step === 'camera' && (
         <>
-          <CoverCamera format={format} onFormat={setFormat} onPhoto={(image, quad) => { setPhoto({ image, quad }); setStep('edit'); }} />
+          <CoverCamera format={format} onFormat={setFormat} onPhoto={(image, quad) => edit(image, quad)} />
           <button type="button" className="link-button small" onClick={() => setStep('choose')}>{tr('Retour')}</button>
         </>
       )}
@@ -355,10 +366,14 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
         </>
       )}
 
-      {step === 'edit' && photo && (
-        <CoverEditor image={photo.image} quad={photo.quad} format={format} onFormat={setFormat}
+      {step === 'edit' && photo && (folded ? (
+        <CoverEditor image={photo.image} quad={photo.quad} format={backFormat} onFormat={setBackFormat}
+          formats={foldedFormats} formatsLabel={tr('Ce que montre ton image')} formatHint={backFormatHint(backFormat)} maxSize={[1000, 1000]}
           onBack={() => { setPhoto(null); setStep('choose'); }} onDone={submit} />
-      )}
+      ) : (
+        <CoverEditor image={photo.image} quad={photo.quad} format={format} onFormat={setFormat}
+          onBack={() => { setPhoto(null); setStep('choose'); }} onDone={submit} maxSize={back ? [1000, 1000] : undefined} />
+      ))}
 
       {step === 'done' && (
         <div className="scan-done" role="status">
@@ -383,4 +398,13 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
       {error && <p className="error">{error}</p>}
     </div>
   );
+}
+
+// Où poser les coins d'un verso PS1, selon ce que montre l'image
+export function backFormatHint(format: BackFormat): string {
+  return format === 'back'
+    ? tr('Dos seul : pose les coins sur les plis, sans les tranches.')
+    : format === 'back-spines'
+      ? tr('Dos avec ses deux tranches : pose les coins aux bords de la feuille entière, tranches comprises. Elles apparaîtront sur les côtés du boîtier en 3D.')
+      : tr('Sans cadre : les proportions des coins posés, telles quelles.');
 }

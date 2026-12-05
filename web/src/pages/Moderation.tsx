@@ -452,7 +452,7 @@ function CoverSubmissionCard({ submission: s, onDone }: { submission: Submission
         </figure>
         <figure>
           <figcaption className="field-label">{back ? tr('Verso proposé') : tr('Jaquette proposée')}</figcaption>
-          <ProposedCover path={coverPath} platform={release?.platform.short_name} editionType={release?.edition_type} editionName={release?.edition_name} zone={release?.zone} edited={edited} onEdited={setEdited} />
+          <ProposedCover path={coverPath} platform={release?.platform.short_name} editionType={release?.edition_type} editionName={release?.edition_name} zone={release?.zone} edited={edited} onEdited={setEdited} side={back ? 'back' : 'front'} />
         </figure>
       </div>
       <label className="field">

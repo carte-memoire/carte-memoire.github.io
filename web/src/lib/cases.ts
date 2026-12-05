@@ -135,3 +135,24 @@ export function caseFormatFor(platform?: string | null, editionType?: string | n
   if (editionType === 'collector' || editionType === 'bundle') return 'free';
   return platformCase(platform, zone) ?? 'cd';
 }
+
+// Verso PS1 : la feuille glissée sous le plateau. Elle peut être envoyée seule (le dos) ou
+// entière, avec ses deux tranches pliées de part et d'autre (tranche gauche | dos | tranche
+// droite, d'une seule pièce). Largeur / hauteur du dos seul, mesurées sur les versos
+// ScreenScraper : 1,125 en Europe (et zone inconnue), 1,168 en Amérique du Nord, 1,165 au Japon.
+// Pas le pack avec Multitap (une boîte en carton).
+export function ps1BackRatio(zone?: string | null): number {
+  return zone === 'NTSC-U' ? 1.168 : zone === 'NTSC-J' ? 1.165 : 1.125;
+}
+export const hasFoldedBack = (platform?: string | null, editionType?: string | null, editionName?: string | null): boolean =>
+  platform === 'PS1' && !isMultitapPack(platform, editionType, editionName);
+// Un verso avec ses tranches est nettement plus large que le dos seul (exemple : 1,35 en
+// Europe) ; recadré « avec ses tranches », il reste entre ces bornes
+export const FOLDED_MIN = 1.08;
+export const FOLDED_MAX = 1.5;
+// La part de la largeur d'un verso que prend CHAQUE tranche (0 : le dos seul), d'après ses
+// proportions ; les deux tranches ont la même largeur
+export function backSpineShare(ratio: number, zone?: string | null): number {
+  const back = ps1BackRatio(zone);
+  return ratio >= back * FOLDED_MIN && ratio <= back * FOLDED_MAX ? (ratio - back) / 2 / ratio : 0;
+}
