@@ -2298,6 +2298,15 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .cv-ps1-pal .cv-spine::after, .cv-ps1-pal .cv-side::after { content: ''; position: absolute; top: 0; bottom: 0; width: 24%; pointer-events: none; }
 .cv-ps1-pal .cv-spine::after { right: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.09) 45%, rgba(236, 240, 250, 0.26) 80%, rgba(244, 247, 252, 0.46)); }
 .cv-ps1-pal .cv-side::after { left: 0; background: linear-gradient(270deg, transparent, rgba(255, 255, 255, 0.09) 45%, rgba(236, 240, 250, 0.26) 80%, rgba(244, 247, 252, 0.46)); }
+/* De chaque côté de la tranche imprimée (scan ou feuille du verso), l'épaisseur de la face avant
+   et de la face arrière (2 mm chacune, mesurées sur un boîtier PAL, --spine-wall) : de l'acrylique
+   clair vu par la tranche, plus brillant au bord, comme le dessus et le dessous du boîtier */
+.cv-ps1-pal .cv-spine, .cv-ps1-pal .cv-side {
+  background:
+    linear-gradient(90deg, rgba(244, 247, 252, 0.5), rgba(214, 220, 232, 0.4) 1px, rgba(170, 176, 190, 0.34) var(--spine-wall), transparent var(--spine-wall)),
+    linear-gradient(270deg, rgba(244, 247, 252, 0.5), rgba(214, 220, 232, 0.4) 1px, rgba(170, 176, 190, 0.34) var(--spine-wall), transparent var(--spine-wall)),
+    #0b0b0d;
+}
 .cv-ps1-pal .cv-hinge {
   background:
     linear-gradient(90deg, rgba(244, 247, 252, 0.42), rgba(236, 240, 250, 0.18) 7%, rgba(255, 255, 255, 0.05) 17%, transparent 28%),
