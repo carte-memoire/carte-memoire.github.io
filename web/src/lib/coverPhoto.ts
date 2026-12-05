@@ -1,5 +1,5 @@
 import { tr } from './i18n';
-import { CASE_RATIO, FOLDED_MAX, FOLDED_MIN, ps1BackRatio, type CaseFormat } from './cases';
+import { CASE_RATIO, FOLDED_MAX, FOLDED_MIN, PS1_PAL_SHEET_MM, ps1BackRatio, type CaseFormat } from './cases';
 
 export { caseFormatFor, type CaseFormat } from './cases';
 
@@ -50,14 +50,18 @@ export function coverRatio(format: string, quad: Quad, formats: FormatChoice[] =
 }
 
 // Verso PS1 (lib/cases.ts, ps1BackRatio) : le dos seul, aux proportions fixes de la zone, ou la
-// feuille entière avec ses deux tranches, aux proportions des coins posés (bornées : le boîtier
-// 3D reconnaît ses tranches à sa largeur), ou libre
+// feuille entière avec ses deux tranches (PAL : aux proportions de la feuille mesurée, 163 × 122 mm,
+// pour que ses plis tombent toujours au même endroit ; ailleurs, pas encore mesurée, celles des
+// coins posés, bornées : le boîtier 3D reconnaît ses tranches à sa largeur), ou libre
 export type BackFormat = 'back' | 'back-spines' | 'free';
 export function backFormats(zone?: string | null): FormatChoice<BackFormat>[] {
   const back = ps1BackRatio(zone);
+  const measured = zone !== 'NTSC-U' && zone !== 'NTSC-J';
   return [
     { value: 'back', label: tr('Dos seul'), ratio: back },
-    { value: 'back-spines', label: tr('Dos avec ses deux tranches'), ratio: null, min: back * (FOLDED_MIN + 0.02), max: back * (FOLDED_MAX - 0.02) },
+    measured
+      ? { value: 'back-spines', label: tr('Dos avec ses deux tranches'), ratio: PS1_PAL_SHEET_MM.w / PS1_PAL_SHEET_MM.h }
+      : { value: 'back-spines', label: tr('Dos avec ses deux tranches'), ratio: null, min: back * (FOLDED_MIN + 0.02), max: back * (FOLDED_MAX - 0.02) },
     { value: 'free', label: tr('Sans cadre (libre)'), ratio: null },
   ];
 }

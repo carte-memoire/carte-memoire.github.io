@@ -102,3 +102,13 @@ describe('verso PS1 avec ses deux tranches', () => {
     expect(hasFoldedBack('PS2', 'standard', null)).toBe(false);
   });
 });
+
+describe('formats du verso PS1 au recadrage', () => {
+  it('PAL : la feuille avec ses tranches aux proportions mesurées, reconnue par le boîtier 3D', async () => {
+    const { backFormats } = await import('./coverPhoto');
+    const spines = backFormats('PAL').find((f) => f.value === 'back-spines')!;
+    expect(spines.ratio).toBeCloseTo(163 / 122, 5);
+    expect(backSpineShare(spines.ratio!, 'PAL')).toBeCloseTo(13 / 163, 5);
+    expect(backFormats('NTSC-U').find((f) => f.value === 'back-spines')!.ratio).toBeNull();
+  });
+});
