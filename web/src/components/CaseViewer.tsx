@@ -236,7 +236,10 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   const wall = CARDBOARD.has(format) ? 0 : (format === 'ps1-pal' ? PAL_WALL_MM : CASE_WALL_MM) * k;
   // Verso avec ses tranches : la largeur d'une de ses tranches (prioritaire sur le scan de la tranche)
   const stripRatio = share > 0 && backRatio ? share * backRatio : spineSrc ? spineRatio : null;
-  const d = stripRatio ? Math.min(Math.max((h - 2 * round) * stripRatio + 2 * wall, mm.d * k * 0.5), mm.d * k * 1.6) : mm.d * k;
+  // PS1 PAL : toujours 17 mm (mesures de l'utilisateur), donc un logement de 13 mm pile entre les
+  // deux faces de 2 mm ; la tranche (scan ou feuille du verso) y est mise à la largeur
+  const d = format === 'ps1-pal' ? mm.d * k
+    : stripRatio ? Math.min(Math.max((h - 2 * round) * stripRatio + 2 * wall, mm.d * k * 0.5), mm.d * k * 1.6) : mm.d * k;
 
   // Trajet entre la tranche sur l'étagère et le centre de la scène
   function keyframes(): Keyframe[] {
