@@ -30,3 +30,6 @@ exports/
 .screenscraper-cache/
 # Images ScreenScraper converties avant envoi dans Cloudflare R2, état de l'import
 .r2-import/
+
+# Journal d'avancement partagé entre les comptes Claude (données privées : jamais suivi par git)
+notes/
