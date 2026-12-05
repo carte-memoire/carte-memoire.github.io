@@ -81,6 +81,9 @@ export const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
 // boîtiers). Boîte en carton : son côté est la tranche elle-même, rien ne s'ajoute.
 const CASE_WALL_MM = 1.5;
 const PAL_WALL_MM = 2;
+// Part de la tranche théorique d'un verso montrée sur le côté du boîtier (le reste, côté pli, est
+// laissé de côté : voir sheetSpine)
+const SPINE_SAFE = 0.92;
 const CARDBOARD = new Set(['nes', 'nes-jp', 'snes', 'snes-jp', 'gb', 'gb-jp', 'gba-jp', 'n64', 'n64-jp', 'ps1-multitap', 'gc-jp']);
 
 // Dreamcast (provisoire) : l'aspect des boîtiers CD de la PS1, épais en Europe, fin ailleurs
@@ -194,11 +197,21 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // (posé en absolu : le cadre du dos centre son contenu, ce qui décalait l'image élargie et
   // laissait voir le début de la tranche droite)
   const sheet = share > 0 ? { position: 'absolute', top: 0, height: '100%', width: `${100 / (1 - 2 * share)}%`, left: `${(-100 * share) / (1 - 2 * share)}%`, maxWidth: 'none' } as CSSProperties : undefined;
-  const sheetSpine = (from: number) => share > 0 && pulled.backSrc ? (
-    <span className="cv-sheet-spine" aria-hidden="true">
-      <img src={pulled.backSrc} alt="" draggable={false} style={{ width: `${100 / share}%`, marginLeft: `${(-100 * from) / share}%` }} />
-    </span>
-  ) : null;
+  // Chaque tranche part du bord de la feuille et s'arrête un peu avant le pli (SPINE_SAFE) : sur
+  // un scan un peu rogné ou étiré, le pli n'est pas tout à fait où on l'attend, et le début du dos
+  // laissait une bande sombre d'un côté du logement (Toshinden : pli à 74 px sur 1000 pour 80
+  // attendus). Les plis ne se détectent pas de façon sûre dans l'image (Actua Soccer : lettres et
+  // fonds noirs contre les plis). `outer` : le bord de la feuille, à gauche (0) ou à droite (1)
+  const sheetSpine = (outer: 0 | 1) => {
+    if (!(share > 0 && pulled.backSrc)) return null;
+    const part = share * SPINE_SAFE;
+    const from = outer === 0 ? 0 : 1 - part;
+    return (
+      <span className="cv-sheet-spine" aria-hidden="true">
+        <img src={pulled.backSrc} alt="" draggable={false} style={{ width: `${100 / part}%`, marginLeft: `${(-100 * from) / part}%` }} />
+      </span>
+    );
+  };
   // Boîte Super Famicom dont l'illustration est imprimée de côté (Square : Final Fantasy VI,
   // Chrono Trigger…) : la jaquette, plus large que haute, est tournée d'un quart de tour
   const [sideways, setSideways] = useState(false);
@@ -423,7 +436,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
             </div>
             <div className="cv-face cv-spine" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(-90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${wall}px` })}>
               {/* Japon avec son obi : l'obi couvre la tranche de la feuille */}
-              {share > 0 && !obi ? sheetSpine(1 - share) : <SpineFace release={pulled.release} region={region} src={spineSrc} />}
+              {share > 0 && !obi ? sheetSpine(1) : <SpineFace release={pulled.release} region={region} src={spineSrc} />}
               <span className="cv-gloss" />
             </div>
             {/* Côté ouverture : la seconde tranche du verso (boîtier CD), le plastique lisse et sa rainure (DVD) */}

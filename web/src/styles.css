@@ -2298,6 +2298,9 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .cv-ps1-pal .cv-spine::after, .cv-ps1-pal .cv-side::after { content: ''; position: absolute; top: 0; bottom: 0; width: 24%; pointer-events: none; }
 .cv-ps1-pal .cv-spine::after { right: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.09) 45%, rgba(236, 240, 250, 0.26) 80%, rgba(244, 247, 252, 0.46)); }
 .cv-ps1-pal .cv-side::after { left: 0; background: linear-gradient(270deg, transparent, rgba(255, 255, 255, 0.09) 45%, rgba(236, 240, 250, 0.26) 80%, rgba(244, 247, 252, 0.46)); }
+/* (le reflet d'un seul côté, ci-dessus, débordait sur la tranche imprimée et rendait un bord plus
+   clair que l'autre : les deux bords en acrylique, ci-dessous, ont chacun leur liseré brillant) */
+.cv-ps1-pal .cv-spine::after, .cv-ps1-pal .cv-side::after { content: none; }
 /* De chaque côté de la tranche imprimée (scan ou feuille du verso), l'épaisseur de la face avant
    et de la face arrière (2 mm chacune, mesurées sur un boîtier PAL, --spine-wall) : de l'acrylique
    clair vu par la tranche, plus brillant au bord, comme le dessus et le dessous du boîtier */
