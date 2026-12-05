@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../lib/errors';
 import { cameraAvailable, isTouchDevice } from '../lib/barcode';
-import { backFormats, caseFormatFor, guessBackFormat, type BackFormat, type CaseFormat, type Quad } from '../lib/coverPhoto';
+import { backFormats, caseFormatFor, guessBackFormat, spineFormats, type BackFormat, type CaseFormat, type Quad, type SpineFormat } from '../lib/coverPhoto';
 import { hasFoldedBack } from '../lib/cases';
 import { extensionOf, imageFromClipboard, loadPhoto, removeCoverFiles } from '../lib/images';
 import { fetchWebImage, imageFromTransfer, imageUrlFromText, isImageDrag } from '../lib/webImage';
@@ -28,7 +28,9 @@ type Step = 'choose' | 'camera' | 'phone' | 'web' | 'edit' | 'done';
 // L'image d'un autre site passe par le relais du serveur (lib/webImage.ts) : la politique de
 // sécurité du site (vite.config.ts) ne laisse la page se connecter qu'au site et à Supabase.
 // Une image copiée (« Copier l'image »), elle, arrive par le presse-papiers, sans connexion.
-// `side` : la jaquette (recto, par défaut) ou le verso de la boîte (montré au dos du boîtier 3D)
+// `side` : la jaquette (recto, par défaut), le verso de la boîte (montré au dos du boîtier 3D) ou
+// sa tranche (l'étagère, les côtés du boîtier 3D)
+export type CoverSide = 'front' | 'back' | 'spine';
 export function CoverProposal({ open, onClose, onApplied, release, gameTitle, side = 'front' }: {
   open: boolean;
   onClose: () => void;
@@ -36,11 +38,13 @@ export function CoverProposal({ open, onClose, onApplied, release, gameTitle, si
   onApplied?: () => void;
   release: Pick<Release, 'id' | 'local_title' | 'zone' | 'edition_type' | 'edition_name' | 'image'> & { platform: { short_name: string } };
   gameTitle: string;
-  side?: 'front' | 'back';
+  side?: CoverSide;
 }) {
   const { isModerator } = useAuth();
   const hasCover = release.image.some((i) => i.type === side);
-  const title = side === 'back'
+  const title = side === 'spine'
+    ? (isModerator ? (hasCover ? tr('Remplacer la tranche') : tr('Ajouter la tranche')) : (hasCover ? tr('Proposer une meilleure tranche') : tr('Proposer la tranche')))
+    : side === 'back'
     ? (isModerator ? (hasCover ? tr('Remplacer le verso') : tr('Ajouter le verso')) : (hasCover ? tr('Proposer un meilleur verso') : tr('Proposer le verso')))
     : isModerator
       ? (hasCover ? tr('Remplacer la jaquette') : tr('Ajouter une jaquette'))
@@ -56,11 +60,14 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
   release: Pick<Release, 'id' | 'local_title' | 'zone' | 'edition_type' | 'edition_name'> & { platform: { short_name: string } };
   gameTitle: string;
   hasCover: boolean;
-  side: 'front' | 'back';
+  side: CoverSide;
   onClose: () => void;
   onApplied?: () => void;
 }) {
   const back = side === 'back';
+  const spine = side === 'spine';
+  const spineChoices = useMemo(() => spineFormats(release.zone), [release.zone]);
+  const [spineFormat, setSpineFormat] = useState<SpineFormat>('spine');
   const { session, isModerator } = useAuth();
   const [step, setStep] = useState<Step>('choose');
   const [format, setFormat] = useState<CaseFormat>(() => caseFormatFor(release.platform.short_name, release.edition_type, release.zone, release.edition_name));
@@ -226,7 +233,7 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
     const { error: uploadError } = await supabase.storage.from('submission-images').upload(path, blob, { contentType: blob.type, upsert: false });
     if (uploadError) throw uploadError;
     const { data, error: insertError } = await supabase.from('submission')
-      .insert({ action: 'create', target: 'image', target_id: release.id, data: back ? { cover_path: path, image_type: 'back' } : { cover_path: path } })
+      .insert({ action: 'create', target: 'image', target_id: release.id, data: side === 'front' ? { cover_path: path } : { cover_path: path, image_type: side } })
       .select('id').single();
     if (insertError) {
       await supabase.storage.from('submission-images').remove([path]);
@@ -243,7 +250,7 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
   async function publishNow(submissionId: number, path: string): Promise<boolean> {
     let publicCover = '';
     try {
-      publicCover = await publishProposedCover(path, null, `releases/${release.id}/${back ? 'back-' : ''}${crypto.randomUUID()}`, side);
+      publicCover = await publishProposedCover(path, null, `releases/${release.id}/${side === 'front' ? '' : `${side}-`}${crypto.randomUUID()}`, side);
       const { data, error: reviewError } = await supabase.rpc('review_submission', { submission_id: submissionId, approve: true, cover_path: publicCover });
       if (reviewError) throw reviewError;
       const replaced = (data as { replaced?: string[] }).replaced ?? [];
@@ -268,7 +275,13 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
       {step === 'choose' && (
         <>
           <p>
-            {back
+            {spine
+              ? (isModerator
+                ? (hasCover ? tr('Tu es modérateur : la tranche que tu envoies remplace tout de suite l’actuelle.') : tr('Tu es modérateur : la tranche que tu envoies est publiée tout de suite.'))
+                : hasCover
+                  ? tr('La tranche actuelle est floue, abîmée ou pas celle de cette version ? Envoie la tienne : un modérateur la comparera avant de la remplacer.')
+                  : tr('La tranche de cette version manque encore. Envoie la tienne : un modérateur la vérifiera, puis on la verra sur l’étagère et sur le côté du boîtier en 3D.'))
+              : back
               ? (isModerator
                 ? (hasCover ? tr('Tu es modérateur : le verso que tu envoies remplace tout de suite l’actuel.') : tr('Tu es modérateur : le verso que tu envoies est publié tout de suite.'))
                 : hasCover
@@ -366,7 +379,11 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
         </>
       )}
 
-      {step === 'edit' && photo && (folded ? (
+      {step === 'edit' && photo && (spine ? (
+        <CoverEditor image={photo.image} quad={photo.quad} format={spineFormat} onFormat={setSpineFormat}
+          formats={spineChoices} formatsLabel={tr('Ce que montre ton image')} formatHint={spineFormatHint(spineFormat)} maxSize={[1000, 1000]}
+          onBack={() => { setPhoto(null); setStep('choose'); }} onDone={submit} />
+      ) : folded ? (
         <CoverEditor image={photo.image} quad={photo.quad} format={backFormat} onFormat={setBackFormat}
           formats={foldedFormats} formatsLabel={tr('Ce que montre ton image')} formatHint={backFormatHint(backFormat)} maxSize={[1000, 1000]}
           onBack={() => { setPhoto(null); setStep('choose'); }} onDone={submit} />
@@ -377,17 +394,19 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
 
       {step === 'done' && (
         <div className="scan-done" role="status">
-          {sent && <img className="cover-sent" src={sent} alt={back ? tr('Ton verso recadré') : tr('Ta jaquette recadrée')} />}
+          {sent && <img className="cover-sent" src={sent} alt={spine ? tr('Ta tranche recadrée') : back ? tr('Ton verso recadré') : tr('Ta jaquette recadrée')} />}
           {published ? (
             <>
               <h2>{tr('C’est en ligne !')}</h2>
-              <p>{back
+              <p>{spine
+                ? (hasCover ? tr('Ta tranche remplace l’ancienne.') : tr('Ta tranche est sur l’étagère et sur le côté du boîtier en 3D.'))
+                : back
                 ? (hasCover ? tr('Ton verso remplace l’ancien.') : tr('Ton verso est au dos du boîtier en 3D.'))
                 : hasCover ? tr('Ta jaquette remplace l’ancienne sur la fiche.') : tr('Ta jaquette est sur la fiche.')}</p>
             </>
           ) : (
             <>
-              <h2>{back ? tr('Merci, ton verso est envoyé !') : tr('Merci, ta jaquette est envoyée !')}</h2>
+              <h2>{spine ? tr('Merci, ta tranche est envoyée !') : back ? tr('Merci, ton verso est envoyé !') : tr('Merci, ta jaquette est envoyée !')}</h2>
               <p>{back ? tr('Un modérateur va le vérifier. Tu suivras sa décision dans ') : tr('Un modérateur va la vérifier. Tu suivras sa décision dans ')}<Link to="/mes-propositions" onClick={onClose}>{tr('Mes propositions')}</Link>.</p>
             </>
           )}
@@ -407,4 +426,11 @@ export function backFormatHint(format: BackFormat): string {
     : format === 'back-spines'
       ? tr('Dos avec ses deux tranches : pose les coins aux bords de la feuille entière, tranches comprises. Les pointillés doivent tomber sur les plis : sinon, ajuste les coins. Les tranches apparaîtront sur les côtés du boîtier en 3D.')
       : tr('Sans cadre : les proportions des coins posés, telles quelles.');
+}
+
+// Où poser les coins d'une tranche
+export function spineFormatHint(format: SpineFormat): string {
+  return format === 'spine'
+    ? tr('Pose les coins aux bords de la tranche imprimée (photo de la boîte fermée, ou de la feuille du verso), sans l’épaisseur du plastique. Tourne l’image si la tranche est couchée.')
+    : tr('Sans cadre : les proportions des coins posés, telles quelles.');
 }

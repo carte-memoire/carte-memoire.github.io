@@ -196,8 +196,9 @@ export interface Submission {
     game_id?: number;
     release?: ReleaseProposal;
     cover_path?: string;
-    // Image proposée pour une version : le verso ('back') ; sans lui, la jaquette (recto)
-    image_type?: 'front' | 'back';
+    // Image proposée pour une version : le verso ('back') ou la tranche ('spine') ; sans lui, la
+    // jaquette (recto)
+    image_type?: 'front' | 'back' | 'spine';
     no_cover?: boolean;
     summary?: string;
     // Correction champ par champ (lib/corrections.ts)

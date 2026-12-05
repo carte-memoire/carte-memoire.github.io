@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
-import { backFormats, caseFormatFor, guessBackFormat, type BackFormat, type CaseFormat, type Quad } from '../lib/coverPhoto';
+import { backFormats, caseFormatFor, guessBackFormat, spineFormats, type BackFormat, type CaseFormat, type Quad, type SpineFormat } from '../lib/coverPhoto';
 import { CASE_RATIO, hasFoldedBack, platformCase } from '../lib/cases';
 import { extensionOf, loadPhoto, prepareCover, uploadThumb } from '../lib/images';
 import { CoverEditor } from './CoverEditor';
-import { backFormatHint } from './CoverProposal';
+import { backFormatHint, spineFormatHint, type CoverSide } from './CoverProposal';
 import { Dialog } from './Dialog';
 import { ImageZoom } from './ImageZoom';
 import { PsSymbol } from './PsSymbol';
@@ -17,7 +17,7 @@ import { tr } from '../lib/i18n';
 // chose qu'une image sous un type d'image) est refusé ; une vraie image ressort propre,
 // sans données cachées ni position GPS. Renvoie le chemin (sans extension en entrée).
 // `side` : le recto (jaquette) ou le verso, qui garde plus de détails pour qu'on puisse lire son texte
-export async function publishProposedCover(source: string, edited: Blob | null, destination: string, side: 'front' | 'back' = 'front'): Promise<string> {
+export async function publishProposedCover(source: string, edited: Blob | null, destination: string, side: CoverSide = 'front'): Promise<string> {
   let image = edited;
   if (!image) {
     const { data, error: readError } = await supabase.storage.from('submission-images').download(source);
@@ -35,7 +35,7 @@ export async function publishProposedCover(source: string, edited: Blob | null, 
 // Le modérateur peut l'agrandir pour l'examiner, et la recadrer s'il le faut : sa
 // version recadrée (`edited`) est alors celle publiée à l'acceptation. L'image
 // du membre, elle, n'est jamais modifiée.
-// `side` : le recto (jaquette) ou le verso (PS1 : le dos seul ou avec ses deux tranches)
+// `side` : le recto (jaquette), le verso (PS1 : le dos seul ou avec ses deux tranches) ou la tranche
 export function ProposedCover({ path, platform, editionType, editionName, zone, edited, onEdited, size = 'large', side = 'front' }: {
   path: string;
   platform?: string | null;
@@ -45,8 +45,10 @@ export function ProposedCover({ path, platform, editionType, editionName, zone, 
   edited: Blob | null;
   onEdited: (blob: Blob | null) => void;
   size?: 'medium' | 'large';
-  side?: 'front' | 'back';
+  side?: CoverSide;
 }) {
+  const spineChoices = useMemo(() => spineFormats(zone), [zone]);
+  const [spineFormat, setSpineFormat] = useState<SpineFormat>('spine');
   const folded = side === 'back' && hasFoldedBack(platform, editionType, editionName);
   const foldedFormats = useMemo(() => backFormats(zone), [zone]);
   const [backFormat, setBackFormat] = useState<BackFormat>('back');
@@ -112,13 +114,18 @@ export function ProposedCover({ path, platform, editionType, editionName, zone, 
       {error && <p className="error small">{error}</p>}
       {zoom && shown && <ImageZoom src={shown} alt={tr('Jaquette proposée')} onClose={() => setZoom(false)} />}
       <Dialog open={cropping !== null} onClose={() => setCropping(null)} title={tr('Recadrer la jaquette proposée')} wide>
-        {cropping && (folded ? (
+        {cropping && (side === 'spine' ? (
+          <CoverEditor image={cropping} quad={fullQuad(cropping)} format={spineFormat} onFormat={setSpineFormat}
+            formats={spineChoices} formatsLabel={tr('Ce que montre l’image')} formatHint={spineFormatHint(spineFormat)} maxSize={[1000, 1000]}
+            backLabel={tr('Annuler')} doneLabel={tr('Garder ce recadrage')}
+            onBack={() => setCropping(null)} onDone={(blob) => { onEdited(blob); setCropping(null); }} />
+        ) : folded ? (
           <CoverEditor image={cropping} quad={fullQuad(cropping)} format={backFormat} onFormat={setBackFormat}
             formats={foldedFormats} formatsLabel={tr('Ce que montre l’image')} formatHint={backFormatHint(backFormat)} maxSize={[1000, 1000]}
             backLabel={tr('Annuler')} doneLabel={tr('Garder ce recadrage')}
             onBack={() => setCropping(null)} onDone={(blob) => { onEdited(blob); setCropping(null); }} />
         ) : (
-          <CoverEditor image={cropping} quad={fullQuad(cropping)} format={format} onFormat={setFormat} maxSize={side === 'back' ? [1000, 1000] : undefined}
+          <CoverEditor image={cropping} quad={fullQuad(cropping)} format={format} onFormat={setFormat} maxSize={side !== 'front' ? [1000, 1000] : undefined}
             backLabel={tr('Annuler')} doneLabel={tr('Garder ce recadrage')}
             onBack={() => setCropping(null)} onDone={(blob) => { onEdited(blob); setCropping(null); }} />
         ))}

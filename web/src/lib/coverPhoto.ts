@@ -67,6 +67,19 @@ export function backFormats(zone?: string | null): FormatChoice<BackFormat>[] {
     { value: 'free', label: tr('Sans cadre (libre)'), ratio: null },
   ];
 }
+// Tranche proposée seule (étagère, côtés du boîtier 3D) : PAL, la bande imprimée de la feuille,
+// 13 × 122 mm (mesurée) ; ailleurs, pas encore mesurée, celles des coins posés ; ou libre
+export type SpineFormat = 'spine' | 'free';
+export function spineFormats(zone?: string | null): FormatChoice<SpineFormat>[] {
+  const measured = zone !== 'NTSC-U' && zone !== 'NTSC-J';
+  return [
+    measured
+      ? { value: 'spine', label: tr('Tranche'), ratio: PS1_PAL_SHEET_MM.spine / PS1_PAL_SHEET_MM.h }
+      : { value: 'spine', label: tr('Tranche'), ratio: null, min: 0.03, max: 0.25 },
+    { value: 'free', label: tr('Sans cadre (libre)'), ratio: null, min: 0.02 },
+  ];
+}
+
 // Le format de départ d'un verso : avec ses tranches si l'image est nettement plus large que le dos seul
 export const guessBackFormat = (ratio: number, zone?: string | null): BackFormat =>
   (ratio >= ps1BackRatio(zone) * FOLDED_MIN ? 'back-spines' : 'back');

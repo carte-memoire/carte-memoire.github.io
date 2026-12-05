@@ -1055,11 +1055,24 @@ await ko('un deuxième verso en attente pour la même version : refusé', (async
   return proposerVerso(MEMBRE, vJaq.id, `${MEMBRE}/verso-2.webp`);
 })(), 'déjà proposé un verso');
 await ko('ni la notice ni le disque ne se proposent ici', en(MEMBRE, `insert into public.submission (action, target, target_id, data) values ('create', 'image', $1, $2::jsonb)`,
-  [vJaq.id, JSON.stringify({ cover_path: `${MEMBRE}/verso-2.webp`, image_type: 'manual' })]), 'recto et le verso');
+  [vJaq.id, JSON.stringify({ cover_path: `${MEMBRE}/verso-2.webp`, image_type: 'manual' })]), 'recto, le verso et la tranche');
 await ok('…verso copié par le modérateur', en(ADMIN, `insert into storage.objects (bucket_id, name) values ('covers', 'submissions/verso-1.webp')`));
 await ok('…et accepté', traiter(ADMIN, pVerso, true, null, 'submissions/verso-1.webp'));
 await egal('la version a son verso, et garde sa jaquette', val(`select type::text, path from public.image where release_id = $1 order by type`, [vJaq.id]),
   [{ type: 'back', path: 'submissions/verso-1.webp' }, { type: 'front', path: 'submissions/jaq-2.webp' }]);
+// La tranche : même chemin, data.image_type = 'spine'
+const proposerTranche = (uid, id, chemin) => en(uid, `insert into public.submission (action, target, target_id, data) values ('create', 'image', $1, $2::jsonb) returning id`,
+  [id, JSON.stringify({ cover_path: chemin, image_type: 'spine' })]).then((r) => r.rows[0].id);
+await ok('un membre envoie la tranche de la version', deposer(MEMBRE, `${MEMBRE}/tranche-1.webp`));
+const pTranche = await ok('…proposée à côté d’une jaquette encore en attente', proposerTranche(MEMBRE, vJaq.id, `${MEMBRE}/tranche-1.webp`));
+await ko('une deuxième tranche en attente pour la même version : refusée', (async () => {
+  await deposer(MEMBRE, `${MEMBRE}/tranche-2.webp`);
+  return proposerTranche(MEMBRE, vJaq.id, `${MEMBRE}/tranche-2.webp`);
+})(), 'déjà proposé une tranche');
+await ok('…tranche copiée par le modérateur', en(ADMIN, `insert into storage.objects (bucket_id, name) values ('covers', 'submissions/tranche-1.webp')`));
+await ok('…et acceptée', traiter(ADMIN, pTranche, true, null, 'submissions/tranche-1.webp'));
+await egal('la version a sa tranche, et garde son recto et son verso', val(`select type::text, path from public.image where release_id = $1 order by type`, [vJaq.id]),
+  [{ type: 'back', path: 'submissions/verso-1.webp' }, { type: 'front', path: 'submissions/jaq-2.webp' }, { type: 'spine', path: 'submissions/tranche-1.webp' }]);
 await ok('nettoyage (jaquettes proposées)', (async () => {
   await db.query(`delete from public.submission where target = 'image' and target_id = $1 and status = 'pending'`, [vJaq.id]);
   await db.query(`delete from public.image where release_id = $1`, [vJaq.id]);

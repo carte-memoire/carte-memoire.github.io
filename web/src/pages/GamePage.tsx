@@ -32,6 +32,7 @@ import { contentsLabel } from '../components/TradeMatches';
 import { saleSearches } from '../lib/market';
 // Caméra, recadrage, liaison avec le téléphone : chargés seulement à l'ouverture de la fenêtre
 const CoverProposal = lazy(() => loadOrReload(() => import('../components/CoverProposal')).then((m) => ({ default: m.CoverProposal })));
+import type { CoverSide } from '../components/CoverProposal';
 const SuggestCorrection = lazy(() => loadOrReload(() => import('../components/SuggestCorrection')).then((m) => ({ default: m.SuggestCorrection })));
 import { useReleasePrices } from '../lib/prices';
 import { useToast } from '../components/Toast';
@@ -92,7 +93,7 @@ export function GamePage() {
   const [adding, setAdding] = useState<number | null>(null);
   // Version dont on propose la jaquette (fenêtre ouverte)
   // Version dont on propose la jaquette (recto) ou le verso
-  const [coverFor, setCoverFor] = useState<{ release: Release; side: 'front' | 'back' } | null>(null);
+  const [coverFor, setCoverFor] = useState<{ release: Release; side: CoverSide } | null>(null);
   const [opening, setOpening] = useState<Opening | null>(null);
   // Boîtier montré en 3D, fermé, au clic sur une jaquette
   const [viewing, setViewing] = useState<Pulled | null>(null);
@@ -352,7 +353,7 @@ export function GamePage() {
     setCorrecting({ releaseId });
   }
 
-  function proposeCover(release: Release, side: 'front' | 'back' = 'front') {
+  function proposeCover(release: Release, side: CoverSide = 'front') {
     if (!session) return navigate(`/connexion?next=${encodeURIComponent(here)}`);
     if (needsMfa) return navigate(`/connexion/verification?next=${encodeURIComponent(here)}`);
     setCoverFor({ release, side });
@@ -360,6 +361,9 @@ export function GamePage() {
   const backLabel = (r: Release) => (r.image.some((i) => i.type === 'back')
     ? (isModerator ? tr('Remplacer le verso') : tr('Proposer un meilleur verso'))
     : (isModerator ? tr('Ajouter le verso') : tr('Proposer le verso')));
+  const spineLabel = (r: Release) => (r.image.some((i) => i.type === 'spine')
+    ? (isModerator ? tr('Remplacer la tranche') : tr('Proposer une meilleure tranche'))
+    : (isModerator ? tr('Ajouter la tranche') : tr('Proposer la tranche')));
 
   // « C'est ma version » : le code scanné est associé à cette version, pour tout le monde
   async function associate(release: Release) {
@@ -661,6 +665,7 @@ export function GamePage() {
                         <span className="version-more-actions">
                           <button type="button" className="link-button small" onClick={() => proposeCover(r)}>{isModerator ? tr('Remplacer la jaquette') : tr('Proposer une meilleure jaquette')}</button>
                           <button type="button" className="link-button small" onClick={() => proposeCover(r, 'back')}>{backLabel(r)}</button>
+                          <button type="button" className="link-button small" onClick={() => proposeCover(r, 'spine')}>{spineLabel(r)}</button>
                           <button type="button" className="link-button small" onClick={() => suggestCorrection(r.id)}>{tr('Corriger cette version')}</button>
                         </span>
                       </details>
