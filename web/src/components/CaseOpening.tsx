@@ -1,7 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { DiscFace, discMedia, type DiscLabel } from './Disc';
-import { CASE_MM } from './CaseViewer';
+import { CASE_MM, PS1_PAL_FACE, PS1_PAL_FACE_VARS } from './CaseViewer';
 import { obiColors, SpineFace } from './Spine';
 import { collectionTarget, receiveInCollection } from '../lib/fly';
 import { prefersReducedMotion } from '../lib/motion';
@@ -40,9 +40,11 @@ function formatOf(platform: string, zone: string | null | undefined): Format | n
 // les tout petits rebords de la base. La charnière noire, elle, fait
 // toute l'épaisseur : c'est un bloc du plateau noir, affleurant la face (photos de boîtiers PAL vides)
 interface Face { hinge: number; lid: number; inlay: [number, number, number]; pivot: number; lidDepth: number; baseDepth: number; inset: number }
-// PS1 PAL, mesures de l'utilisateur (2026-12-06), 143 × 130 mm : la bande noire « PlayStation »
-// 11,5 mm, l'interstice de l'ouverture 0,4 mm, puis 2 mm de contour tout autour de la jaquette
-const JEWEL_PAL: Face = { hinge: 11.5 / 143, lid: 11.9 / 143, inlay: [13.9 / 143, 2 / 143, 2 / 130], pivot: 5, lidDepth: 0.9, baseDepth: 0.12, inset: 1.2 };
+// PS1 PAL : la face mesurée, la même que celle du boîtier 3D (PS1_PAL_FACE, CaseViewer.tsx)
+const JEWEL_PAL: Face = {
+  hinge: PS1_PAL_FACE.band, lid: PS1_PAL_FACE.lid, inlay: [PS1_PAL_FACE.inlayLeft, PS1_PAL_FACE.inlayRight, PS1_PAL_FACE.rim],
+  pivot: 5, lidDepth: 0.9, baseDepth: 0.12, inset: 1.2,
+};
 const DVD: Face = { hinge: 0, lid: 0, inlay: [0, 0, 0], pivot: 0, lidDepth: 0.12, baseDepth: 0.88, inset: 0 };
 const FACE: Record<Format, Face> = {
   'ps1-pal': JEWEL_PAL,
@@ -279,7 +281,7 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
   const vars = {
     ['--depth' as string]: `${d}px`, ['--lid-depth' as string]: `${d * face.lidDepth}px`, ['--base-depth' as string]: `${d * face.baseDepth}px`, ['--wall-inset' as string]: `${face.inset * k}px`,
     ['--hinge-z' as string]: `${format === 'ps1-pal' ? d : d * face.baseDepth}px`, ['--case-w' as string]: `${w}px`, ['--case-h' as string]: `${h}px`,
-    ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${1.5 * k}px`,
+    ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${1.5 * k}px`, ...PS1_PAL_FACE_VARS,
   } as CSSProperties;
   return createPortal(
     <div ref={root} className="case-fly" aria-hidden="true">
@@ -315,15 +317,29 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
           ))}
           <div className="case-lid" style={{ left: lidLeft, width: w - lidLeft, ['--pin-r' as string]: `${PIN * k}px`, transformOrigin: `${pivot - lidLeft}px 50% ${-d / 2}px` }}>
             <div className="case-lid-front">
-              {format === 'ps1-pal' && <span className="case-lid-step" style={{ width: (inL - face.lid) * w }} />}
+              {/* PS1 Europe : la languette d'acrylique du couvercle passe aussi, en haut et en bas, sur
+                  la bande noire (jusqu'au bord gauche du boîtier) */}
+              {format === 'ps1-pal' && ['top', 'bottom'].map((side) => (
+                <span key={side} className={`case-lid-tab case-lid-tab-${side}`} style={{ left: -lidLeft, width: lidLeft }} />
+              ))}
               <img className="case-inlay" src={opening.src} alt="" draggable={false}
                 style={{ left: inL * w - lidLeft, top: inTB * h, width: (1 - inL - inR) * w, height: (1 - 2 * inTB) * h }} />
             </div>
-            <div className="case-lid-back"><span className="case-clip case-clip-top" /><span className="case-clip case-clip-bottom" /></div>
+            <div className="case-lid-back">
+              {/* Le livret reste pris dans le couvercle : vu de l'intérieur, son dos (une feuille blanche),
+                  à la même place que la jaquette, de l'autre côté (le couvercle est retourné) */}
+              {kind === 'jewel' && <span className="case-booklet" style={{ left: inR * w, top: inTB * h, width: (1 - inL - inR) * w, height: (1 - 2 * inTB) * h }} />}
+              <span className="case-clip case-clip-top" /><span className="case-clip case-clip-bottom" />
+            </div>
             {/* La tranche du couvercle, côté ouverture : visible quand il pivote */}
             <span className="case-lid-edge" />
-            <span className="case-lid-wall case-lid-wall-top" />
-            <span className="case-lid-wall case-lid-wall-bottom" />
+            {/* PS1 Europe : « PlayStation » moulé au milieu des bords du dessus et du dessous (centré sur
+                tout le boîtier, bande comprise) */}
+            {(['top', 'bottom'] as const).map((side) => (
+              <span key={side} className={`case-lid-wall case-lid-wall-${side}`}>
+                {format === 'ps1-pal' && <span className="case-edge-label" style={{ left: -lidLeft }}>PlayStation</span>}
+              </span>
+            ))}
             {/* PS1 Europe : les bras du couvercle (la même pièce que lui), sur toute la hauteur de la
                 charnière noire, par-dessus elle, tournent autour du téton, sur l'axe (5 mm du bord,
                 mi-épaisseur) */}

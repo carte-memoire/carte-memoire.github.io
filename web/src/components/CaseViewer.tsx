@@ -79,6 +79,24 @@ export const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   'dc-jp': { w: 142, h: 125, d: 10 },
 };
 
+// Face du boîtier PS1 PAL, mesurée par l'utilisateur (2026-12-06) : la bande noire « PlayStation »
+// (11,5 mm), l'interstice de l'ouverture (0,4 mm), puis le cadre d'acrylique clair (2 mm) tout autour
+// de la jaquette ; en haut et en bas, ce cadre est la languette qui passe aussi sur la bande. Une seule
+// source pour le boîtier 3D (variables CSS --pal-*, styles.css) et pour son ouverture (CaseOpening)
+export const PS1_PAL_FACE_MM = { band: 11.5, gap: 0.4, frame: 2 };
+const palMm = CASE_MM['ps1-pal'];
+export const PS1_PAL_FACE = {
+  band: PS1_PAL_FACE_MM.band / palMm.w,
+  lid: (PS1_PAL_FACE_MM.band + PS1_PAL_FACE_MM.gap) / palMm.w,
+  inlayLeft: (PS1_PAL_FACE_MM.band + PS1_PAL_FACE_MM.gap + PS1_PAL_FACE_MM.frame) / palMm.w,
+  inlayRight: PS1_PAL_FACE_MM.frame / palMm.w,
+  rim: PS1_PAL_FACE_MM.frame / palMm.h,
+};
+export const PS1_PAL_FACE_VARS = {
+  ['--pal-band-w' as string]: PS1_PAL_FACE.band, ['--pal-inlay-l' as string]: PS1_PAL_FACE.inlayLeft,
+  ['--pal-inlay-r' as string]: PS1_PAL_FACE.inlayRight, ['--pal-rim' as string]: PS1_PAL_FACE.rim,
+} as CSSProperties;
+
 // Boîtier en plastique : sa tranche imprimée (le scan) est un peu moins large que le boîtier,
 // qui a en plus l'épaisseur de sa face avant et de sa face arrière, 1,5 mm chacune (dans tous les
 // boîtiers). Boîte en carton : son côté est la tranche elle-même, rien ne s'ajoute.
@@ -391,7 +409,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
         <div ref={shadow} className="cv-shadow" aria-hidden="true"
           style={{ width: w * 1.15, height: Math.max(16, h * 0.09), marginLeft: -w * 0.575, marginTop: h / 2 + h * 0.03 }} />
         <div ref={box} className="cv-box" onPointerDown={grab} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={letGo}
-          onDragStart={(event) => event.preventDefault()} style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, ['--case-h' as string]: `${h}px`, ['--round' as string]: `${round}px`,
+          onDragStart={(event) => event.preventDefault()} style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, ['--case-h' as string]: `${h}px`, ['--round' as string]: `${round}px`, ...PS1_PAL_FACE_VARS,
             ...(pack && pulled.src ? { ['--pack-art' as string]: `url("${pulled.src}")` } : {}),
             // Vrai obi sur la tranche (scan) : ses rabats blancs, comme les obis PS1, plutôt que les
             // couleurs inventées de l'obi dessiné
