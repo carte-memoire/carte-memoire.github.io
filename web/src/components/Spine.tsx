@@ -202,8 +202,10 @@ export function SpineFace({ release, region, src }: { release: SpineRelease; reg
   // boîtier 3D). PS1 japonaise : l'obi en papier blanc couvre aussi l'épaisseur des faces
   if (src && !pack && failed !== src) {
     const obiPaper = kind === 'ps1' && release.zone === 'NTSC-J';
+    // PS1 européenne : sur l'étagère, toujours l'épaisseur du boîtier mesuré (styles.css, .is-pal)
+    const pal = kind === 'ps1' && release.zone !== 'NTSC-J' && release.zone !== 'NTSC-U';
     return (
-      <span className={`spine-face spine-${kind} has-image${obiPaper ? ' is-obi' : ''}${region ? ` spine-region-${region}` : ''}`} aria-hidden="true">
+      <span className={`spine-face spine-${kind} has-image${obiPaper ? ' is-obi' : ''}${pal ? ' is-pal' : ''}${region ? ` spine-region-${region}` : ''}`} aria-hidden="true">
         <img className="spine-image" src={src} alt="" draggable={false} loading="lazy" decoding="async" onError={() => setFailed(src)} />
       </span>
     );

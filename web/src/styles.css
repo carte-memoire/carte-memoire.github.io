@@ -1323,9 +1323,8 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .shelf-spine:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-/* PS1 : 15,4 mm d'épaisseur pour 130 de haut : la tranche de ScreenScraper et les faces du
-   boîtier (CaseViewer.tsx) */
-.shelf .spine-ps1 { --spine-w: 28px; height: 234px; }
+/* PS1 : 17 mm d'épaisseur pour 130 de haut, mesurés sur un boîtier PAL (CaseViewer.tsx) */
+.shelf .spine-ps1 { --spine-w: 31px; height: 234px; }
 .shelf .spine-ps2 { --spine-w: 25px; height: 342px; }
 /* Sur l'étagère, les bouts du boîtier en haut et en bas de chaque tranche, comme sur le
    boîtier 3D : l'acrylique transparent d'un jeu PS1, le plastique bleu d'un jeu PS2
@@ -1350,7 +1349,7 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 .shelf .spine-ps1.is-multitap { --spine-w: 81px; height: 680px; border-block: 2px solid rgba(0, 0, 0, 0.4); }
 @media (max-width: 640px) {
   .shelf > li { padding-right: 4px; }
-  .shelf .spine-ps1 { --spine-w: 22px; height: 190px; border-block-width: 3px; }
+  .shelf .spine-ps1 { --spine-w: 25px; height: 190px; border-block-width: 3px; }
   .shelf .spine-face:not(.spine-nes, .spine-snes, .spine-n64, .spine-gb, .is-multitap) { --spine-wall: 2.2px; }
   .shelf .spine-ps2 { --spine-w: 20px; height: 272px; }
   .shelf .spine-nes { --spine-w: 34px; height: 260px; }
@@ -1399,6 +1398,11 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 .shelf .spine-face.spine-nes, .shelf .spine-face.spine-snes, .shelf .spine-face.spine-n64, .shelf .spine-face.spine-gb, .shelf .spine-face.is-multitap { --spine-wall: 0px; }
 .shelf .spine-face.has-image { width: auto; padding-inline: var(--spine-wall); }
 .shelf .spine-face.has-image .spine-image { position: static; width: auto; height: 100%; aspect-ratio: auto 1 / 10.5; }
+/* PS1 européenne : toujours 17 mm, comme le boîtier mesuré ; la tranche imprimée remplit les 13 mm
+   entre les faces de 2 mm (un scan plus étroit ou plus large est mis à cette largeur) */
+.shelf .spine-face.spine-ps1.has-image.is-pal { width: var(--spine-w); --spine-wall: 3.6px; }
+.shelf .spine-face.spine-ps1.has-image.is-pal .spine-image { width: 100%; aspect-ratio: auto; object-fit: fill; }
+@media (max-width: 640px) { .shelf .spine-face.spine-ps1.has-image.is-pal { --spine-wall: 2.9px; } }
 .spine-face.has-image::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.14), inset -1px 0 0 rgba(0, 0, 0, 0.55);
