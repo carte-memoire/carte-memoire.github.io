@@ -31,14 +31,14 @@ describe('parseRow', () => {
 
   it('lit la ligne d’exemple du modèle', () => {
     const row = parseRow(TEMPLATE_ROWS[1], map, 2);
-    expect(row.match).toEqual({ title: 'Final Fantasy VII', code: 'SCES-00867', zone: 'PAL', edition: 'Black Label', platform: 'PS1' });
+    expect(row.match).toEqual({ title: 'Final Fantasy VII', code: 'SCES-00868', zone: 'PAL', edition: 'Black Label', platform: 'PS1' });
     expect(row.values).toMatchObject({
       status: 'owned', condition: 'very_good', has_box: true, has_manual: true, has_media: true, has_spine_card: null,
       acquisition: 'used', purchase_place: 'Brocante', purchase_price: 15, purchase_date: '2024-05-12', trade_status: null,
       notes: 'Disque 2 un peu rayé',
     });
     expect(row.warnings).toEqual([]);
-    expect(row.label).toBe('Final Fantasy VII · SCES-00867');
+    expect(row.label).toBe('Final Fantasy VII · SCES-00868');
   });
 
   it('comprend les écritures courantes : oui/non, prix en euros, dates françaises, états abrégés', () => {
@@ -46,6 +46,16 @@ describe('parseRow', () => {
     const { values, warnings } = parseRow(cells, map, 3);
     expect(values).toMatchObject({ condition: 'very_good', has_box: true, has_manual: false, has_media: true, acquisition: 'new', purchase_price: 15.5, purchase_date: '2024-05-12', trade_status: 'for_sale' });
     expect(warnings).toEqual([]);
+  });
+
+  it('lit chaque jeu du modèle sans avertissement, avec de quoi le retrouver', () => {
+    for (const [i, cells] of TEMPLATE_ROWS.slice(1).entries()) {
+      const row = parseRow(cells, map, i + 2);
+      expect(row.warnings).toEqual([]);
+      expect(row.match.zone).toBe('PAL');
+      expect(row.match.platform).toMatch(/^PS[12]$/);
+    }
+    expect(parseRow(TEMPLATE_ROWS[4], map, 5).values).toMatchObject({ has_box: false, has_manual: false, has_media: true, acquisition: 'gift' });
   });
 
   it('reconnaît un jeu recherché', () => {

@@ -153,12 +153,7 @@ export function CollectionImport({ open, onClose, onImported, existing }: {
 
       {step === 'file' && !busy && (
         <>
-          <p>
-            {tr("Choisis un fichier CSV : enregistré depuis Excel, LibreOffice ou Google Sheets, ou exporté d'une autre application de collection (CLZ Games, PriceCharting…). La première ligne doit donner le nom des colonnes. Pour retrouver chaque jeu, le site utilise dans l'ordre l'")}<strong>{tr('identifiant')}</strong>{tr(' (fichier exporté depuis Carte Mémoire), le ')}<strong>{tr('code produit')}</strong>{tr(' (SCES-00867…) ou le ')}<strong>{tr('code-barres')}</strong>{tr(', puis le ')}<strong>{tr('titre exact')}</strong>{tr(", aidé par la console, la zone et l'édition.")}
-          </p>
-          <p className="muted small">
-            {tr('Colonnes reconnues, en français ou en anglais : titre, jeu, code_produit, code_barres, console (« PlayStation 2 », « PAL Playstation 2 », « Super Famicom »…), zone, edition, statut (possédé, recherché, à vendre, à échanger, vendu), contenu (« Loose », « CIB », « New »), etat, boite, notice, disque, spine_card, obtenu, lieu_achat, prix_achat, date_achat, echange, notes. Les autres sont ignorées ; un jeu « vendu » est retrouvé mais pas coché.')}
-          </p>
+          <ImportSteps />
           <div className="actions">
             <label className="button button-primary">
               {tr('Choisir un fichier')}
@@ -168,6 +163,7 @@ export function CollectionImport({ open, onClose, onImported, existing }: {
               {tr('Télécharger un modèle')}
             </button>
           </div>
+          <ImportColumns />
         </>
       )}
 
@@ -251,5 +247,122 @@ export function CollectionImport({ open, onClose, onImported, existing }: {
         </>
       )}
     </Dialog>
+  );
+}
+
+// Le mode d'emploi, avant de choisir le fichier : les étapes, du tableur à l'import
+function ImportSteps() {
+  return (
+    <>
+      <p>{tr("Ajoute d'un coup tous tes jeux depuis un tableau : un fichier Excel, LibreOffice ou Google Sheets, ou l'export d'une autre application de collection (CLZ Games, PriceCharting…).")}</p>
+      <ol className="import-steps">
+        <li>
+          <strong>{tr('Prépare ton tableau.')}</strong>{' '}
+          {tr("Pars du modèle (bouton ci-dessous, quatre exemples à remplacer), de ton propre tableau ou d'un export d'une autre application.")}
+        </li>
+        <li>
+          <strong>{tr('Une ligne par exemplaire.')}</strong>{' '}
+          {tr("La première ligne donne le nom des colonnes, chaque ligne suivante est un jeu (deux exemplaires du même jeu : deux lignes). Une seule colonne est obligatoire, pour retrouver le jeu : titre, code_produit, code_barres ou id_version. Les cases vides sont permises.")}
+          <SheetExample />
+        </li>
+        <li>
+          <strong>{tr('Enregistre-le au format CSV.')}</strong>
+          <ul className="import-howto">
+            <li>{tr('Excel : Fichier › Enregistrer sous › « CSV UTF-8 (délimité par des virgules) ».')}</li>
+            <li>{tr('LibreOffice : Fichier › Enregistrer sous › « Texte CSV », jeu de caractères « Unicode (UTF-8) ».')}</li>
+            <li>{tr('Google Sheets : Fichier › Télécharger › « Valeurs séparées par des virgules (.csv) ».')}</li>
+          </ul>
+        </li>
+        <li>
+          <strong>{tr('Choisis le fichier, puis vérifie.')}</strong>{' '}
+          {tr('Le site cherche chaque jeu dans le catalogue et range les lignes : ')}
+          <span className="import-ok">✓ {tr('trouvé')}</span>{', '}
+          <span className="import-review">⚠ {tr('à vérifier')}</span>{tr(' (plusieurs versions possibles : choisis la bonne dans la liste), ')}
+          <span className="import-missing">✕ {tr('introuvable')}</span>
+          {tr(". Décoche ce que tu ne veux pas ajouter. Rien n'est ajouté avant le bouton « Importer ».")}
+        </li>
+        <li>
+          <strong>{tr('Les lignes non importées')}</strong>{' '}
+          {tr('se téléchargent à la fin, pour les corriger ou proposer les jeux manquants au catalogue.')}
+        </li>
+      </ol>
+    </>
+  );
+}
+
+// L'exemple, tel qu'il apparaît dans un tableur : les lignes du modèle à télécharger
+// (TEMPLATE_ROWS, quatre jeux trouvés tels quels dans le catalogue), sur les colonnes les plus
+// utiles. Ce tableau-là, recopié seul, s'importe aussi
+const SHEET_COLUMNS = ["titre", "console", "zone", "edition", "code_produit", "statut", "etat", "boite", "notice", "disque", "prix_achat"];
+
+function SheetExample() {
+  const [header, ...rows] = TEMPLATE_ROWS;
+  const index = SHEET_COLUMNS.map((name) => header.indexOf(name));
+  const table = [SHEET_COLUMNS, ...rows.map((row) => index.map((i) => row[i]))];
+  return (
+    <figure className="sheet-example">
+      <div className="sheet-scroll">
+        <table>
+          <thead>
+            <tr><th className="sheet-corner" />{SHEET_COLUMNS.map((_, i) => <th key={i}>{String.fromCharCode(65 + i)}</th>)}</tr>
+          </thead>
+          <tbody>
+            {table.map((row, r) => (
+              <tr key={r} className={r === 0 ? "sheet-head" : undefined}>
+                <th>{r + 1}</th>
+                {row.map((cell, c) => <td key={c}>{cell}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="sheet-tabs"><span>carte-memoire-modele</span></div>
+      <figcaption className="muted small">{tr("Un exemple dans un tableur : la ligne 1 donne les colonnes, puis un jeu par ligne. Le modèle à télécharger contient ces quatre jeux, avec toutes les colonnes.")}</figcaption>
+    </figure>
+  );
+}
+
+// Les colonnes, une par une : ce qu'on y met, avec un exemple (les noms anglais des autres
+// applications sont reconnus aussi : collectionCsv.ts)
+function ImportColumns() {
+  const columns: [string, string, string][] = [
+    ['titre', tr('Le titre de ta version, tel qu’écrit sur la boîte.'), 'Final Fantasy VII'],
+    ['console', tr('PS1, PS2, NES, SNES, N64, GB, GBC, GBA, GC, MD, DC, ou le nom complet.'), 'PlayStation 2'],
+    ['zone', tr('PAL, NTSC-U ou NTSC-J (Europe, USA, Japon marchent aussi).'), 'PAL'],
+    ['edition', tr('Black Label, Platinum, Collector…'), 'Platinum'],
+    ['code_produit', tr('Le code imprimé sur la tranche ou le disque : le plus sûr pour trouver la bonne version.'), 'SCES-00867'],
+    ['code_barres', tr('Le code EAN ou UPC sous la boîte.'), '0711719…'],
+    ['id_version', tr('Rempli par « Exporter » : à laisser vide dans un tableau fait à la main.'), ''],
+    ['statut', tr('possédé ou recherché (une ligne « vendu » est retrouvée mais pas cochée).'), tr('possédé')],
+    ['contenu', tr('En un mot : Loose (jeu seul), CIB (complet), New (neuf sous blister).'), 'CIB'],
+    ['boite, notice, disque, spine_card', tr('oui ou non (x et 1 marchent aussi).'), tr('oui')],
+    ['etat', tr('Neuf sous blister, Comme neuf, Très bon état, Bon état, État moyen, Mauvais état.'), tr('Très bon état')],
+    ['obtenu', tr('Neuf, d’occasion, cadeau ou échange.'), tr('D’occasion')],
+    ['prix_achat, prix_max', tr('En euros, avec une virgule ou un point.'), '15,00'],
+    ['date_achat', tr('JJ/MM/AAAA ou AAAA-MM-JJ.'), '12/05/2024'],
+    ['echange', tr('À vendre, À échanger, ou vide.'), tr('À échanger')],
+    ['en_plus', tr('Ce que la boîte contient en plus, séparé par des virgules.'), tr('Poster')],
+    ['progression', tr('Pas joué, En cours, Terminé, Fini à 100 %.'), tr('Terminé')],
+    ['priorite', tr('Pour un jeu recherché : Haute, Moyenne ou Basse.'), tr('Haute')],
+    ['lieu_achat, rangement, prete_a, notes', tr('Texte libre.'), tr('Brocante')],
+  ];
+  return (
+    <>
+      <details className="import-columns">
+        <summary>{tr('Les colonnes, une par une')}</summary>
+        <p className="muted small">{tr('Les noms de colonnes peuvent être en français ou en anglais, avec ou sans accents ; les colonnes inconnues sont ignorées.')}</p>
+        <table>
+          <thead><tr><th>{tr('Colonne')}</th><th>{tr('À mettre')}</th><th>{tr('Exemple')}</th></tr></thead>
+          <tbody>
+            {columns.map(([name, what, example]) => (
+              <tr key={name}><td><code>{name}</code></td><td>{what}</td><td>{example}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+      <p className="muted small">
+        <strong>{tr('Exporter')}</strong>{tr(' (en haut de Ma collection) télécharge toute ta collection dans ce même format : une sauvegarde, à rouvrir dans un tableur. Réimporter un fichier ajoute des lignes sans rien remplacer, et les jeux déjà dans ta collection sont ignorés pour ne pas créer de doubles.')}
+      </p>
+    </>
   );
 }

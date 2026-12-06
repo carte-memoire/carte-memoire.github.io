@@ -31,12 +31,15 @@ export function itemToRow(item: CollectionItem): string[] {
   ];
 }
 
-// Modèle à remplir pour qui part de zéro
+// Modèle à remplir pour qui part de zéro (repris en aperçu dans la fenêtre d'import). Chaque ligne
+// est trouvée dans le catalogue sans rien à vérifier : FF VII et Vagrant Story par leur code
+// (versions françaises), Crash Bandicoot par son titre et son édition, Ico par son titre, sa console et sa zone
 export const TEMPLATE_ROWS = [
   EXPORT_HEADERS,
-  ['', 'possédé', 'Final Fantasy VII', '', 'PS1', 'PAL', 'Black Label', 'SCES-00867', 'Très bon état', 'oui', 'oui', 'oui', '', "Acheté d'occasion", 'Brocante', '15,00', '2024-05-12', '', 'Disque 2 un peu rayé', 'Meuble salon', '', 'Poster', 'Terminé', '', ''],
+  ['', 'possédé', 'Final Fantasy VII', '', 'PS1', 'PAL', 'Black Label', 'SCES-00868', 'Très bon état', 'oui', 'oui', 'oui', '', "Acheté d'occasion", 'Brocante', '15,00', '2024-05-12', '', 'Disque 2 un peu rayé', 'Meuble salon', '', 'Poster', 'Terminé', '', ''],
   ['', 'possédé', 'Crash Bandicoot', '', 'PS1', 'PAL', 'Platinum', '', 'Bon état', 'oui', 'oui', 'oui', '', '', '', '', '', 'À échanger', '', '', '', '', '', '', ''],
-  ['', 'recherché', 'Vagrant Story', '', 'PS1', 'PAL', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Haute', '30,00'],
+  ['', 'recherché', 'Vagrant Story', '', 'PS1', 'PAL', '', 'SLES-02755', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Haute', '30,00'],
+  ['', 'possédé', 'Ico', '', 'PS2', 'PAL', '', '', 'Bon état', 'non', 'non', 'oui', '', 'Cadeau', '', '', '', '', 'Disque seul', '', '', '', 'En cours', '', ''],
 ];
 
 
