@@ -327,43 +327,65 @@ function SheetExample() {
   );
 }
 
-// Les colonnes, une par une : ce qu'on y met, avec un exemple (les noms anglais des autres
-// applications sont reconnus aussi : collectionCsv.ts)
+// Les colonnes, une par une, dans l'ordre du modèle (lettres du tableur A, B, C…) : ce qu'on
+// y met, et l'exemple tiré du modèle lui-même. ▾ : liste de choix dans le modèle Excel. Les
+// noms anglais des autres applications sont reconnus aussi (collectionCsv.ts)
 function ImportColumns() {
-  const columns: [string, string, string][] = [
-    ['titre', tr('Le titre de ta version, tel qu’écrit sur la boîte.'), 'Final Fantasy VII'],
-    ['console', tr('PS1, PS2, NES, SNES, N64, GB, GBC, GBA, GC, MD, DC, ou le nom complet.'), 'PlayStation 2'],
-    ['zone', tr('PAL, NTSC-U ou NTSC-J (Europe, USA, Japon marchent aussi).'), 'PAL'],
-    ['edition', tr('Black Label, Platinum, Collector…'), 'Platinum'],
-    ['code_produit', tr('Le code imprimé sur la tranche ou le disque : le plus sûr pour trouver la bonne version.'), 'SCES-00867'],
-    ['code_barres', tr('Le code EAN ou UPC sous la boîte.'), '0711719…'],
-    ['id_version', tr('Rempli par « Exporter » : à laisser vide dans un tableau fait à la main.'), ''],
-    ['statut', tr('possédé ou recherché (une ligne « vendu » est retrouvée mais pas cochée).'), tr('possédé')],
-    ['contenu', tr('En un mot : Loose (jeu seul), CIB (complet), New (neuf sous blister).'), 'CIB'],
-    ['boite, notice, disque, spine_card', tr('oui ou non (x et 1 marchent aussi).'), tr('oui')],
-    ['etat', tr('Neuf sous blister, Comme neuf, Très bon état, Bon état, État moyen, Mauvais état.'), tr('Très bon état')],
-    ['obtenu', tr('Neuf, d’occasion, cadeau ou échange.'), tr('D’occasion')],
-    ['prix_achat, prix_max', tr('En euros, avec une virgule ou un point.'), '15,00'],
-    ['date_achat', tr('JJ/MM/AAAA ou AAAA-MM-JJ.'), '12/05/2024'],
-    ['echange', tr('À vendre, À échanger, ou vide.'), tr('À échanger')],
-    ['en_plus', tr('Ce que la boîte contient en plus, séparé par des virgules.'), tr('Poster')],
-    ['progression', tr('Pas joué, En cours, Terminé, Fini à 100 %.'), tr('Terminé')],
-    ['priorite', tr('Pour un jeu recherché : Haute, Moyenne ou Basse.'), tr('Haute')],
-    ['lieu_achat, rangement, prete_a, notes', tr('Texte libre.'), tr('Brocante')],
-  ];
+  const what: Record<string, string> = {
+    id_version: tr('Rempli par « Exporter » : à laisser vide dans un tableau fait à la main.'),
+    statut: tr('possédé ou recherché (une ligne « vendu » est retrouvée mais pas cochée).'),
+    titre: tr('Le titre de ta version, tel qu’écrit sur la boîte.'),
+    jeu: tr('Le titre général du jeu : sert seulement si la colonne titre est vide.'),
+    console: tr('PS1, PS2, NES, SNES, N64, GB, GBC, GBA, GC, MD, DC, ou le nom complet.'),
+    zone: tr('PAL, NTSC-U ou NTSC-J (Europe, USA, Japon marchent aussi).'),
+    edition: tr('Black Label, Platinum, Collector…'),
+    code_produit: tr('Le code imprimé sur la tranche ou le disque : le plus sûr pour trouver la bonne version.'),
+    etat: tr('Neuf sous blister, Comme neuf, Très bon état, Bon état, État moyen, Mauvais état.'),
+    boite: tr('oui ou non (x et 1 marchent aussi).'),
+    notice: tr('oui ou non.'),
+    disque: tr('oui ou non.'),
+    spine_card: tr('Jeux japonais : la spine card (obi) est-elle là ? oui ou non.'),
+    obtenu: tr('Neuf, d’occasion, cadeau ou échange.'),
+    lieu_achat: tr('Où tu l’as eu : texte libre.'),
+    prix_achat: tr('En euros, avec une virgule ou un point.'),
+    date_achat: tr('JJ/MM/AAAA ou AAAA-MM-JJ.'),
+    echange: tr('À vendre, À échanger, ou vide.'),
+    notes: tr('Texte libre.'),
+    rangement: tr('Où il est rangé : texte libre.'),
+    prete_a: tr('À qui tu l’as prêté : texte libre.'),
+    en_plus: tr('Ce que la boîte contient en plus, séparé par des virgules.'),
+    progression: tr('Pas joué, En cours, Terminé, Fini à 100 %.'),
+    priorite: tr('Pour un jeu recherché : Haute, Moyenne ou Basse.'),
+    prix_max: tr('Pour un jeu recherché : le prix que tu es prêt à payer, en euros.'),
+  };
+  const [header, ...rows] = TEMPLATE_ROWS;
+  const listed = new Set(TEMPLATE_SHEET.choices.map((c) => c.column));
+  const columns = header.map((name, i) => ({
+    letter: String.fromCharCode(65 + i), name, what: what[name] ?? '', listed: listed.has(i),
+    example: rows.map((row) => row[i]).find(Boolean) ?? '',
+  }));
   return (
     <>
       <details className="import-columns">
         <summary>{tr('Les colonnes, une par une')}</summary>
-        <p className="muted small">{tr('Les noms de colonnes peuvent être en français ou en anglais, avec ou sans accents ; les colonnes inconnues sont ignorées.')}</p>
+        <p className="muted small">{tr('Les colonnes du modèle, dans son ordre. ▾ : liste de choix dans le modèle Excel. Toutes sont facultatives, sauf une pour retrouver le jeu (titre, code produit…).')}</p>
         <table>
-          <thead><tr><th>{tr('Colonne')}</th><th>{tr('À mettre')}</th><th>{tr('Exemple')}</th></tr></thead>
+          <thead><tr><th /><th>{tr('Colonne')}</th><th>{tr('À mettre')}</th><th>{tr('Exemple')}</th></tr></thead>
           <tbody>
-            {columns.map(([name, what, example]) => (
-              <tr key={name}><td><code>{name}</code></td><td>{what}</td><td>{example}</td></tr>
+            {columns.map((c) => (
+              <tr key={c.name}>
+                <td className="import-col-letter">{c.letter}</td>
+                <td><code>{c.name}</code>{c.listed && <span className="import-col-list" title={tr('Liste de choix dans le modèle Excel')}> ▾</span>}</td>
+                <td>{c.what}</td>
+                <td>{c.example}</td>
+              </tr>
             ))}
           </tbody>
         </table>
+        <p className="muted small">
+          {tr('Aussi reconnues, hors modèle : ')}<code>code_barres</code>{tr(' (EAN ou UPC sous la boîte), ')}<code>contenu</code>
+          {tr(' (en un mot : Loose, CIB, New), et les noms de colonnes en anglais ou sans accents des autres applications. Les colonnes inconnues sont ignorées.')}
+        </p>
       </details>
       <p className="muted small">
         <strong>{tr('Exporter')}</strong>{tr(' (en haut de Ma collection) télécharge toute ta collection dans ce même format : une sauvegarde, à rouvrir dans un tableur. Réimporter un fichier ajoute des lignes sans rien remplacer, et les jeux déjà dans ta collection sont ignorés pour ne pas créer de doubles.')}
