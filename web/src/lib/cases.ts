@@ -14,11 +14,12 @@ export type BoxFormat = Exclude<CaseFormat, 'free'>;
 // les boîtes japonaises), étui de disquette Famicom Disk System 88 × 98 mm ; boîte Super
 // Nintendo (Amérique du Nord et Europe) 179 × 127 mm, couchée, et Super Famicom 105 × 190 mm,
 // haute et étroite (proportions des scans : 1,41 et 0,55) ; boîte Game Boy presque carrée
-// (Amérique du Nord, Europe : 125 × 125 mm, la même pour la Game Boy Color) et en hauteur au Japon (98 × 114 mm, 0,86) ;
+// (Amérique du Nord, Europe : 125 × 125 mm, la même pour la Game Boy Color) et en hauteur au Japon (96 × 121 mm, mesurée ;
+// les scans, 0,86, sont un peu plus larges) ;
 // boîtier en plastique de la Mega Drive, 133 × 187 mm (les scans des trois régions ont le même
 // rapport, 0,71, à peu près celui d'un boîtier DVD) ; Nintendo 64 : la boîte couchée de la Super
 // Nintendo en Amérique du Nord et en Europe (mêmes protections de collectionneurs, scans 1,43), et au
-// Japon la même boîte debout (127 × 179 mm, scans 0,715) ; Game Boy Advance : la petite boîte carrée
+// Japon une boîte debout (138 × 192 mm, mesurée ; scans 0,715) ; Game Boy Advance : la petite boîte carrée
 // de la Game Boy en Amérique du Nord et en Europe (les mêmes protections de collectionneurs, 125 × 125
 // mm ; scans 1,0), une petite boîte couchée au Japon (137 × 87 mm, mesures des fabricants de
 // protections japonais ; scans 1,57) ; pack PlayStation avec Multitap : grande boîte
@@ -31,8 +32,8 @@ export type BoxFormat = Exclude<CaseFormat, 'free'>;
 // sans la charnière, carrée comme sa jaquette, à la hauteur d'un boîtier PAL)
 export const BOX_MM: Record<BoxFormat, { w: number; h: number }> = {
   cd: { w: 130, h: 130 }, dvd: { w: 135, h: 190 }, carton: { w: 127, h: 178 }, 'carton-jp': { w: 142, h: 98 },
-  'carton-snes': { w: 179, h: 127 }, 'carton-sfc': { w: 105, h: 190 }, 'carton-gb': { w: 125, h: 125 }, 'carton-gb-jp': { w: 98, h: 114 },
-  disquette: { w: 88, h: 98 }, 'boitier-md': { w: 133, h: 187 }, 'carton-n64-jp': { w: 127, h: 179 }, 'carton-gba-jp': { w: 137, h: 87 },
+  'carton-snes': { w: 179, h: 127 }, 'carton-sfc': { w: 105, h: 190 }, 'carton-gb': { w: 125, h: 125 }, 'carton-gb-jp': { w: 96, h: 121 },
+  disquette: { w: 88, h: 98 }, 'boitier-md': { w: 133, h: 187 }, 'carton-n64-jp': { w: 138, h: 192 }, 'carton-gba-jp': { w: 137, h: 87 },
   'carton-multitap': { w: 378, h: 234 }, 'boitier-gc-jp': { w: 106, h: 148 },
 };
 export const CASE_RATIO = Object.fromEntries(

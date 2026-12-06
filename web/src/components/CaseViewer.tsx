@@ -23,18 +23,20 @@ export const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   // Mesures de l'utilisateur sur un boîtier PAL (2026-12-05) : 143 × 130 × 17 mm, la tranche de la
   // feuille 13 mm entre deux faces de 2 mm
   'ps1-pal': { w: 143, h: 130, d: 17 },
-  // Amérique du Nord : boîtier CD d'un disque, 142 × 125 mm (≈ 10 mm d'épaisseur, comme un
-  // boîtier CD ordinaire) ; Japon : 142 × 130 mm
-  'ps1-us': { w: 142, h: 125, d: 10.2 },
-  'ps1-jp': { w: 142, h: 130, d: 10.1 },
+  // Amérique du Nord et Japon : boîtier CD ordinaire, 142 × 125 × 10 mm (mesures de l'utilisateur,
+  // 2026-12-06 : les plus courantes, certaines éditions diffèrent)
+  'ps1-us': { w: 142, h: 125, d: 10 },
+  'ps1-jp': { w: 142, h: 125, d: 10 },
   // PS2 : boîtier DVD (135 × 190 × 14 mm) dans toutes les régions ; seuls la matière et la
   // tranche changent : bleu translucide en Europe, noir en Amérique du Nord et au Japon
   ps2: { w: 135, h: 190, d: 14 },
   'ps2-us': { w: 135, h: 190, d: 14 },
   'ps2-jp': { w: 135, h: 190, d: 14 },
-  // NES : boîte en carton, 127 × 178 × 24 mm (Europe, Amérique, mesures de collectionneurs) ;
-  // Famicom (Japon) : boîte plus petite, à l'horizontale, 142 × 98 × 22 mm
-  nes: { w: 127, h: 178, d: 24 },
+  // NES : boîte en carton, 126 × 177 × 23 mm en Europe, 130 × 180 × 24 mm en Amérique du Nord ;
+  // Famicom (Japon) : boîte plus petite, à l'horizontale, 142 × 98 × 22 mm (mesures de l'utilisateur,
+  // 2026-12-06 : les tailles les plus courantes, certaines éditions diffèrent)
+  nes: { w: 126, h: 177, d: 23 },
+  'nes-us': { w: 130, h: 180, d: 24 },
   'nes-jp': { w: 142, h: 98, d: 22 },
   // Famicom Disk System : étui en plastique translucide, 88 × 98 × 9,5 mm, la jaquette en papier
   // sous la face, la disquette (jaune) derrière
@@ -44,10 +46,10 @@ export const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   // 105 × 190 × 30 mm
   snes: { w: 179, h: 127, d: 33 },
   'snes-jp': { w: 105, h: 190, d: 30 },
-  // Game Boy et Game Boy Color : petite boîte en carton carrée, 125 × 125 × 23 mm (protections de collectionneurs : 128 × 128 × 25 mm à l'intérieur) ;
-  // au Japon, en hauteur, 98 × 114 × 22 mm
-  gb: { w: 125, h: 125, d: 23 },
-  'gb-jp': { w: 98, h: 114, d: 22 },
+  // Game Boy et Game Boy Color : petite boîte en carton carrée, 125 × 125 × 25 mm ; au Japon, en
+  // hauteur, 96 × 121 × 21 mm (mesures de l'utilisateur, 2026-12-06)
+  gb: { w: 125, h: 125, d: 25 },
+  'gb-jp': { w: 96, h: 121, d: 21 },
   // Game Boy Advance : en Amérique du Nord et en Europe, la boîte de la Game Boy (ci-dessus : les mêmes
   // protections de collectionneurs) ; au Japon, petite boîte couchée, 137 × 87 × 21 mm (mesures
   // concordantes de fabricants de protections japonais ; scans 1,57)
@@ -55,10 +57,11 @@ export const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   // Mega Drive : boîtier en plastique noir, 133 × 187 × 23 mm (rapport des scans : 0,71 ; épaisseur
   // relevée sur des photos de piles de boîtes), le même dans les trois régions
   md: { w: 133, h: 187, d: 23 },
-  // Nintendo 64 : boîte en carton couchée, la même que la Super Nintendo (protections acryliques
-  // N64 : 182 × 129 × 36 mm à l'intérieur) ; au Japon, la même boîte debout (scans 0,715 = 127 / 179)
-  n64: { w: 179, h: 127, d: 33 },
-  'n64-jp': { w: 127, h: 179, d: 33 },
+  // Nintendo 64 : boîte en carton couchée, 180 × 126 × 32 mm en Europe, 178 × 124 × 32 mm en
+  // Amérique du Nord ; au Japon, debout, 138 × 192 × 30 mm (mesures de l'utilisateur, 2026-12-06)
+  n64: { w: 180, h: 126, d: 32 },
+  'n64-us': { w: 178, h: 124, d: 32 },
+  'n64-jp': { w: 138, h: 192, d: 30 },
   // Pack PlayStation avec Multitap (Crash Team Racing, Speed Freaks, Le Monde des Bleus) : grande
   // boîte en carton couchée, 378 × 234 × 45 mm (mesurée sur celle de Crash Team Racing)
   'ps1-multitap': { w: 378, h: 234, d: 45 },
@@ -84,7 +87,7 @@ const PAL_WALL_MM = 2;
 // Part de la tranche théorique d'un verso montrée sur le côté du boîtier (le reste, côté pli, est
 // laissé de côté : voir sheetSpine)
 const SPINE_SAFE = 0.92;
-const CARDBOARD = new Set(['nes', 'nes-jp', 'snes', 'snes-jp', 'gb', 'gb-jp', 'gba-jp', 'n64', 'n64-jp', 'ps1-multitap', 'gc-jp']);
+const CARDBOARD = new Set(['nes', 'nes-us', 'nes-jp', 'snes', 'snes-jp', 'gb', 'gb-jp', 'gba-jp', 'n64', 'n64-us', 'n64-jp', 'ps1-multitap', 'gc-jp']);
 
 // Dreamcast (provisoire) : l'aspect des boîtiers CD de la PS1, épais en Europe, fin ailleurs
 const DC_LOOK: Record<string, string> = { dc: 'cv-ps1 cv-ps1-pal', 'dc-us': 'cv-ps1 cv-ps1-us', 'dc-jp': 'cv-ps1 cv-ps1-us' };
@@ -147,8 +150,8 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   const upright = pack && !pulled.fromCover;
   const format = pack ? 'ps1-multitap' : kind === 'ps1' ? (pulled.release.zone === 'NTSC-U' ? 'ps1-us' : pulled.release.zone === 'NTSC-J' ? 'ps1-jp' : 'ps1-pal')
     : kind === 'ps2' ? ps2Format(pulled.release.zone)
-      : kind === 'nes' ? (pulled.release.zone === 'NTSC-J' ? 'nes-jp' : 'nes')
-        : kind === 'n64' ? (pulled.release.zone === 'NTSC-J' ? 'n64-jp' : 'n64')
+      : kind === 'nes' ? (pulled.release.zone === 'NTSC-J' ? 'nes-jp' : pulled.release.zone === 'NTSC-U' ? 'nes-us' : 'nes')
+        : kind === 'n64' ? (pulled.release.zone === 'NTSC-J' ? 'n64-jp' : pulled.release.zone === 'NTSC-U' ? 'n64-us' : 'n64')
         : kind === 'snes' ? (pulled.release.zone === 'NTSC-J' ? 'snes-jp' : 'snes')
         : kind === 'gc' ? (pulled.release.zone === 'NTSC-J' ? 'gc-jp' : 'gc')
         : kind === 'dc' ? (pulled.release.zone === 'NTSC-J' ? 'dc-jp' : pulled.release.zone === 'NTSC-U' ? 'dc-us' : 'dc')
@@ -455,7 +458,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
             <div className="cv-face cv-edge cv-top" style={face({ width: w - 2 * round, left: round, height: d, top: (h - d) / 2, transform: `rotateX(90deg) translateZ(${h / 2}px)` })}>
               {/* Nintendo 64 (Europe, Amérique) : le nom de la console en grand, en blanc, sur le long
                   côté du dessus (texte simple, à la place du logo) */}
-              {format === 'n64' && <span className="cv-edge-label">NINTENDO 64</span>}
+              {(format === 'n64' || format === 'n64-us') && <span className="cv-edge-label">NINTENDO 64</span>}
               {/* Pack avec Multitap : sa grande tranche, celle qu'on voit quand il est rangé debout sur
                   l'étagère (la même que sur l'étagère, tournée d'un quart de tour sur ce côté) */}
               {pack && (

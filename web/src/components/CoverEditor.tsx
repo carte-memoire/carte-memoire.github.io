@@ -88,14 +88,15 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
       const context = target.getContext('2d')!;
       context.drawImage(out, 0, 0);
       context.save();
-      if (grid) {
+      const lines = showGrid ? alignmentGrid(coverRatio(format, quad, formats)) : null;
+      if (lines) {
         context.lineWidth = 1;
         context.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-        for (const g of grid.cols) {
+        for (const g of lines.cols) {
           const x = Math.round(g * width) + 0.5;
           context.beginPath(); context.moveTo(x, 0); context.lineTo(x, height); context.stroke();
         }
-        for (const g of grid.rows) {
+        for (const g of lines.rows) {
           const y = Math.round(g * height) + 0.5;
           context.beginPath(); context.moveTo(0, y); context.lineTo(width, y); context.stroke();
         }
