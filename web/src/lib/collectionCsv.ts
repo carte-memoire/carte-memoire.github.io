@@ -36,12 +36,38 @@ export function itemToRow(item: CollectionItem): string[] {
 // (versions françaises), Crash Bandicoot par son titre et son édition, Ico par son titre, sa console et sa zone
 export const TEMPLATE_ROWS = [
   EXPORT_HEADERS,
-  ['', 'possédé', 'Final Fantasy VII', '', 'PS1', 'PAL', 'Black Label', 'SCES-00868', 'Très bon état', 'oui', 'oui', 'oui', '', "Acheté d'occasion", 'Brocante', '15,00', '2024-05-12', '', 'Disque 2 un peu rayé', 'Meuble salon', '', 'Poster', 'Terminé', '', ''],
+  ['', 'possédé', 'Final Fantasy VII', '', 'PS1', 'PAL', 'Black Label', 'SCES-00868', 'Très bon état', 'oui', 'oui', 'oui', '', 'D’occasion', 'Brocante', '15,00', '2024-05-12', '', 'Disque 2 un peu rayé', 'Meuble salon', '', 'Poster', 'Terminé', '', ''],
   ['', 'possédé', 'Crash Bandicoot', '', 'PS1', 'PAL', 'Platinum', '', 'Bon état', 'oui', 'oui', 'oui', '', '', '', '', '', 'À échanger', '', '', '', '', '', '', ''],
   ['', 'recherché', 'Vagrant Story', '', 'PS1', 'PAL', '', 'SLES-02755', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Haute', '30,00'],
   ['', 'possédé', 'Ico', '', 'PS2', 'PAL', '', '', 'Bon état', 'non', 'non', 'oui', '', 'Cadeau', '', '', '', '', 'Disque seul', '', '', '', 'En cours', '', ''],
 ];
 
+
+// Le même modèle en classeur Excel, avec une liste de choix dans les colonnes aux valeurs
+// connues : les mots proposés sont ceux que l'import reconnaît (tests). L'édition reste libre
+// (Excel prévient seulement), les autres refusent une valeur hors liste.
+const CHOICES: Record<string, { values: string[]; strict: boolean }> = {
+  statut: { values: ["possédé", "recherché"], strict: true },
+  console: { values: ["PS1", "PS2", "NES", "FDS", "SNES", "N64", "GB", "GBC", "GBA", "GC", "MD", "DC"], strict: true },
+  zone: { values: ["PAL", "NTSC-U", "NTSC-J"], strict: true },
+  edition: { values: ["Black Label", "Standard", "Platinum", "Greatest Hits", "The Best", "PSone Books", "Collector"], strict: false },
+  etat: { values: ["Neuf sous blister", "Reblisté", "Comme neuf", "Très bon état", "Bon état", "État moyen", "Mauvais état"], strict: true },
+  boite: { values: ["oui", "non"], strict: true },
+  notice: { values: ["oui", "non"], strict: true },
+  disque: { values: ["oui", "non"], strict: true },
+  spine_card: { values: ["oui", "non"], strict: true },
+  obtenu: { values: ["Neuf", "D’occasion", "Cadeau", "Échange"], strict: true },
+  echange: { values: ["À vendre", "À échanger"], strict: true },
+  progression: { values: ["Pas joué", "En cours", "Terminé", "Fini à 100 %"], strict: true },
+  priorite: { values: ["Haute", "Moyenne", "Basse"], strict: true },
+};
+const WIDTHS: Record<string, number> = { titre: 28, jeu: 22, edition: 14, code_produit: 14, etat: 18, obtenu: 14, lieu_achat: 16, notes: 30, rangement: 16, en_plus: 18, progression: 14 };
+export const TEMPLATE_SHEET = {
+  name: "Collection",
+  rows: TEMPLATE_ROWS,
+  widths: EXPORT_HEADERS.map((h) => WIDTHS[h] ?? Math.max(9, h.length + 3)),
+  choices: EXPORT_HEADERS.flatMap((h, column) => (CHOICES[h] ? [{ column, ...CHOICES[h] }] : [])),
+};
 
 // ---------------------------------------------------------------------
 // Import : reconnaissance des colonnes

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { downloadCsv, parseCsv, readTextFile, toCsv } from '../lib/csv';
-import { canMatch, FIELD_LABELS, mapColumns, parseRow, TEMPLATE_ROWS, toInsert, type Field, type ImportRow } from '../lib/collectionCsv';
+import { canMatch, FIELD_LABELS, mapColumns, parseRow, TEMPLATE_ROWS, TEMPLATE_SHEET, toInsert, type Field, type ImportRow } from '../lib/collectionCsv';
 import { editionLabel, formatNumber } from '../lib/format';
 import { errorMessage } from '../lib/errors';
 import type { CatalogRelease, CollectionItem } from '../lib/types';
 import { Dialog } from './Dialog';
+import { downloadXlsx } from '../lib/xlsx';
 import { tr } from '../lib/i18n';
 
 const MAX_SIZE = 2 * 1024 * 1024; // 2 Mo
@@ -159,8 +160,12 @@ export function CollectionImport({ open, onClose, onImported, existing }: {
               {tr('Choisir un fichier')}
               <input type="file" accept=".csv,.txt,text/csv" className="sr-only" onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
+            <button type="button" className="button" onClick={() => downloadXlsx('carte-memoire-modele.xlsx', TEMPLATE_SHEET)}
+              title={tr('Un classeur avec des listes de choix (console, zone, état…), à enregistrer en CSV une fois rempli')}>
+              {tr('Modèle Excel')}
+            </button>
             <button type="button" className="button" onClick={() => downloadCsv('carte-memoire-modele.csv', toCsv(TEMPLATE_ROWS))}>
-              {tr('Télécharger un modèle')}
+              {tr('Modèle CSV')}
             </button>
           </div>
           <ImportColumns />
@@ -258,7 +263,7 @@ function ImportSteps() {
       <ol className="import-steps">
         <li>
           <strong>{tr('Prépare ton tableau.')}</strong>{' '}
-          {tr("Pars du modèle (bouton ci-dessous, quatre exemples à remplacer), de ton propre tableau ou d'un export d'une autre application.")}
+          {tr("Pars du modèle (boutons ci-dessous, quatre exemples à remplacer), de ton propre tableau ou d'un export d'une autre application. Le modèle Excel propose une liste de choix dans les colonnes console, zone, édition, statut, état, boîte, notice, disque… : clique sur une case, puis sur la flèche.")}
         </li>
         <li>
           <strong>{tr('Une ligne par exemplaire.')}</strong>{' '}

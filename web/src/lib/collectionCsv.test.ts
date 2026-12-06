@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canMatch, EXPORT_HEADERS, mapColumns, parsePlatform, parseRow, TEMPLATE_ROWS, toInsert } from './collectionCsv';
+import { canMatch, EXPORT_HEADERS, mapColumns, parsePlatform, parseRow, TEMPLATE_ROWS, TEMPLATE_SHEET, toInsert } from './collectionCsv';
+import { buildXlsx, crc32 } from './xlsx';
 
 describe('mapColumns', () => {
   it('reconnaît les en-têtes du site', () => {
@@ -136,5 +137,30 @@ describe('fichiers d’autres applications de collection', () => {
     const row = parseRow(['Crash Bandicoot', '12345'], mapColumns(['Titre', 'Code-barres']), 2);
     expect(row.match.barcode).toBeUndefined();
     expect(row.warnings).toHaveLength(1);
+  });
+});
+
+describe('modèle Excel', () => {
+  const map = mapColumns(EXPORT_HEADERS);
+
+  it('ne propose dans ses listes que des valeurs que l’import comprend', () => {
+    expect(TEMPLATE_SHEET.choices.length).toBe(13);
+    for (const { column, values } of TEMPLATE_SHEET.choices) {
+      for (const value of values) {
+        const cells = EXPORT_HEADERS.map((_, i) => (i === column ? value : i === 2 ? 'Ico' : ''));
+        expect(parseRow(cells, map, 2).warnings, `${EXPORT_HEADERS[column]} : ${value}`).toEqual([]);
+      }
+    }
+  });
+
+  it('écrit une archive zip valide', () => {
+    const file = buildXlsx(TEMPLATE_SHEET);
+    const view = new DataView(file.buffer);
+    expect(view.getUint32(0, true)).toBe(0x04034b50);
+    const nameLength = view.getUint16(26, true);
+    const size = view.getUint32(18, true);
+    const data = file.slice(30 + nameLength, 30 + nameLength + size);
+    expect(crc32(data)).toBe(view.getUint32(14, true));
+    expect(view.getUint32(file.length - 22, true)).toBe(0x06054b50);
   });
 });
