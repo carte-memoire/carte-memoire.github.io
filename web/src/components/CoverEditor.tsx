@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
-  CASE_FORMATS, alignmentGrid, coverRatio, insetQuad, outputSize, pointInQuad, rotatePhoto, warpCover, type FormatChoice, type Point, type Quad,
+  CASE_FORMATS, alignmentGrid, coverRatio, foldAt, foldRange, insetQuad, outputSize, pointInQuad, rotatePhoto, warpFolded, type FormatChoice, type Point, type Quad,
 } from '../lib/coverPhoto';
 import { encodeImage } from '../lib/images';
 import { errorMessage } from '../lib/errors';
@@ -57,6 +57,14 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
   // Traits de pli du format choisi (verso avec ses tranches), sur la photo et sur l'aperçu : s'ils ne
   // tombent pas sur les plis de la feuille, les coins sont mal posés
   const guides = formats.find((f) => f.value === format)?.guides ?? NO_GUIDES;
+  // Les plis réels de la feuille photographiée, réglables (poignées sur les traits) quand le verso
+  // n'a pas les mesures standard : chaque bande est alors redressée à part (warpFolded). Repartent
+  // des mesures standard à chaque changement de format
+  const [foldState, setFoldState] = useState<{ format: F; folds: number[] }>({ format, folds: guides });
+  const folds = foldState.format === format ? foldState.folds : guides;
+  const setFolds = (next: number[]) => setFoldState({ format, folds: next });
+  const [foldDrag, setFoldDrag] = useState<number | null>(null);
+  const adjusted = folds.some((f, i) => Math.abs(f - guides[i]) > 1e-4);
   // Grille d'alignement, sur tous les recadrages : les lignes de texte et les bords de la jaquette
   // doivent la suivre ; masquable si elle gêne pour poser un coin
   const [showGrid, setShowGrid] = useState(true);
@@ -82,7 +90,7 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
       const target = preview.current;
       if (!target || !isConvex(quad)) return;
       const { width, height } = outputSize(coverRatio(format, quad, formats), 150, 210);
-      const out = warpCover(source, quad, width, height);
+      const out = warpFolded(source, quad, width, height, folds, guides);
       target.width = width;
       target.height = height;
       const context = target.getContext('2d')!;
@@ -111,7 +119,7 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
       context.restore();
     });
     return () => cancelAnimationFrame(frame);
-  }, [source, quad, format, formats, guides, showGrid]);
+  }, [source, quad, format, formats, guides, folds, showGrid]);
 
   // Loupe : le coin déplacé, grossi, pour le poser précisément (le doigt le cache)
   useEffect(() => {
@@ -142,6 +150,15 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
   function start(e: PointerEvent<SVGSVGElement>) {
     e.preventDefault();
     const p = pointAt(e);
+    // Une poignée de pli sous le doigt : on règle ce pli
+    if (isConvex(quad)) {
+      const fold = folds.findIndex((g) => { const h = pointInQuad(quad, g, 0.5); return Math.hypot(h.x - p.x, h.y - p.y) < HANDLE * 1.6 * scale; });
+      if (fold >= 0) {
+        try { svg.current!.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
+        setFoldDrag(fold);
+        return;
+      }
+    }
     // Le coin le plus proche du doigt ; s'il est loin, il vient s'y poser
     let nearest = 0;
     quad.forEach((c, i) => { if (Math.hypot(c.x - p.x, c.y - p.y) < Math.hypot(quad[nearest].x - p.x, quad[nearest].y - p.y)) nearest = i; });
@@ -154,6 +171,11 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
   }
 
   function move(e: PointerEvent<SVGSVGElement>) {
+    if (foldDrag !== null) {
+      const [min, max] = foldRange(guides, foldDrag);
+      setFolds(folds.map((g, i) => (i === foldDrag ? foldAt(quad, pointAt(e), min, max) : g)));
+      return;
+    }
     if (drag === null) return;
     const p = pointAt(e);
     setQuad((q) => q.map((c, i) => (i === drag ? p : c)) as Quad);
@@ -171,7 +193,7 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
     setError('');
     try {
       const { width, height } = outputSize(coverRatio(format, quad, formats), ...maxSize);
-      await onDone(await encodeImage(warpCover(source, quad, width, height)));
+      await onDone(await encodeImage(warpFolded(source, quad, width, height, folds, guides)));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -186,13 +208,13 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
 
   return (
     <div className="cover-editor">
-      <p className="hint">{tr('Place chaque rond sur un coin de la jaquette (touche ou clique près d’un coin pour l’y amener). L’aperçu montre le résultat redressé.')} {tr('Les lignes de texte et les bords doivent suivre la grille.')}</p>
+      <p className="hint">{tr('Place chaque rond sur un coin de la jaquette (touche ou clique près d’un coin pour l’y amener). L’aperçu montre le résultat redressé.')} {tr('Les lignes de texte et les bords doivent suivre la grille.')}{guides.length > 0 && <> {tr('Si les pointillés verts ne tombent pas sur les plis de la feuille, fais glisser leurs poignées jusqu’aux vrais plis.')}</>}</p>
       <div className="cover-editor-body">
         <div className="cover-editor-stage">
           <div className="cover-editor-frame">
           <div ref={holder} className="cover-editor-holder" />
           <svg ref={svg} className="cover-editor-overlay" viewBox={`0 0 ${source.width} ${source.height}`} preserveAspectRatio="none"
-            onPointerDown={start} onPointerMove={move} onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}
+            onPointerDown={start} onPointerMove={move} onPointerUp={() => { setDrag(null); setFoldDrag(null); }} onPointerCancel={() => { setDrag(null); setFoldDrag(null); }}
             role="img" aria-label={tr('Coins de la jaquette sur la photo')}>
             <path className="cover-editor-shade" fillRule="evenodd" d={`M0 0H${source.width}V${source.height}H0Z M${points.replace(/ /g, ' L')}Z`} />
             <polygon className="cover-editor-edge" points={points} />
@@ -204,9 +226,16 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
               const left = pointInQuad(quad, 0, g), right = pointInQuad(quad, 1, g);
               return <line key={`r${g}`} className="cover-editor-grid" x1={left.x} y1={left.y} x2={right.x} y2={right.y} />;
             })}
-            {isConvex(quad) && guides.map((g) => {
-              const top = pointInQuad(quad, g, 0), bottom = pointInQuad(quad, g, 1);
-              return <line key={g} className="cover-editor-guide" x1={top.x} y1={top.y} x2={bottom.x} y2={bottom.y} />;
+            {isConvex(quad) && folds.map((g, i) => {
+              const top = pointInQuad(quad, g, 0), bottom = pointInQuad(quad, g, 1), mid = pointInQuad(quad, g, 0.5);
+              return (
+                <g key={i}>
+                  <line className="cover-editor-guide" x1={top.x} y1={top.y} x2={bottom.x} y2={bottom.y} />
+                  {/* La poignée du pli, au milieu : on la fait glisser jusqu'au vrai pli de la feuille */}
+                  <rect className={foldDrag === i ? 'cover-editor-fold is-active' : 'cover-editor-fold'} x={mid.x - r * 0.55} y={mid.y - r * 1.4}
+                    width={r * 1.1} height={r * 2.8} rx={r * 0.5} strokeWidth={2 * scale} />
+                </g>
+              );
             })}
             {quad.map((p, i) => (
               <circle key={i} className={drag === i ? 'cover-editor-handle is-active' : 'cover-editor-handle'} cx={p.x} cy={p.y} r={r} strokeWidth={2.5 * scale} />
@@ -221,6 +250,12 @@ export function CoverEditor<F extends string>({ image, quad: initialQuad, format
             <button type="button" className="button button-small" onClick={() => rotate(-1)} title={tr("Tourner d'un quart de tour vers la gauche")}>{tr('↺ Tourner')}</button>
             <button type="button" className="button button-small" onClick={() => rotate(1)} title={tr("Tourner d'un quart de tour vers la droite")}>{tr('↻ Tourner')}</button>
             <button type="button" className="link-button small" onClick={() => setQuad(insetQuad(source.width, source.height))}>{tr('Replacer les coins')}</button>
+            {guides.length > 0 && (
+              <button type="button" className="link-button small" disabled={!adjusted} onClick={() => setFolds(guides)}
+                title={tr('Remettre les plis aux mesures standard du verso')}>
+                {tr('Plis aux mesures standard')}
+              </button>
+            )}
             <button type="button" className="link-button small" aria-pressed={showGrid} onClick={() => setShowGrid((v) => !v)}>
               {showGrid ? tr('Masquer la grille') : tr('Afficher la grille')}
             </button>

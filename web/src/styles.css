@@ -3288,6 +3288,8 @@ button.cover { padding: 0; font: inherit; color: inherit; }
 .cover-editor-guide { stroke: #2fd6a6; stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
 .cover-editor-handle { fill: rgba(47, 214, 166, 0.28); stroke: #fff; cursor: grab; }
 .cover-editor-handle.is-active { fill: rgba(47, 214, 166, 0.6); cursor: grabbing; }
+.cover-editor-fold { fill: rgba(47, 214, 166, 0.85); stroke: #fff; cursor: ew-resize; }
+.cover-editor-fold.is-active { fill: #2fd6a6; }
 /* Loupe : du côté opposé au coin déplacé, pour ne pas être sous le doigt */
 .cover-editor-loupe {
   position: absolute; top: 8px; left: 8px; width: 112px; height: 112px; pointer-events: none;

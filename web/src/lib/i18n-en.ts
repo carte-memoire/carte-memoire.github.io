@@ -2305,4 +2305,7 @@ export const EN: Record<string, string> = {
   "Aussi reconnues, hors modèle :": "Also recognised, outside the template:",
   "(EAN ou UPC sous la boîte),": "(EAN or UPC under the box),",
   "(en un mot : Loose, CIB, New), et les noms de colonnes en anglais ou sans accents des autres applications. Les colonnes inconnues sont ignorées.": "(in one word: Loose, CIB, New), and the English or unaccented column names of other apps. Unknown columns are ignored.",
+  "Remettre les plis aux mesures standard du verso": "Put the folds back at the standard back-cover measurements",
+  "Plis aux mesures standard": "Standard folds",
+  "Si les pointillés verts ne tombent pas sur les plis de la feuille, fais glisser leurs poignées jusqu’aux vrais plis.": "If the green dotted lines don’t fall on the sheet’s folds, drag their handles to the real folds.",
 };

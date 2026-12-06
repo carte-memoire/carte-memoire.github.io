@@ -132,6 +132,45 @@ export function pointInQuad(quad: Quad, s: number, t: number): Point {
   return { x: (m.a * s + m.b * t + m.c) / w, y: (m.d * s + m.e * t + m.f) / w };
 }
 
+// Verso avec ses tranches dont les plis ne tombent pas aux mesures standard : chaque bande
+// (tranche, dos, tranche), prise entre les plis réglés sur la photo (`folds`), est redressée à
+// part et posée à sa place standard (`guides`). L'image finale a toujours les proportions du
+// format : le boîtier 3D y retrouve ses tranches. Sans réglage, un seul redressement.
+export function warpFolded(source: HTMLCanvasElement, quad: Quad, width: number, height: number, folds: number[], guides: number[]): HTMLCanvasElement {
+  if (folds.length !== guides.length || folds.every((f, i) => Math.abs(f - guides[i]) < 1e-4)) return warpCover(source, quad, width, height);
+  const from = [0, ...folds, 1], to = [0, ...guides, 1];
+  const out = document.createElement('canvas');
+  out.width = width;
+  out.height = height;
+  const context = out.getContext('2d')!;
+  for (let i = 0; i < from.length - 1; i++) {
+    const [a, b] = [from[i], from[i + 1]];
+    const x0 = Math.round(to[i] * width), x1 = Math.round(to[i + 1] * width);
+    if (x1 <= x0 || b <= a) continue;
+    const strip: Quad = [pointInQuad(quad, a, 0), pointInQuad(quad, b, 0), pointInQuad(quad, b, 1), pointInQuad(quad, a, 1)];
+    context.drawImage(warpCover(source, strip, x1 - x0, height), x0, 0);
+  }
+  return out;
+}
+
+// La part de la largeur (0 à 1) du point de la ligne du milieu le plus proche de `p`, entre
+// `min` et `max` : la position d'un pli qu'on fait glisser sur la photo
+export function foldAt(quad: Quad, p: Point, min: number, max: number): number {
+  const gap = (s: number) => { const q = pointInQuad(quad, s, 0.5); return Math.hypot(q.x - p.x, q.y - p.y); };
+  let lo = min, hi = max;
+  for (let i = 0; i < 40; i++) {
+    const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+    if (gap(m1) < gap(m2)) hi = m2; else lo = m1;
+  }
+  return (lo + hi) / 2;
+}
+
+// Les bornes d'un pli : une tranche de la moitié au double de sa largeur standard
+export function foldRange(guides: number[], index: number): [number, number] {
+  const width = index === 0 ? guides[0] : 1 - guides[index];
+  return index === 0 ? [width * 0.5, width * 2] : [1 - width * 2, 1 - width * 0.5];
+}
+
 // La jaquette redressée : chaque point de l'image finale va chercher sa couleur dans la
 // photo (interpolation bilinéaire). La photo est d'abord réduite vers ~2× la taille
 // finale par le navigateur (réduction de qualité), pour éviter le crénelage.
