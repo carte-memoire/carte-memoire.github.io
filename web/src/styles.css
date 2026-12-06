@@ -2207,21 +2207,23 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .cv-ps1-jp .cv-hinge { width: 9.5%; }
 .cv-ps1-jp .cv-front .cv-inlay { left: 12%; right: 2.2%; top: 3.8%; bottom: 3.8%; }
 .cv-ps1-jp .cv-back-inlay { inset: 3.8% 2.2%; }
-/* PS1 Europe (PAL), d'après photos : boîtier plus épais ; sur la face, la charnière noire
-   (≈ 13 mm) où « PlayStation » est moulé dans le plastique, lu de bas en haut ; sur les
-   bords, cette charnière noire au bout du plastique clair */
+/* PS1 Europe (PAL) : sur la face, la charnière noire où « PlayStation » est moulé dans le
+   plastique, lu de bas en haut ; sur les bords, cette charnière noire au bout du plastique clair.
+   Mesures de l'utilisateur (2026-12-06) sur 143 × 130 mm : la bande noire 11,5 mm (8,04 %), puis
+   l'interstice de l'ouverture (0,4 mm : un trait sombre, le bord du couvercle qui prend la lumière
+   juste après), puis 2 mm de contour tout autour de la jaquette */
 .cv-ps1-pal .cv-hinge {
-  top: 1.1%; bottom: 1.1%; width: 9%; display: flex; align-items: center; justify-content: center; border-radius: 2px;
+  top: 1.1%; bottom: 1.1%; width: 8.04%; display: flex; align-items: center; justify-content: center; border-radius: 2px;
   background: linear-gradient(90deg, #1e1e22, #0e0e10 55%, #19191c);
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.12), inset 1px 0 0 rgba(255, 255, 255, 0.08);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.12), inset 1px 0 0 rgba(255, 255, 255, 0.08), 1px 0 0 #000, 2px 0 0 rgba(236, 240, 250, 0.22);
 }
 .cv-hinge-text {
   position: static; writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: 0.02em;
   font: 600 calc(var(--case-h) * 0.06) / 1 system-ui, sans-serif; color: #0b0b0d;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.16), 0 -1px 0 rgba(0, 0, 0, 0.7);
 }
-/* La jaquette va du décroché jusqu'au cadre de droite (le rebord transparent, ≈ 5 px) */
-.cv-ps1-pal .cv-front .cv-inlay { left: 10.5%; right: 1.3%; top: 1.6%; bottom: 1.6%; }
+/* La jaquette : 2 mm de contour tout autour (à gauche, après la bande et l'interstice : 13,9 mm) */
+.cv-ps1-pal .cv-front .cv-inlay { left: 9.72%; right: 1.4%; top: 1.54%; bottom: 1.54%; }
 /* Le verso touche les bords comme le recto (même marge, des deux côtés : pas de charnière au dos) */
 .cv-ps1-pal .cv-back-inlay { inset: 1.6% 1.3%; }
 /* Le dos, d'après la photo d'un vrai boîtier PAL (007 Racing) : la coque en acrylique transparent
@@ -2287,7 +2289,7 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 }
 .cv-ps1-pal .cv-edge {
   background:
-    linear-gradient(90deg, #121214 0 9%, transparent 9%),
+    linear-gradient(90deg, #121214 0 8.04%, transparent 8.04%),
     linear-gradient(180deg, rgba(230, 234, 245, 0.55) 0 22%, #101013 22% 78%, rgba(230, 234, 245, 0.55) 78%);
 }
 /* Arrondis, d'après photos de boîtiers PAL (de face, de dos, couché, de biais) : l'acrylique
@@ -3538,7 +3540,7 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .case-hinge-wall { position: absolute; left: 0; right: 0; height: var(--depth); background: #121214; }
 .case-hinge-wall-top { top: 0; transform-origin: top; transform: rotateX(90deg); }
 .case-hinge-wall-bottom { bottom: 0; transform-origin: bottom; transform: rotateX(-90deg); }
-.case-ps1-pal .case-wall-top, .case-ps1-pal .case-wall-bottom { background: linear-gradient(90deg, #121214 0 9%, transparent 0), var(--wall); }
+.case-ps1-pal .case-wall-top, .case-ps1-pal .case-wall-bottom { background: linear-gradient(90deg, #121214 0 8.04%, transparent 0), var(--wall); }
 /* PS1 Europe : le décroché de l'acrylique, entre la charnière noire et la jaquette (bord gauche
    du couvercle) */
 .case-lid-step {

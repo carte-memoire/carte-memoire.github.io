@@ -40,7 +40,9 @@ function formatOf(platform: string, zone: string | null | undefined): Format | n
 // les tout petits rebords de la base. La charnière noire, elle, fait
 // toute l'épaisseur : c'est un bloc du plateau noir, affleurant la face (photos de boîtiers PAL vides)
 interface Face { hinge: number; lid: number; inlay: [number, number, number]; pivot: number; lidDepth: number; baseDepth: number; inset: number }
-const JEWEL_PAL: Face = { hinge: 0.09, lid: 0.09, inlay: [0.105, 0.013, 0.016], pivot: 5, lidDepth: 0.9, baseDepth: 0.12, inset: 1.2 };
+// PS1 PAL, mesures de l'utilisateur (2026-12-06), 143 × 130 mm : la bande noire « PlayStation »
+// 11,5 mm, l'interstice de l'ouverture 0,4 mm, puis 2 mm de contour tout autour de la jaquette
+const JEWEL_PAL: Face = { hinge: 11.5 / 143, lid: 11.9 / 143, inlay: [13.9 / 143, 2 / 143, 2 / 130], pivot: 5, lidDepth: 0.9, baseDepth: 0.12, inset: 1.2 };
 const DVD: Face = { hinge: 0, lid: 0, inlay: [0, 0, 0], pivot: 0, lidDepth: 0.12, baseDepth: 0.88, inset: 0 };
 const FACE: Record<Format, Face> = {
   'ps1-pal': JEWEL_PAL,
