@@ -459,6 +459,8 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
               {/* Nintendo 64 (Europe, Amérique) : le nom de la console en grand, en blanc, sur le long
                   côté du dessus (texte simple, à la place du logo) */}
               {(format === 'n64' || format === 'n64-us') && <span className="cv-edge-label">NINTENDO 64</span>}
+              {/* PS1 Europe : « PlayStation » moulé dans l'acrylique, au dessus et au dessous */}
+              {format === 'ps1-pal' && <span className="cv-edge-label">PlayStation</span>}
               {/* Pack avec Multitap : sa grande tranche, celle qu'on voit quand il est rangé debout sur
                   l'étagère (la même que sur l'étagère, tournée d'un quart de tour sur ce côté) */}
               {pack && (
@@ -470,6 +472,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
             <div className="cv-face cv-edge cv-bottom" style={face({ width: w - 2 * round, left: round, height: d, top: (h - d) / 2, transform: `rotateX(-90deg) translateZ(${h / 2}px)` })}>
               {/* Pack avec Multitap : l'illustration continue sur ce côté, et l'adaptateur nommé (texte simple) */}
               {pack && <span className="cv-edge-label">+ Multi Tap</span>}
+              {format === 'ps1-pal' && <span className="cv-edge-label">PlayStation</span>}
             </div>
             {round > 0 && cornerFacets(w, h, round).map((c, i) => (
               <div key={i} className="cv-face cv-round" style={face({ width: facet, height: d, left: (w - facet) / 2, top: (h - d) / 2,
