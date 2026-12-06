@@ -345,7 +345,7 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
                 mi-épaisseur) */}
             {format === 'ps1-pal' && ['top', 'bottom'].map((side) => (
               <span key={side} className={`case-lid-knuckle case-lid-knuckle-${side}`}
-                style={{ left: pivot - lidLeft - PIN * k, width: lidLeft - pivot + PIN * k, height: d }} />
+                style={{ left: pivot - lidLeft - PIN * k, width: lidLeft - pivot + PIN * k, height: d * face.lidDepth }} />
             ))}
           </div>
           {obi && (

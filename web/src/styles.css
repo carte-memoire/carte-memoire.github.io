@@ -3489,8 +3489,10 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
     radial-gradient(circle at var(--pin-r) var(--pin-y), rgba(240, 243, 250, 0.7) 0 calc(var(--pin-r) * 0.42), rgba(8, 8, 10, 0.7) calc(var(--pin-r) * 0.42 + 0.5px) calc(var(--pin-r) * 0.58), transparent calc(var(--pin-r) * 0.58 + 0.5px)),
     var(--wall-edge, var(--wall));
 }
-.case-lid-knuckle-top { top: 0; transform-origin: top; transform: translateY(-1px) rotateX(-90deg); border-radius: var(--pin-r) 0 0 var(--pin-r); --pin-y: 50%; }
-.case-lid-knuckle-bottom { bottom: 0; transform-origin: bottom; transform: translateY(1px) rotateX(90deg); border-radius: var(--pin-r) 0 0 var(--pin-r); --pin-y: 50%; }
+/* Le bras a l'épaisseur des rabats (photos : au même niveau que le rebord du couvercle, sur toute
+   sa longueur) ; le téton reste sur l'axe, à mi-épaisseur du boîtier */
+.case-lid-knuckle-top { top: 0; transform-origin: top; transform: translateY(-1px) rotateX(-90deg); border-radius: var(--pin-r) 0 0 var(--pin-r); --pin-y: calc(var(--depth) / 2); }
+.case-lid-knuckle-bottom { bottom: 0; transform-origin: bottom; transform: translateY(1px) rotateX(90deg); border-radius: var(--pin-r) 0 0 var(--pin-r); --pin-y: calc(var(--lid-depth) - var(--depth) / 2); }
 .case-base, .case-lid, .case-lid-front, .case-lid-back { position: absolute; inset: 0; }
 .case-lid { transform-style: preserve-3d; transform: translateZ(var(--depth)); }
 .case-lid-front, .case-lid-back { width: 100%; height: 100%; backface-visibility: hidden; border-radius: 3px; }
@@ -3549,10 +3551,12 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
   font: 600 calc(var(--case-h) * 0.06) / 1 system-ui, sans-serif; color: #0b0b0d;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.16), 0 -1px 0 rgba(0, 0, 0, 0.7);
 }
-/* Les parois de la charnière européenne (vues quand le boîtier penche) : noires */
+/* Les parois de la charnière européenne (vues quand le boîtier penche) : noires. Le bloc noir
+   s'arrête où commencent les bras d'acrylique (photos d'un boîtier PAL) : en haut et en bas, sur
+   la hauteur du rebord, ce sont les bras qui occupent toute l'épaisseur, au niveau du couvercle */
 .case-hinge-wall { position: absolute; left: 0; right: 0; height: var(--depth); background: #121214; }
-.case-hinge-wall-top { top: 0; transform-origin: top; transform: rotateX(90deg); }
-.case-hinge-wall-bottom { bottom: 0; transform-origin: bottom; transform: rotateX(-90deg); }
+.case-hinge-wall-top { top: calc(var(--pal-rim) * 100%); transform-origin: top; transform: rotateX(90deg); }
+.case-hinge-wall-bottom { bottom: calc(var(--pal-rim) * 100%); transform-origin: bottom; transform: rotateX(-90deg); }
 .case-ps1-pal .case-wall-top, .case-ps1-pal .case-wall-bottom { background: linear-gradient(90deg, #121214 0 calc(var(--pal-band-w) * 100%), transparent 0), var(--wall); }
 /* PS1 Europe : la languette du couvercle sur la bande noire, en haut et en bas (même acrylique que
    le cadre : le fond commun ci-dessus, recadré sur sa hauteur) */
