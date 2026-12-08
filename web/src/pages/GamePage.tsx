@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useEffectEvent, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { coverUrl, supabase } from '../lib/supabase';
+import { discImages } from '../lib/imagePaths';
 import { submissionStatus } from '../lib/submissions';
 import { errorMessage } from '../lib/errors';
 import { Dialog } from '../components/Dialog';
@@ -23,6 +24,7 @@ import { AddToCollection, savedText } from '../components/AddToCollection';
 import { Cover } from '../components/Cover';
 import { Disc, hasDisc, type DiscLabel } from '../components/Disc';
 import { CaseOpening, hasCase, type Opening } from '../components/CaseOpening';
+import { ImageZoom } from '../components/ImageZoom';
 import { CaseViewer, type Pulled } from '../components/CaseViewer';
 import { spineKind } from '../components/Spine';
 import { ReportDialog } from '../components/ReportDialog';
@@ -97,6 +99,8 @@ export function GamePage() {
   const [opening, setOpening] = useState<Opening | null>(null);
   // Boîtier montré en 3D, fermé, au clic sur une jaquette
   const [viewing, setViewing] = useState<Pulled | null>(null);
+  // Un disque d'un jeu sur plusieurs CD, en grand
+  const [zoomDisc, setZoomDisc] = useState<{ src: string; alt: string } | null>(null);
   // « Suggérer une correction » : ouverte sur le jeu (null) ou sur une version
   const [correcting, setCorrecting] = useState<{ releaseId: number | null } | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
@@ -289,14 +293,16 @@ export function GamePage() {
   // étiquette reprend la version affichée : titre, code produit, région, éditeur, année
   const heroPlatform = heroRelease?.platform.short_name ?? byPlatform[0]?.platform.short_name;
   const heroHasDisc = hasDisc(heroPlatform) && heroImages.some((i) => i.type === 'front');
-  const discLabelOf = (r: Release): DiscLabel => ({
+  // index : le disque (0 = le premier), pour un jeu sur plusieurs CD ; son image est la vraie,
+  // si ScreenScraper l'a, sinon l'étiquette dessinée
+  const discLabelOf = (r: Release, index = 0): DiscLabel => ({
     title: r.local_title,
     code: r.product_code,
     zone: r.zone,
     publisher: ((c) => (c ? c.era_name ?? c.company.name : null))(r.release_company.find((c) => c.role === 'publisher') ?? r.release_company[0]),
     year: (r.release_region.map((x) => x.release_date).filter(Boolean).sort()[0] ?? game.first_release_date ?? '').slice(0, 4) || null,
     art: ((front) => (front ? coverUrl(front.path) : null))(r.image.find((i) => i.type === 'front')),
-    photo: ((disc) => (disc ? coverUrl(disc.path) : null))(r.image.find((i) => i.type === 'disc')),
+    photo: ((disc) => (disc ? coverUrl(disc.path) : null))(discImages(r.image)[index]),
   });
   const discLabel = heroRelease ? discLabelOf(heroRelease) : null;
 
@@ -327,7 +333,8 @@ export function GamePage() {
       setOpening({
         platform: release.platform.short_name, zone: release.zone, release, spineCard,
         src: front ? coverUrl(front.path) : image.currentSrc || image.src, spineSrc: spine ? coverUrl(spine.path) : null,
-        discs: [discLabelOf(release)],
+        // Tous ses disques (5 au plus), qui se rangent l'un après l'autre
+        discs: Array.from({ length: Math.min(5, Math.max(1, release.media_count ?? 1, discImages(release.image).length)) }, (_, i) => discLabelOf(release, i)),
       });
     } else {
       flyToCollection(image);
@@ -635,7 +642,21 @@ export function GamePage() {
                     {r.languages.length > 0 && (
                       <><dt>{tr('Langues')}</dt><dd>{languagesLong(r.languages)}</dd></>
                     )}
-                    {r.media_count && r.media_count > 1 && (<><dt>{tr('Disques')}</dt><dd>{r.media_count}</dd></>)}
+                    {/* Jeu sur plusieurs CD : leur nombre, et l'image de chacun quand on l'a (clic : en grand) */}
+                    {((r.media_count ?? 1) > 1 || discImages(r.image).length > 1) && (
+                      <>
+                        <dt>{tr('Disques')}</dt>
+                        <dd className="version-discs">
+                          <span>{Math.max(r.media_count ?? 1, discImages(r.image).length)}</span>
+                          {discImages(r.image).length > 1 && discImages(r.image).map((d, i) => (
+                            <button key={d.id} type="button" className="version-disc" onClick={() => setZoomDisc({ src: coverUrl(d.path), alt: tr('{0}, disque {1}', r.local_title, i + 1) })}
+                              title={tr('Disque {0} en grand', i + 1)} aria-label={tr('Disque {0} en grand', i + 1)}>
+                              <img src={coverUrl(d.path)} alt="" loading="lazy" decoding="async" />
+                            </button>
+                          ))}
+                        </dd>
+                      </>
+                    )}
                     {describeSpecs(r.specs, r.platform.spec_fields).map((s) => (
                       <Fragment key={s.label}><dt>{s.label}</dt><dd>{s.value}</dd></Fragment>
                     ))}
@@ -711,6 +732,7 @@ export function GamePage() {
         </Suspense>
       )}
       {opening && <CaseOpening opening={opening} onDone={() => setOpening(null)} />}
+      {zoomDisc && <ImageZoom src={zoomDisc.src} alt={zoomDisc.alt} onClose={() => setZoomDisc(null)} />}
       {viewing && <CaseViewer pulled={viewing} onClose={() => setViewing(null)} />}
       {coverFor && (
         <Suspense fallback={null}>

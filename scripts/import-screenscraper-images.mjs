@@ -29,6 +29,8 @@
 //   node scripts/import-screenscraper-images.mjs                 → toute la console
 //   node scripts/import-screenscraper-images.mjs --migration     → écrit seulement la migration et la
 //                                                                   liste des anciens fichiers (sans requête)
+//   node scripts/import-screenscraper-images.mjs --disques       → jeux sur plusieurs CD : ajoute les
+//                                                                   disques 2, 3… (voir plus bas)
 // Options : --console PS1, --graine 2026, --garder-originaux
 //
 // Images : ScreenScraper (screenscraper.fr), licence CC BY-NC-SA 4.0 (crédit : page Mentions
@@ -54,6 +56,7 @@ const arg = (name, fallback) => {
 };
 const DRY = process.argv.includes('--a-blanc');
 const MIGRATION_ONLY = process.argv.includes('--migration');
+const DISCS = process.argv.includes('--disques');
 const KEEP_ORIGINALS = process.argv.includes('--garder-originaux');
 const SAMPLE = Number(arg('--versions', 0));
 const SEED = Number(arg('--graine', 2026));
@@ -114,7 +117,7 @@ console.log(`Lecture des versions ${CONSOLE.code} de la base…`);
 const [platform] = await api(`platform?select=id&short_name=eq.${CONSOLE.code}`);
 const all = [];
 for (let offset = 0; ; offset += 1000) {
-  const page = await api(`release?select=id,game_id,zone,product_code,edition_type,format,local_title,release_region(region(code)),image(id,type,path,uploaded_by),game(title)&platform_id=eq.${platform.id}&order=id&limit=1000&offset=${offset}`);
+  const page = await api(`release?select=id,game_id,zone,product_code,edition_type,format,media_count,local_title,release_region(region(code)),image(id,type,path,uploaded_by),game(title)&platform_id=eq.${platform.id}&order=id&limit=1000&offset=${offset}`);
   all.push(...page);
   if (page.length < 1000) break;
 }
@@ -165,6 +168,10 @@ function writeMigration() {
     for (const [type, img] of Object.entries(entry.images)) {
       if (!state.uploaded[img.key]) continue; // pas encore dans le seau
       rows.push({ r, type, path: `${R2_PATH_PREFIX}${img.key}` });
+    }
+    // Disques 2, 3… d'un jeu sur plusieurs CD (--disques) : des lignes « disc » de plus
+    for (const img of Object.values(entry.discs ?? {})) {
+      if (state.uploaded[img.key]) rows.push({ r, type: 'disc', path: `${R2_PATH_PREFIX}${img.key}` });
     }
   }
   rows.sort((a, b) => a.r.id - b.r.id || a.type.localeCompare(b.type));
@@ -232,10 +239,12 @@ where not exists (
     and r.zone::text is not distinct from s.zone and r.product_code is not distinct from s.product_code
 );
 
--- Remplacement : l'ancienne image de ce type part, la nouvelle arrive
+-- Remplacement : l'ancienne image de ce type part, la nouvelle arrive (un jeu sur plusieurs CD
+-- garde toutes ses nouvelles images de disque)
 delete from public.image i
 using ss_image s
-where i.release_id = s.release_id and i.type = s.type and i.path <> s.path;
+where i.release_id = s.release_id and i.type = s.type
+  and not exists (select 1 from ss_image n where n.release_id = i.release_id and n.path = i.path);
 
 insert into public.image (release_id, type, path)
 select release_id, type, path from ss_image
@@ -247,6 +256,72 @@ drop table ss_image;
   writeFileSync(listFile, `${oldFiles.join('\n')}\n`);
   console.log(`\nMigration : supabase/migrations/${name} (${rows.length} images, ${releasesCount} versions)`);
   console.log(`Anciens fichiers à supprimer après db push : ${relative(ROOT, listFile)} (${oldFiles.length}) ; envois des membres gardés dans le stockage : ${keptMemberFiles.length}`);
+}
+
+// Migration des disques suivants seuls (--disques) : elle ne fait qu'AJOUTER des lignes « disc »,
+// le disque 1 et les autres images restent
+function writeDiscsMigration() {
+  const rows = [];
+  for (const [id, entry] of Object.entries(state.releases)) {
+    const r = byId.get(Number(id));
+    if (!r) continue;
+    for (const [n, img] of Object.entries(entry.discs ?? {})) {
+      if (state.uploaded[img.key]) rows.push({ r, n: Number(n), path: `${R2_PATH_PREFIX}${img.key}` });
+    }
+  }
+  rows.sort((a, b) => a.r.id - b.r.id || a.n - b.n);
+  if (rows.length === 0) {
+    console.log('Aucun disque suivant envoyé : pas de migration.');
+    return;
+  }
+  const releasesCount = new Set(rows.map((x) => x.r.id)).size;
+  const byDisc = Object.entries(Object.groupBy(rows, (x) => x.n)).map(([n, list]) => `disque ${n} : ${list.length}`).join(', ');
+  const name = `${nextMigrationStamp(ROOT)}_screenscraper_disques_${CONSOLE.slug}.sql`;
+  const today = new Date().toISOString().slice(0, 10);
+  const sql = `-- =====================================================================
+-- Carte Mémoire · Jeux ${CONSOLE.code} sur plusieurs CD : les disques 2, 3… de ScreenScraper (${today})
+--
+-- Fichier GÉNÉRÉ par scripts/import-screenscraper-images.mjs --disques.
+-- ${rows.length} images pour ${releasesCount} versions (${byDisc}).
+-- L'import d'images n'avait pris que le disque 1. Ici, seulement les versions de 2 disques ou
+-- plus qui ont déjà leur disque 1, et seulement les disques de la MÊME région que lui, jusqu'au
+-- nombre de disques de la version. Le numéro du disque est dans le chemin (« disc2-… ») :
+-- le site le lit là (web/src/lib/imagePaths.ts). Rien n'est retiré.
+--
+-- Garde-fou : une ligne n'est appliquée que si la version existe encore, sur la même console,
+-- avec la même zone, le même code produit et au moins ce nombre de disques.
+--
+-- Images : ScreenScraper (https://www.screenscraper.fr/), licence CC BY-NC-SA 4.0.
+-- =====================================================================
+
+create temporary table ss_disc (
+  release_id   bigint not null,
+  zone         text,
+  product_code text,
+  disc         smallint not null,
+  path         text not null
+);
+
+insert into ss_disc (release_id, zone, product_code, disc, path) values
+${rows.map((x) => `  (${x.r.id}, ${lit(x.r.zone)}, ${lit(x.r.product_code)}, ${x.n}, ${lit(x.path)})`).join(',\n')};
+
+-- La version a-t-elle changé depuis l'import ?
+delete from ss_disc s
+where not exists (
+  select 1 from public.release r join public.platform p on p.id = r.platform_id
+  where r.id = s.release_id and p.short_name = ${lit(CONSOLE.code)}
+    and r.zone::text is not distinct from s.zone and r.product_code is not distinct from s.product_code
+    and coalesce(r.media_count, 1) >= s.disc
+);
+
+insert into public.image (release_id, type, path)
+select release_id, 'disc', path from ss_disc
+on conflict (path) do nothing;
+
+drop table ss_disc;
+`;
+  writeFileSync(join(ROOT, 'supabase', 'migrations', name), sql);
+  console.log(`\nMigration : supabase/migrations/${name} (${rows.length} images, ${releasesCount} versions)`);
 }
 
 if (MIGRATION_ONLY) {
@@ -488,6 +563,9 @@ if (!DRY) {
         if (!state.uploaded[k] && existsSync(join(FILES, k))) missing.push(k);
       }
     }
+    for (const img of Object.values(entry.discs ?? {})) {
+      if (!state.uploaded[img.key] && existsSync(join(FILES, img.key))) missing.push(img.key);
+    }
   }
   if (missing.length) {
     console.log(`Rattrapage : ${missing.length} fichiers convertis à envoyer dans R2…`);
@@ -496,6 +574,74 @@ if (!DRY) {
     saveState();
     if (uploadError) throw new Error(`Envoi R2 impossible : ${r2.mask(uploadError.message)}`);
   }
+}
+
+// Jeux sur plusieurs CD (--disques, 2026-12-08) : l'import n'avait pris que le disque 1. Pour
+// chaque version de 2 disques ou plus qui a son disque 1, les disques 2, 3… de la MÊME région que
+// lui (jamais une autre), jusqu'au nombre de disques de la version (media_count). Clé R2
+// « disc2-<md5> », « disc3-… » : le site lit le numéro du disque dans le chemin.
+if (DISCS) {
+  const kind = IMAGE_KINDS.find((k) => k.type === 'disc');
+  const multi = targets.filter((r) => (r.media_count ?? 1) >= 2 && state.releases[r.id]?.images?.disc && !state.releases[r.id].discsChecked);
+  console.log(`Disques suivants : ${multi.length} versions de 2 disques ou plus, avec leur disque 1, à compléter.`);
+  const mediasOf = new Map(); // fiche ScreenScraper → ses médias
+  let added = 0;
+  let checked = 0;
+  let stop = null;
+  try {
+    for (const release of multi) {
+      const entry = state.releases[release.id];
+      if (!mediasOf.has(entry.ss)) {
+        const jeu = await client.gameInfos({ systemeid: SYSTEM, gameid: entry.ss });
+        if (jeu === undefined) continue; // à blanc, pas en cache
+        mediasOf.set(entry.ss, jeu ? readGame(jeu).medias : []);
+      }
+      const region = entry.images.disc.region;
+      const byNumber = new Map();
+      for (const m of mediasOf.get(entry.ss)) {
+        if (m.type !== kind.media || m.region !== region || !m.url) continue;
+        const n = Number(m.support ?? '');
+        if (Number.isInteger(n) && n >= 2 && n <= release.media_count && !byNumber.has(n)) byNumber.set(n, m);
+      }
+      for (const [n, m] of [...byNumber].sort((a, b) => a[0] - b[0])) {
+        const img = await processImage(release, { ...kind, type: `disc${n}` }, m);
+        if (img?.rejected) (entry.rejected ??= []).push({ type: `disc${n}`, reason: img.rejected });
+        else if (img) {
+          (entry.discs ??= {})[n] = img;
+          added++;
+        }
+      }
+      if (DRY) continue;
+      entry.discsChecked = true;
+      if (++checked % 25 === 0) {
+        await Promise.allSettled(pending);
+        saveState();
+        const q = client.quotas;
+        console.log(`  ${checked} / ${multi.length} versions, ${added} disques${q ? ` — quota ${q.today}/${q.perDay}` : ''}`);
+      }
+    }
+  } catch (err) {
+    if (!(err instanceof ScreenScraperError)) {
+      await Promise.allSettled(pending);
+      saveState();
+      throw err;
+    }
+    stop = err.message;
+    console.log(`\nARRÊT : ${err.message} (relancer la même commande reprend)`);
+  }
+  await Promise.allSettled(pending);
+  saveState();
+  if (uploadError) {
+    console.log(`\nENVOI R2 INTERROMPU : ${r2.mask(uploadError.message)} (relancer : rien n'est perdu)`);
+    process.exit(1);
+  }
+  if (DRY) {
+    console.log(`À blanc : ${client.stats().dry} requêtes à faire.`);
+    process.exit(0);
+  }
+  console.log(`Disques suivants : ${added} image(s) ajoutée(s), ${checked} version(s) vérifiée(s).`);
+  if (!stop) writeDiscsMigration();
+  process.exit(0);
 }
 
 // Les versions à traiter, jeu par jeu

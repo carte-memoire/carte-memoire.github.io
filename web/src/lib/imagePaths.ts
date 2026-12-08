@@ -32,6 +32,19 @@ export function supabaseFiles(paths: readonly string[]): string[] {
   return paths.filter((p) => !isR2Path(p)).flatMap((p) => [p, thumbPath(p)]);
 }
 
+// Numéro du disque d'une image « disc » : « r2/ps1/12/disc2-0fa10a01.avif » → 2 (disques 2, 3…
+// des jeux sur plusieurs CD, importés de ScreenScraper, 2026-12-08). Sans numéro dans le nom
+// (« disc-… », le disque 1, ou une image envoyée par un membre) : 1
+export function discNumber(path: string): number {
+  const n = Number(path.match(/\/disc(\d+)-[^/]*$/)?.[1]);
+  return Number.isInteger(n) && n > 0 ? n : 1;
+}
+
+// Les images de disque d'une version, dans l'ordre des disques (à numéro égal : la plus ancienne)
+export function discImages<T extends { type: string; path: string; id?: number }>(images: readonly T[]): T[] {
+  return images.filter((i) => i.type === 'disc').sort((a, b) => discNumber(a.path) - discNumber(b.path) || (a.id ?? 0) - (b.id ?? 0));
+}
+
 // Sa vignette (240 px de large au plus), pour les grilles : « releases/12/front.webp » →
 // « releases/12/front-240.webp » (même règle que scripts/lib/thumbs.mjs, qui les fabrique,
 // pour Supabase comme pour R2)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isR2Path, r2Url, supabaseFiles, thumbPath } from './imagePaths';
+import { discImages, discNumber, isR2Path, r2Url, supabaseFiles, thumbPath } from './imagePaths';
 
 describe('images rangées dans Cloudflare R2 ou dans Supabase', () => {
   it('reconnaît les images de R2 à leur préfixe', () => {
@@ -31,5 +31,27 @@ describe('images rangées dans Cloudflare R2 ou dans Supabase', () => {
       'releases/1/front.webp', 'releases/1/front-240.webp', 'submissions/3.webp', 'submissions/3-240.webp',
     ]);
     expect(supabaseFiles(['r2/ps1/2/front-aa.webp'])).toEqual([]);
+  });
+});
+
+describe('disques des jeux sur plusieurs CD', () => {
+  it('lit le numéro du disque dans le chemin', () => {
+    expect(discNumber('r2/ps1/12/disc-0fa10a01.avif')).toBe(1);
+    expect(discNumber('r2/ps1/12/disc2-0fa10a01.avif')).toBe(2);
+    expect(discNumber('r2/ps1/12/disc4-0fa10a01.avif')).toBe(4);
+    // image d'un membre (sans numéro), ou dossier qui ressemble à un numéro
+    expect(discNumber('releases/12/6a1b9f2e-3c4d.webp')).toBe(1);
+    expect(discNumber('r2/ps1/disc2-x/front-aa.webp')).toBe(1);
+  });
+
+  it('range les images de disque dans l’ordre, sans les autres images', () => {
+    const images = [
+      { id: 5, type: 'disc', path: 'r2/ps1/12/disc3-cc.avif' },
+      { id: 1, type: 'front', path: 'r2/ps1/12/front-aa.webp' },
+      { id: 2, type: 'disc', path: 'r2/ps1/12/disc-aa.avif' },
+      { id: 9, type: 'disc', path: 'r2/ps1/12/disc2-bb.avif' },
+    ];
+    expect(discImages(images).map((i) => i.id)).toEqual([2, 9, 5]);
+    expect(discImages([{ id: 1, type: 'front', path: 'a.webp' }])).toEqual([]);
   });
 });

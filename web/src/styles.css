@@ -251,6 +251,11 @@ h3 { font-size: var(--fs-3); font-weight: 650; letter-spacing: -0.01em; }
 }
 .link-button.danger { color: var(--circle); }
 /* « Contribuer » sur une version de la fiche : ouvre ses deux propositions sur la même ligne */
+/* Jeu sur plusieurs CD : le nombre de disques, puis l'image de chacun (ronde, cliquable) */
+.version-discs { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.version-disc { display: block; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: zoom-in; transition: transform 0.15s ease; }
+.version-disc:hover, .version-disc:focus-visible { transform: scale(1.12) rotate(-12deg); }
+.version-disc img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
 .version-more { display: inline-block; }
 .version-more[open] > summary { margin-right: 12px; }
 .version-more > summary, .version-more-actions { display: inline-flex; }

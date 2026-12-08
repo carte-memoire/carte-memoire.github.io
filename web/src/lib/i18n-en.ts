@@ -570,6 +570,8 @@ export const EN: Record<string, string> = {
   "Image trop lourde (15 Mo maximum).": "Image too large (15 MB maximum).",
   "Ce fichier n'est pas une image lisible.": "This file isn't a readable image.",
   "Image trop petite ({0} px minimum de côté).": "Image too small ({0} px minimum per side).",
+  "{0}, disque {1}": "{0}, disc {1}",
+  "Disque {0} en grand": "Disc {0}, enlarged",
   "Image trop petite ({0} px minimum de long et {1} px de large pour une tranche).": "Image too small (a spine needs at least {0} px in length and {1} px in width).",
   "Impossible de convertir l'image.": "Couldn't convert the image.",
   "Image encore trop lourde après conversion (5 Mo maximum).": "Image still too large after conversion (5 MB maximum).",
