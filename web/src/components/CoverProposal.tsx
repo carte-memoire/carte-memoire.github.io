@@ -107,7 +107,7 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
     if (!file) return;
     setError('');
     try {
-      edit(await loadPhoto(file));
+      edit(await loadPhoto(file, side));
     } catch (e) {
       setError(errorMessage(e));
     }

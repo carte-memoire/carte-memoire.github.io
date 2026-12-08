@@ -23,6 +23,19 @@ const MAX_OUTPUT = 5 * 1024 * 1024; // limite du stockage Supabase
 const FRONT_BOX = { width: 480, height: 672, quality: 0.72 };
 const OTHER_BOX = { width: 1000, height: 1000, quality: 0.8 };
 const MIN_SIDE = 150;
+// Une tranche est une bande étroite (un scan de tranche fait souvent 60 à 100 px de large) :
+// le minimum de 150 px ne vaut que pour sa longueur, sa largeur peut descendre à 20 px
+const MIN_SPINE_WIDTH = 20;
+
+// L'image est-elle trop petite pour ce type ? Renvoie le message d'erreur, sinon null
+function tooSmall(width: number, height: number, type: ImageType): string | null {
+  if (type === 'spine') {
+    return Math.max(width, height) < MIN_SIDE || Math.min(width, height) < MIN_SPINE_WIDTH
+      ? tr('Image trop petite ({0} px minimum de long et {1} px de large pour une tranche).', MIN_SIDE, MIN_SPINE_WIDTH)
+      : null;
+  }
+  return width < MIN_SIDE || height < MIN_SIDE ? tr('Image trop petite ({0} px minimum de côté).', MIN_SIDE) : null;
+}
 
 export const ACCEPT_ATTRIBUTE = ACCEPTED.join(',');
 
@@ -40,9 +53,10 @@ export async function prepareCover(file: Blob, type: ImageType = 'front', qualit
   } catch {
     throw new Error(tr("Ce fichier n'est pas une image lisible."));
   }
-  if (bitmap.width < MIN_SIDE || bitmap.height < MIN_SIDE) {
+  const small = tooSmall(bitmap.width, bitmap.height, type);
+  if (small) {
     bitmap.close();
-    throw new Error(tr('Image trop petite ({0} px minimum de côté).', MIN_SIDE));
+    throw new Error(small);
   }
 
   const box = type === 'front' ? FRONT_BOX : OTHER_BOX;
@@ -73,7 +87,8 @@ export async function encodeImage(canvas: HTMLCanvasElement, quality = FRONT_BOX
 
 // Photo ou image choisie, prête à recadrer : format et poids vérifiés, orientation de
 // l'appareil appliquée, réduite à 3 000 px au plus (assez pour un recadrage précis)
-export async function loadPhoto(file: Blob): Promise<HTMLCanvasElement> {
+// `type` : une tranche (bande étroite) n'a de minimum que sur sa longueur
+export async function loadPhoto(file: Blob, type: ImageType = 'front'): Promise<HTMLCanvasElement> {
   if (file.type && !ACCEPTED.includes(file.type) && !file.type.startsWith('image/')) throw new Error(tr('Formats acceptés : JPEG, PNG ou WebP.'));
   if (file.size > 25 * 1024 * 1024) throw new Error(tr('Image trop lourde (25 Mo maximum).'));
   let bitmap: ImageBitmap;
@@ -82,9 +97,10 @@ export async function loadPhoto(file: Blob): Promise<HTMLCanvasElement> {
   } catch {
     throw new Error(tr("Ce fichier n'est pas une image lisible."));
   }
-  if (bitmap.width < MIN_SIDE || bitmap.height < MIN_SIDE) {
+  const small = tooSmall(bitmap.width, bitmap.height, type);
+  if (small) {
     bitmap.close();
-    throw new Error(tr('Image trop petite ({0} px minimum de côté).', MIN_SIDE));
+    throw new Error(small);
   }
   const scale = Math.min(1, 3000 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');

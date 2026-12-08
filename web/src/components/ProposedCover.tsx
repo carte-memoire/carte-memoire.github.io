@@ -78,7 +78,7 @@ export function ProposedCover({ path, platform, editionType, editionName, zone, 
     setError('');
     try {
       const blob = edited ?? await (await fetch(url)).blob();
-      const image = await loadPhoto(blob);
+      const image = await loadPhoto(blob, side);
       if (folded) setBackFormat(guessBackFormat(image.width / image.height, zone));
       setCropping(image);
     } catch (e) {
