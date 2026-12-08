@@ -1416,7 +1416,22 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 /* Boîtier double : la tranche imprimée remplit aussi toute sa largeur (les scans ont la largeur d'un
    boîtier simple) */
 .shelf .spine-face.spine-ps1.has-image.is-double { width: var(--spine-w); }
-.shelf .spine-face.spine-ps1.has-image.is-double .spine-image { width: 100%; aspect-ratio: auto; object-fit: fill; }
+/* La tranche du boîtier double n'est pas plate (photo de l'utilisateur, Final Fantasy VIII PAL,
+   2026-12-08) : une bande imprimée par coque, sous l'acrylique bombé de sa coque (un liseré clair de
+   chaque côté), et entre les deux, en creux, la paroi noire du plateau central (2,6 mm sur 24). Le
+   scan montre les deux bandes côte à côte (Final Fantasy VII : à gauche celle de la coque arrière,
+   PAL et le nombre de disques ; à droite celle de la coque avant, PlayStation et le code) */
+.spine-face.has-image.is-double { background: #040405; }
+.spine-fat { position: absolute; top: 0; bottom: 0; width: calc((100% - 2 * var(--spine-wall, 0px)) * 0.446); overflow: hidden; box-shadow: inset 1px 0 0 rgba(226, 231, 244, 0.32), inset -1px 0 0 rgba(226, 231, 244, 0.32); }
+.spine-fat-back { left: var(--spine-wall, 0px); }
+.spine-fat-front { right: var(--spine-wall, 0px); }
+/* (plus précis que la tranche PAL de l'étagère, .is-pal, qui la met à 100 %) */
+.spine-face.spine-ps1.has-image.is-double .spine-fat .spine-image { position: absolute; top: 0; bottom: auto; left: 0; right: auto; width: 200%; max-width: none; height: 100%; aspect-ratio: auto; object-fit: fill; }
+.spine-face.spine-ps1.has-image.is-double .spine-fat-front .spine-image { left: -100%; }
+.spine-fat::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.36), rgba(0, 0, 0, 0.04) 24%, rgba(255, 255, 255, 0.1) 46%, rgba(255, 255, 255, 0.15) 52%, rgba(255, 255, 255, 0.03) 68%, rgba(0, 0, 0, 0.32));
+}
 .spine-face.has-image::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.14), inset -1px 0 0 rgba(0, 0, 0, 0.55);
@@ -2231,11 +2246,34 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .cv-ps1-double .cv-front .cv-inlay { left: 1.6%; right: 1.6%; top: 1.6%; bottom: 1.6%; }
 .cv-ps1-double .cv-edge {
   background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 4px) center / 100% 70% no-repeat,
-    linear-gradient(180deg, rgba(230, 234, 245, 0.55) 0 15%, #0e0e11 15% 85%, rgba(230, 234, 245, 0.55) 85%);
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 4px) center / 100% 84% no-repeat,
+    linear-gradient(180deg, rgba(230, 234, 245, 0.55) 0 8%, #0e0e11 8% 92%, rgba(230, 234, 245, 0.55) 92%);
 }
 .cv-ps1-double .cv-spine .spine-image, .cv-ps1-double .cv-side .spine-image { width: calc(100% - 2 * var(--spine-wall)); object-fit: fill; }
 .cv-ps1-double .cv-back-inlay.has-image { inset: 1.1% 2%; }
+/* La tranche en relief (CaseViewer.tsx, FAT_GROOVE_MM) : une face par coque, la bande imprimée sous
+   l'acrylique bombé, un liseré clair de chaque côté (plus large côté face, le bord de la coque) ; au
+   milieu, en creux, la paroi noire du plateau central et ses deux bords */
+.cv-fat-shell {
+  background:
+    linear-gradient(90deg, rgba(222, 227, 240, 0.5), rgba(160, 166, 184, 0.26)) left / var(--rim-l) 100% no-repeat,
+    linear-gradient(270deg, rgba(222, 227, 240, 0.5), rgba(160, 166, 184, 0.26)) right / var(--rim-r) 100% no-repeat,
+    #0b0b0e;
+}
+.cv-fat-back { --rim-l: 11%; --rim-r: 6%; }
+.cv-fat-front { --rim-l: 6%; --rim-r: 11%; }
+.cv-fat-strip { top: 0; bottom: 0; left: var(--rim-l); right: var(--rim-r); overflow: hidden; }
+.cv-fat-strip .spine-face { position: absolute; inset: 0; width: 100%; height: 100%; background: none; box-shadow: none; }
+/* Chaque coque ne garde que sa bande du scan, sur toute sa largeur */
+.cv-fat-back .spine-fat-front, .cv-fat-front .spine-fat-back { display: none; }
+.cv-fat-strip .spine-fat { left: 0; right: 0; width: 100%; box-shadow: none; }
+.cv-fat-strip .spine-fat::after { content: none; }
+.cv-fat-shell::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.36), rgba(0, 0, 0, 0.04) 22%, rgba(255, 255, 255, 0.1) 46%, rgba(255, 255, 255, 0.16) 52%, rgba(255, 255, 255, 0.04) 66%, rgba(0, 0, 0, 0.3));
+}
+.cv-fat-groove { background: linear-gradient(90deg, #050507, #101013 50%, #050507); }
+.cv-fat-groove-side { background: #141418; }
 /* PS1 Europe (PAL) : la face, commune au boîtier 3D (.cv-ps1-pal) et à son ouverture (.case-ps1-pal).
    Les mesures arrivent en variables (--pal-band-w, --pal-inlay-l, --pal-inlay-r, --pal-rim : parts
    de la largeur ou de la hauteur, PS1_PAL_FACE dans CaseViewer.tsx) ; les teintes sont ici */

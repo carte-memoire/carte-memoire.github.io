@@ -107,6 +107,11 @@ export const PS1_PAL_FACE_VARS = {
 // qui a en plus l'épaisseur de sa face avant et de sa face arrière, 1,5 mm chacune (dans tous les
 // boîtiers). Boîte en carton : son côté est la tranche elle-même, rien ne s'ajoute.
 const CASE_WALL_MM = 1.5;
+// Boîtier double : la tranche n'est pas plate (photo de l'utilisateur, Final Fantasy VIII PAL,
+// 2026-12-08) : une bande imprimée par coque, sous l'acrylique bombé de la coque, et entre les
+// deux, en creux, la paroi noire du plateau central : sa largeur et sa profondeur (mm)
+const FAT_GROOVE_MM = 2.6;
+const FAT_SUNK_MM = 1.6;
 const PAL_WALL_MM = 2;
 // Part de la tranche théorique d'un verso montrée sur le côté du boîtier (le reste, côté pli, est
 // laissé de côté : voir sheetSpine)
@@ -411,6 +416,12 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   }
 
   const face = (style: CSSProperties) => ({ ...style, position: 'absolute' } as CSSProperties);
+  // Boîtier double, tranche en relief (sauf sous l'obi japonais, d'un seul tenant, ou avec la feuille
+  // du verso) : les deux coques, la rainure entre elles (FAT_GROOVE_MM, FAT_SUNK_MM)
+  const fat = format === 'ps1-double' && !obi && share === 0;
+  const groove = FAT_GROOVE_MM * k;
+  const sunk = FAT_SUNK_MM * k;
+  const shellW = (d - groove) / 2;
   const title = pulled.release.local_title;
   return (
     <dialog ref={dialog} className={`case-viewer cv-${pack ? 'pack' : kind} cv-${format}${DC_LOOK[format] ? ` ${DC_LOOK[format]}` : ''}${region ? ` cv-region-${region}` : ''}${obi ? ' has-obi' : ''}${obi && spineSrc ? ' has-real-obi' : ''}`} aria-label={title}
@@ -469,11 +480,32 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
               {obi && <span className="cv-obi cv-obi-back" />}
               <span className="cv-gloss" />
             </div>
-            <div className="cv-face cv-spine" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(-90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${wall}px` })}>
-              {/* Japon avec son obi : l'obi couvre la tranche de la feuille */}
-              {share > 0 && !obi ? sheetSpine(1) : <SpineFace release={pulled.release} region={region} src={spineSrc} />}
-              <span className="cv-gloss" />
-            </div>
+            {fat ? (
+              <>
+                {/* Boîtier double : une face par coque (la coque avant côté face, à droite de la
+                    tranche) ; le scan montre les deux bandes côte à côte, chaque coque a la sienne.
+                    Tranche dessinée : le titre sur chaque bande, comme les vraies */}
+                {(['back', 'front'] as const).map((side) => (
+                  <div key={side} className={`cv-face cv-fat-shell cv-fat-${side}`} style={face({ width: shellW, height: h - 2 * round, top: round, left: (w - shellW) / 2,
+                    transform: `translateZ(${(side === 'front' ? 1 : -1) * (groove + shellW) / 2}px) rotateY(-90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${shellW}px` })}>
+                    <span className="cv-fat-strip"><SpineFace release={pulled.release} region={region} src={spineSrc} /></span>
+                    <span className="cv-gloss" />
+                  </div>
+                ))}
+                {/* La rainure : le fond (la paroi du plateau central) et ses deux bords */}
+                <div className="cv-face cv-fat-groove" style={face({ width: groove, height: h - 2 * round, top: round, left: (w - groove) / 2, transform: `rotateY(-90deg) translateZ(${w / 2 - sunk}px)` })} />
+                {[1, -1].map((s) => (
+                  <div key={s} className="cv-face cv-fat-groove-side" style={face({ width: sunk, height: h - 2 * round, top: round, left: (w - sunk) / 2,
+                    transform: `translateX(${(sunk - w) / 2}px) translateZ(${(s * groove) / 2}px)${s > 0 ? ' rotateY(180deg)' : ''}` })} />
+                ))}
+              </>
+            ) : (
+              <div className="cv-face cv-spine" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(-90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${wall}px` })}>
+                {/* Japon avec son obi : l'obi couvre la tranche de la feuille */}
+                {share > 0 && !obi ? sheetSpine(1) : <SpineFace release={pulled.release} region={region} src={spineSrc} />}
+                <span className="cv-gloss" />
+              </div>
+            )}
             {/* Côté ouverture : la seconde tranche du verso (boîtier CD), le plastique lisse et sa rainure (DVD) */}
             <div className="cv-face cv-side" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${wall}px` })}>
               {/* Boîte en carton : le titre aussi sur l'autre tranche */}

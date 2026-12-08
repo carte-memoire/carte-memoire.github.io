@@ -211,7 +211,15 @@ export function SpineFace({ release, region, src }: { release: SpineRelease; reg
     const pal = kind === 'ps1' && release.zone !== 'NTSC-J' && release.zone !== 'NTSC-U';
     return (
       <span className={`spine-face spine-${kind} has-image${obiPaper ? ' is-obi' : ''}${pal ? ' is-pal' : ''}${double ? ' is-double' : ''}${region ? ` spine-region-${region}` : ''}`} aria-hidden="true">
-        <img className="spine-image" src={src} alt="" draggable={false} loading="lazy" decoding="async" onError={() => setFailed(src)} />
+        {/* Boîtier double : le scan montre les deux bandes imprimées côte à côte, une par coque ;
+            chacune à sa place, la rainure du plateau central entre les deux (styles.css, .spine-fat) */}
+        {double
+          ? (['back', 'front'] as const).map((side) => (
+            <span key={side} className={`spine-fat spine-fat-${side}`}>
+              <img className="spine-image" src={src} alt="" draggable={false} loading="lazy" decoding="async" onError={() => setFailed(src)} />
+            </span>
+          ))
+          : <img className="spine-image" src={src} alt="" draggable={false} loading="lazy" decoding="async" onError={() => setFailed(src)} />}
       </span>
     );
   }
