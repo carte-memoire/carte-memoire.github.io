@@ -29,6 +29,16 @@ de profil d'un exemplaire réel (règle posée à côté) vaut mieux que toute e
   [Essentials (PlayStation)](https://en.wikipedia.org/wiki/Essentials_(PlayStation)) (gamme Platinum, 1997).
 - **[P]** PriceCharting, [Tekken \[Cardboard edition\] PAL](https://www.pricecharting.com/game/3562720)
   (la version carton existe comme objet de collection distinct).
+- **[X]** psxpaldb, [types de boîtiers](https://www.psxpaldb.com/case-types/) : « Full Jewel PAL »
+  ([fiche](https://www.psxpaldb.com/case-types/full-jewel-pal/)), « Multiway Jewel » à 2, 3 et 4 disques
+  ([2](https://www.psxpaldb.com/case-types/multiway-jewel-two-disk/), [3](https://www.psxpaldb.com/case-types/multiway-jewel-three-disk/),
+  [4](https://www.psxpaldb.com/case-types/multiway-jewel-four-disk/f/)), avec des photos de boîtiers vides ouverts ;
+  fiches de jeux ([Gran Turismo 2](https://www.psxpaldb.com/games/gran-turismo-2/),
+  [Resident Evil 2](https://www.psxpaldb.com/games/resident-evil-2/), [Driver 2](https://www.psxpaldb.com/games/driver-2/)).
+- **[F]** Photos d'exemplaires en vente (2026-12-08) : Final Fantasy VIII PAL ouvert, disques 1-2 puis 3-4
+  ([pelimies.fi](https://pelimies.fi/tuote/final-fantasy-viii-kaytetty-ps1-cib-black-label/)) ; Final Fantasy VII et Metal
+  Gear Solid américains, ouverts et fermés (1904comics.com) ; Final Fantasy VIII japonais (gamingjapanese.com) ;
+  Resident Evil 2 PAL ouvert (njuskalo.hr). Mesures d'un boîtier CD 4 disques générique : Uline (≈ 141 × 124 × 24 mm).
 - Piste non lue (base hors service le 2026-12-02) : le sujet VGCollect
   [topic 12209](https://vgcollect.com/forum/index.php/topic,12209.0.html), qui classe les emballages PAL PS1
   (d'après le résumé du moteur de recherche : le grand boîtier a la largeur d'un boîtier CD mais il est un peu
@@ -59,8 +69,14 @@ exemple cité dans [G] p. 4 : Blue's Big Musical (SLES-03570, Australie), en bo�
 
 - **Extérieur identique au boîtier normal** (même face, même épaisseur) ; à l'intérieur, un second support
   de disque (« double accroche », [H]) : GT2, Syphon Filter 2, Resident Evil 2…
-- Pour le 3D : même boîte ; seuls l'intérieur (2 disques) et la tranche scannée changent. À vérifier sur les scans
-  ScreenScraper : la tranche d'un 2 CD a-t-elle la même largeur (65 px pour 680) que celle d'un 1 CD ?
+- **Vérifié le 2026-12-08** ([X], [F]) : le second support est un **plateau noir clipsé à l'intérieur du couvercle**
+  (il cache l'envers du livret) ; **rien ne bascule**. Ouvert : disque 1 dans le couvercle, disque 2 dans la base
+  (photo de Resident Evil 2 PAL ; confirmé par la photo d'une compilation « 2 jeux » Infogrames à 2 CD : face avec
+  la bande « PlayStation » à gauche, plateau noir au dos de la jaquette avant). D'après [X], ce boîtier sert aux jeux à 2 disques depuis G-Police (octobre 1997) ;
+  avant, les 2 disques étaient en boîtier double (§3). Metal Gear Solid PAL est en boîtier double (« Multiway » à
+  3 places pour [X]), sa réédition Platinum dans ce boîtier à 2 disques.
+- La tranche ScreenScraper d'un 2 CD a la même largeur (65 px pour 680) que celle d'un 1 CD.
+- **Fait (2026-12-08)** : l'animation d'ajout pose le disque 1 sur le plateau du couvercle, le disque 2 dans la base.
 - Cas fréquents : **le jeu + un CD de démo ou de musique** dans ce même boîtier (le deuxième disque n'est pas
   un disque du jeu : `media_count` ne suffit pas, voir le modèle plus bas).
 
@@ -106,8 +122,37 @@ Rayman (première édition 1995), Viewpoint, Bubble Bobble also featuring Rainbo
 
 ## 3. Boîtier double, 1 à 4 CD (§1.4 de [G], [U2])
 
-- **Le boîtier des doubles albums de musique** (« fatbox ») [H] : dimensions habituelles de ce boîtier
-  ≈ **142 × 125 × 24 mm** (standard des boîtiers CD doubles, **à confirmer** sur un exemplaire PAL).
+- **Le boîtier des doubles albums de musique** (« fatbox ») [H] : **142 × 125 × 25 mm** pour [X] (boîtiers PAL de 2 à
+  5 disques), ≈ 141 × 124 × 24 mm pour un boîtier CD 4 disques générique [F]. Retenu : **142 × 125 × 24 mm**, la
+  hauteur d'un boîtier CD, donc **moins haut que le boîtier PAL normal** (130 mm).
+- **Trois pièces sur la même charnière** ([X], [F]) : une coque avant et une coque arrière peu profondes, chacune
+  avec sa cuvette ; entre les deux, un **plateau central noir et épais**, une cuvette sur chaque face, des parois
+  noires, et **quatre découpes en quart de cercle aux coins** (on y voit la pièce du dessous). Le plateau bascule de
+  180° sur la coque avant ouverte.
+- **Ordre des disques** (Final Fantasy VIII PAL et américain [F]) : ouvert, disque 1 dans la coque avant (à gauche),
+  disque 2 sur le plateau (à droite) ; plateau basculé à gauche, disque 3 sur son autre face, disque 4 dans la coque
+  arrière. À 3 disques, disques 1 et 2 vus pareil, la place du 3 n'est pas vérifiée (le site le met sur l'autre face
+  du plateau). À 2 disques : voir « Intérieur » ci-dessous.
+- **Face** (photo de l'utilisateur, Final Fantasy VIII PAL Platinum, 2026-12-08) : **pas de bande de charnière** comme
+  sur le boîtier PAL normal ; la jaquette prend toute la face sous un fin bord transparent (les charnières sont aux
+  coins, côté tranche).
+- **Intérieur** (photos de boîtiers PAL vides [X], 2 et 4 disques : le même boîtier « Multiway » de 1 à 4 disques) :
+  coque avant transparente avec un plateau CD classique noir (cuvette ronde, moyeu en étoile, encoches aux coins) ;
+  au milieu, la barre noire de la charnière du plateau central sur toute la hauteur ; sur le plateau central, une
+  **plateforme ronde surélevée** avec son moyeu et les quatre logements d'angle ; parois noires épaisses. À 2 disques
+  pour [X] : disque 1 dans la coque avant, disque 2 sur la plateforme du plateau (le site suit [X] en Europe et au
+  Japon ; aux États-Unis, d'après la photo de MGS, disque 2 dans la coque arrière). [X] range aussi Ridge Racer, Twisted Metal et X2 (1 disque) dans ce
+  boîtier.
+- **Couleurs** : en Europe et au Japon, coques et plateau noirs ; en Amérique du Nord, coques transparentes (on voit
+  l'envers imprimé de la jaquette et du verso) et plateau central noir.
+- **Bords** : sur le dessus et le dessous, surtout la paroi noire striée du plateau central, entre les deux fines
+  lèvres transparentes des coques. **Tranche** : les scans ScreenScraper de ces jeux ont la largeur d'un boîtier
+  simple (FF VIII PAL : 65 × 680 px), mais montrent bien les deux bandes imprimées superposées (une par coque) : le
+  site les étire sur les 24 mm.
+- **Hors d'Europe** : aucun jeu PS1 d'origine trouvé en boîtier fin à 2 disques (le boîtier CD à plateau basculant
+  n'existe qu'en remplacement) ; en Amérique du Nord et au Japon, **tous les jeux à 2 disques ou plus** sont en boîtier
+  double (MGS, Resident Evil 2, Driver 2, Syphon Filter 2 aux États-Unis ; MGS, Biohazard 2 au Japon), l'obi japonais
+  autour de la tranche.
   Plus solide que le boîtier PS1 normal [H].
 - Plateau(x) basculant(s) pour 2 à 4 disques ; un jeu d'un seul disque peut y laisser une place vide, ou la
   remplir d'un CD de démo (Loaded + démo d'Alien Trilogy, SLES-00288 ; Worms + démo) [G].
@@ -186,6 +231,21 @@ le site les affiche déjà en format libre (`caseFormatFor` → `'free'`, sauf l
 Candidats repérés mais **pas encore ajoutés** (hors §6-8) : Castlevania: Symphony of the Night édition limitée
 (double boîtier + CD audio), Gran Turismo 2 édition spéciale (France, double boîtier), The Adventures of Alundra
 série limitée avec guide [G] p. 1.
+
+## Fait le 2026-12-08 (chantier multi-CD)
+
+Décision de l'utilisateur : **la règle et ses exceptions**. Migration `20261128103800_case_format` :
+- type `case_format` ('normal', 'double') et colonne `release.case_format` (null : le boîtier habituel) ; les autres
+  formats de la proposition ci-dessous viendront avec leur boîtier 3D ;
+- règle du site (`isDoubleCase`, `web/src/lib/cases.ts`) : boîtier double dès 3 disques en Europe, dès 2 en Amérique du
+  Nord et au Japon (d'après les vrais boîtiers, §1 et §3) ; zone inconnue : la règle européenne ;
+- exceptions remplies : les jeux PAL de la liste du §3 sans « \* », ANZ, compilation ni collector, toutes leurs
+  versions PAL standard (une par pays), soit 93 versions de 39 jeux ; pas les rééditions ;
+- l'éditeur de version (modération) propose « Habituel / Boîtier normal / Boîtier double » pour la PS1 ; la collection
+  publique renvoie aussi `media_count` et `case_format`.
+Affichage : boîtier 3D de 24 mm (`ps1-double`, bords à paroi noire striée, tranche étirée), étagère plus large (44 px
+au lieu de 31, 1,41 place) et un peu moins haute, animation d'ajout disque par disque (plateau du couvercle, plateau
+central qui bascule).
 
 ## Proposition de modèle
 

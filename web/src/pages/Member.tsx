@@ -5,7 +5,7 @@ import { errorMessage } from '../lib/errors';
 import {
   CATALOG_ZONES, conditionLabel, editionLabel, formatNumber, formatPercent, gamePath, languagesLong, languagesShort, searchKey, tradeStatusLabel,
 } from '../lib/format';
-import type { EditionType, ItemCondition, ItemStatus, ProgressRow, TradeStatus, Zone } from '../lib/types';
+import type { CaseStyle, EditionType, ItemCondition, ItemStatus, ProgressRow, TradeStatus, Zone } from '../lib/types';
 import { useAuth } from '../auth/AuthContext';
 import { MemoryBar } from '../components/MemoryBar';
 import { PageSizeSelect, Pagination } from '../components/Pagination';
@@ -22,7 +22,7 @@ import { CaseViewer, type Pulled } from '../components/CaseViewer';
 import { RoomBox, ShelfCabinet } from '../components/ShelfCabinet';
 import { ShelfFurniture } from '../components/ShelfFurniture';
 import { ALL_CONSOLES, cleanRoom, compareShelfTitles, distribute, startingRoom, type Meuble, type Room } from '../lib/room';
-import { exhibitBox, exhibitSpan, isMultitapPack, MULTITAP_PLACES } from '../lib/cases';
+import { DOUBLE_CASE_PLACES, exhibitBox, exhibitSpan, isDoubleCase, isMultitapPack, MULTITAP_PLACES } from '../lib/cases';
 import { ExhibitCover } from '../components/ExhibitCover';
 import { coverThumbUrl, coverUrl } from '../lib/supabase';
 import { avatarUrl } from '../lib/avatar';
@@ -69,6 +69,9 @@ interface PublicItem {
   // 20261128102900 : absents, on garde la tranche dessinée)
   spine_path?: string | null;
   back_path?: string | null;
+  // Nombre de disques et format du boîtier (boîtier double : migration 20261128103800)
+  media_count?: number | null;
+  case_format?: CaseStyle | null;
 }
 
 type Tab = 'owned' | 'wanted' | 'offered';
@@ -186,7 +189,8 @@ export function MemberPage() {
     .map((code) => ({ code, name: platforms.find((p) => p.short_name === code)?.name ?? code })), [items, platforms]);
   const room = savedRoom ?? startingRoom(roomConsoles);
   const furnished = useMemo(() => distribute(shelved, (i) => i.platform, room.meubles, (m) => perRows[m.id] ?? 20,
-    (i) => (isMultitapPack(i.platform, i.edition_type, i.edition_name) ? MULTITAP_PLACES : 1)), [shelved, room.meubles, perRows]);
+    (i) => (isMultitapPack(i.platform, i.edition_type, i.edition_name) ? MULTITAP_PLACES
+      : isDoubleCase(i.platform, i.zone, i.media_count, i.case_format) ? DOUBLE_CASE_PLACES : 1)), [shelved, room.meubles, perRows]);
 
   if (profile === undefined) return <MemberSkeleton />;
   if (profile === null) {
@@ -229,7 +233,8 @@ export function MemberPage() {
   // Une tranche de sa pièce : un clic sort le boîtier (d'une vitrine : la porte s'ouvre d'abord)
   function renderSpine(i: PublicItem, meuble?: Meuble) {
     const name = platformName(i.platform);
-    const release = { local_title: i.local_title, product_code: i.product_code ?? null, edition_type: i.edition_type, edition_name: i.edition_name, zone: i.zone, platform: { short_name: i.platform } };
+    const release = { local_title: i.local_title, product_code: i.product_code ?? null, edition_type: i.edition_type, edition_name: i.edition_name, zone: i.zone, platform: { short_name: i.platform },
+      media_count: i.media_count ?? null, case_format: i.case_format ?? null };
     const spineSrc = i.spine_path ? coverUrl(i.spine_path) : null;
     return (
       <li key={i.item_id ?? `${i.release_id}-${i.local_title}`}>

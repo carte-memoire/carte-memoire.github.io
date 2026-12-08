@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { obiColors, SpineFace, spineKind } from './Spine';
 import { CameraIcon } from './Cover';
 import { prefersReducedMotion } from '../lib/motion';
-import { backSpineShare, hasFoldedBack, isMultitapPack } from '../lib/cases';
+import { backSpineShare, hasFoldedBack, isDoubleCase, isMultitapPack } from '../lib/cases';
 import { tr } from '../lib/i18n';
 
 // Un jeu sorti de l'étagère : son boîtier glisse vers soi, tranche en avant, puis pivote
@@ -27,6 +27,12 @@ export const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   // 2026-12-06 : les plus courantes, certaines éditions diffèrent)
   'ps1-us': { w: 142, h: 125, d: 10 },
   'ps1-jp': { w: 142, h: 125, d: 10 },
+  // Boîtier double (« fatbox ») des jeux sur plusieurs disques, le même dans les trois régions :
+  // 142 × 125 × 25 mm pour psxpaldb (boîtiers PAL de 2 à 5 disques), 141 × 124 × 24 mm pour un
+  // fabricant de boîtiers CD à 4 disques ; aussi haut qu'un boîtier CD, donc moins que le boîtier PAL
+  // normal. Trois pièces sur la même charnière : une coque avant et une coque arrière peu profondes,
+  // un plateau central noir épais entre les deux (lib/cases.ts, isDoubleCase)
+  'ps1-double': { w: 142, h: 125, d: 24 },
   // PS2 : boîtier DVD (135 × 190 × 14 mm) dans toutes les régions ; seuls la matière et la
   // tranche changent : bleu translucide en Europe, noir en Amérique du Nord et au Japon
   ps2: { w: 135, h: 190, d: 14 },
@@ -127,7 +133,7 @@ export interface Pulled {
   from: DOMRect;
   // La tranche sur l'étagère : sa place reste vide tant que le jeu est sorti
   source?: HTMLElement;
-  release: { local_title: string; product_code: string | null; edition_type: string; edition_name?: string | null; zone?: string | null; platform: { short_name: string } };
+  release: { local_title: string; product_code: string | null; edition_type: string; edition_name?: string | null; zone?: string | null; media_count?: number | null; case_format?: string | null; platform: { short_name: string } };
   src: string | null;
   // Le verso de la version, s'il est dans la base : il s'affiche au dos du boîtier
   backSrc?: string | null;
@@ -166,7 +172,9 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // devant : styles.css, .spine-ps1.is-multitap) : sorti, il se tourne dans le sens de lecture ;
   // rangé, il se remet debout
   const upright = pack && !pulled.fromCover;
-  const format = pack ? 'ps1-multitap' : kind === 'ps1' ? (pulled.release.zone === 'NTSC-U' ? 'ps1-us' : pulled.release.zone === 'NTSC-J' ? 'ps1-jp' : 'ps1-pal')
+  const zone = pulled.release.zone;
+  const double = isDoubleCase(pulled.release.platform.short_name, zone, pulled.release.media_count, pulled.release.case_format);
+  const format = pack ? 'ps1-multitap' : kind === 'ps1' ? (double ? 'ps1-double' : zone === 'NTSC-U' ? 'ps1-us' : zone === 'NTSC-J' ? 'ps1-jp' : 'ps1-pal')
     : kind === 'ps2' ? ps2Format(pulled.release.zone)
       : kind === 'nes' ? (pulled.release.zone === 'NTSC-J' ? 'nes-jp' : pulled.release.zone === 'NTSC-U' ? 'nes-us' : 'nes')
         : kind === 'n64' ? (pulled.release.zone === 'NTSC-J' ? 'n64-jp' : pulled.release.zone === 'NTSC-U' ? 'n64-us' : 'n64')
@@ -175,14 +183,15 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
         : kind === 'dc' ? (pulled.release.zone === 'NTSC-J' ? 'dc-jp' : pulled.release.zone === 'NTSC-U' ? 'dc-us' : 'dc')
           : kind === 'gb' ? (pulled.release.zone === 'NTSC-J' ? (pulled.release.platform.short_name === 'GBA' ? 'gba-jp' : 'gb-jp') : 'gb') : kind;
   // Tranche dessinée selon la région du boîtier (sur l'étagère, toujours au format européen)
-  const region = format === 'ps2-us' || format === 'ps1-us' || format === 'dc-us' || (kind === 'md' && pulled.release.zone === 'NTSC-U') ? 'us'
-    : format === 'ps1-jp' || format === 'ps2-jp' || format === 'nes-jp' || format === 'snes-jp' || format === 'n64-jp' || format === 'gb-jp' || format === 'gba-jp' || format === 'gc-jp' || format === 'dc-jp' || (kind === 'md' && pulled.release.zone === 'NTSC-J') ? 'jp' : undefined;
-  // PS1 japonaise : la bande cartonnée (obi) glissée sur la tranche, avec ses rabats sur la face et
-  // le dos (sauf si l'exemplaire ne l'a plus)
-  const obi = format === 'ps1-jp' && pulled.spineCard !== false;
+  const region = format === 'ps2-us' || format === 'ps1-us' || format === 'dc-us' || ((kind === 'md' || double) && zone === 'NTSC-U') ? 'us'
+    : (double && zone === 'NTSC-J') || format === 'ps1-jp' || format === 'ps2-jp' || format === 'nes-jp' || format === 'snes-jp' || format === 'n64-jp' || format === 'gb-jp' || format === 'gba-jp' || format === 'gc-jp' || format === 'dc-jp' || (kind === 'md' && pulled.release.zone === 'NTSC-J') ? 'jp' : undefined;
+  // PS1 japonaise (boîtier simple ou double) : la bande cartonnée (obi) glissée sur la tranche, avec
+  // ses rabats sur la face et le dos (sauf si l'exemplaire ne l'a plus)
+  const japan = format === 'ps1-jp' || (double && zone === 'NTSC-J');
+  const obi = japan && pulled.spineCard !== false;
   // Vraie tranche : celle d'une version japonaise est l'obi, qu'on ne montre pas sur un
   // exemplaire qui ne l'a plus (la tranche dessinée, sans obi, la remplace)
-  const spineSrc = pack || (format === 'ps1-jp' && !obi) ? null : pulled.spineSrc;
+  const spineSrc = pack || (japan && !obi) ? null : pulled.spineSrc;
   // Proportions de la vraie tranche (largeur / hauteur) : l'épaisseur du boîtier les suit, pour que
   // le scan couvre la tranche exactement. Lues sur la tranche de l'étagère d'où sort le boîtier
   // (déjà chargée), sinon en chargeant le scan ; en attendant, l'épaisseur habituelle
@@ -255,11 +264,13 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // au cas où un scan serait mal recadré), sinon celle du format. La tranche scannée est posée
   // entre les deux faces (--spine-wall, Spine.tsx)
   const wall = CARDBOARD.has(format) ? 0 : (format === 'ps1-pal' ? PAL_WALL_MM : CASE_WALL_MM) * k;
+  // Boîtier double : ses 24 mm toujours ; les tranches de ScreenScraper n'en donnent pas l'épaisseur
+  // (FF VIII PAL : 65 × 680 px, comme un boîtier simple), elles sont étirées sur toute la tranche
   // Verso avec ses tranches : la largeur d'une de ses tranches (prioritaire sur le scan de la tranche)
   const stripRatio = share > 0 && backRatio ? share * backRatio : spineSrc ? spineRatio : null;
   // PS1 PAL : toujours 17 mm (mesures de l'utilisateur), donc un logement de 13 mm pile entre les
   // deux faces de 2 mm ; la tranche (scan ou feuille du verso) y est mise à la largeur
-  const d = format === 'ps1-pal' ? mm.d * k
+  const d = format === 'ps1-pal' || format === 'ps1-double' ? mm.d * k
     : stripRatio ? Math.min(Math.max((h - 2 * round) * stripRatio + 2 * wall, mm.d * k * 0.5), mm.d * k * 1.6) : mm.d * k;
 
   // Trajet entre la tranche sur l'étagère et le centre de la scène
@@ -413,7 +424,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
             ...(pack && pulled.src ? { ['--pack-art' as string]: `url("${pulled.src}")` } : {}),
             // Vrai obi sur la tranche (scan) : ses rabats blancs, comme les obis PS1, plutôt que les
             // couleurs inventées de l'obi dessiné
-            ...(format === 'ps1-jp' ? (obi && spineSrc ? { ['--obi-back' as string]: '#f3f2ee', ['--obi-text' as string]: '#17171b' } : obiColors(pulled.release.local_title)) : {}) } as CSSProperties}>
+            ...(japan ? (obi && spineSrc ? { ['--obi-back' as string]: '#f3f2ee', ['--obi-text' as string]: '#17171b' } : obiColors(pulled.release.local_title)) : {}) } as CSSProperties}>
           <div ref={turn} className="cv-turn">
             {/* Face : la jaquette sous le plastique (couvercle transparent du boîtier CD,
                 pochette du boîtier DVD), avec ce qu'on voit autour d'elle */}
@@ -440,7 +451,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
                     collée en bas à gauche, toujours au même endroit, à la place qu'elle a sur une
                     vraie jaquette PAL (un scan recadré peut avoir son texte dessous). Dessin à
                     nous, sans le logo de la marque ; ses couleurs changent quand le boîtier tourne */}
-                {format === 'ps1-pal' && pulled.release.zone === 'PAL' && <span className="cv-holo" aria-hidden="true"><span className="cv-holo-text" /><span className="cv-holo-ghost" /><span className="cv-holo-window"><span className="cv-holo-emblem" /></span><span className="cv-holo-big" /></span>}
+                {(format === 'ps1-pal' || format === 'ps1-double') && zone === 'PAL' && <span className="cv-holo" aria-hidden="true"><span className="cv-holo-text" /><span className="cv-holo-ghost" /><span className="cv-holo-window"><span className="cv-holo-emblem" /></span><span className="cv-holo-big" /></span>}
               </span>
               {/* L'obi, côté face : son rabat aux couleurs du jeu, l'étiquette « NTSC J » en haut, le titre */}
               {obi && <span className="cv-obi"><span className="cv-obi-label">NTSC J</span><span className="cv-obi-title">{title}</span></span>}
@@ -468,7 +479,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
               {/* Boîte en carton : le titre aussi sur l'autre tranche */}
               {/* (Japon : la vraie tranche est celle de l'obi, qui n'entoure que le côté charnière) */}
               {share > 0 ? sheetSpine(0)
-                : (kind === 'ps1' || kind === 'dc' || kind === 'nes' || kind === 'snes' || kind === 'n64' || kind === 'gb') && <SpineFace release={pulled.release} region={region} src={format === 'ps1-jp' ? null : spineSrc} />}
+                : (kind === 'ps1' || kind === 'dc' || kind === 'nes' || kind === 'snes' || kind === 'n64' || kind === 'gb') && <SpineFace release={pulled.release} region={region} src={japan ? null : spineSrc} />}
               {/* PS2 : la rainure où l'on glisse les doigts pour ouvrir le boîtier */}
               {kind === 'ps2' && <span className="cv-notch" />}
               <span className="cv-gloss" />

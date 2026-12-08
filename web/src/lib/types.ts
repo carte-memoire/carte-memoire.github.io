@@ -55,6 +55,9 @@ export interface PlatformInfo extends Platform {
   last_year: number | null;
 }
 
+// Format de boîtier d'une version (release.case_format) : les exceptions à la règle du site
+export type CaseStyle = 'normal' | 'double';
+
 export interface ReleaseImage {
   id: number;
   type: ImageType;
@@ -70,6 +73,9 @@ export interface Release {
   edition_name: string | null;
   product_code: string | null;
   media_count: number | null;
+  // Boîtier, quand ce n'est pas celui de la console et de la zone (null : l'habituel ; PS1 : le
+  // boîtier double dès 3 disques, lib/cases.ts)
+  case_format?: CaseStyle | null;
   languages: string[];
   reissue_of: number | null;
   // Pays pour lequel la boîte a été imprimée (même disque, boîtes différentes)
@@ -150,6 +156,8 @@ export interface CollectionItem {
     edition_type: EditionType;
     edition_name: string | null;
     product_code: string | null;
+    media_count?: number | null;
+    case_format?: CaseStyle | null;
     reissue_of: number | null;
     languages: string[];
     box_region?: { code: string; name: string } | null;

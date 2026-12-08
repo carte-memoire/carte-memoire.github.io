@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backSpineShare, BOX_MM, CASE_RATIO, caseFormatFor, exhibitBox, exhibitSpan, hasFoldedBack, hasSpineCard, isCartridge, platformCase, ps1BackRatio } from './cases';
+import { backSpineShare, BOX_MM, CASE_RATIO, caseFormatFor, exhibitBox, exhibitSpan, hasFoldedBack, hasSpineCard, isCartridge, isDoubleCase, platformCase, ps1BackRatio } from './cases';
 
 describe('boîtier selon la console et la zone', () => {
   it('une version japonaise NES (Famicom) prend la boîte en largeur', () => {
@@ -133,5 +133,26 @@ describe("grille d'alignement au recadrage", () => {
     expect(alignmentGrid(0.5).cols).toEqual([1 / 3, 2 / 3]);
     expect(alignmentGrid(13 / 122).cols).toEqual([]);
     expect(alignmentGrid(13 / 122).rows).toHaveLength(5);
+  });
+});
+
+describe('boîtier double des jeux PS1 sur plusieurs disques', () => {
+  it('en Europe, dès 3 disques ; 2 disques restent dans le boîtier normal', () => {
+    expect(isDoubleCase('PS1', 'PAL', 3, null)).toBe(true);
+    expect(isDoubleCase('PS1', 'PAL', 4)).toBe(true);
+    expect(isDoubleCase('PS1', 'PAL', 2, null)).toBe(false);
+    expect(isDoubleCase('PS1', null, 2)).toBe(false);
+  });
+  it('en Amérique du Nord et au Japon, dès 2 disques', () => {
+    expect(isDoubleCase('PS1', 'NTSC-U', 2)).toBe(true);
+    expect(isDoubleCase('PS1', 'NTSC-J', 2)).toBe(true);
+    expect(isDoubleCase('PS1', 'NTSC-U', 1)).toBe(false);
+  });
+  it('les exceptions notées sur la version passent avant la règle', () => {
+    expect(isDoubleCase('PS1', 'PAL', 1, 'double')).toBe(true);
+    expect(isDoubleCase('PS1', 'PAL', 4, 'normal')).toBe(false);
+  });
+  it('seulement la PS1', () => {
+    expect(isDoubleCase('PS2', 'NTSC-U', 4)).toBe(false);
   });
 });

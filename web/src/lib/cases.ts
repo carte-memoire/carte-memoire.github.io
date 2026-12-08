@@ -110,6 +110,21 @@ export function isMultitapPack(platform?: string | null, editionType?: string | 
 }
 export const MULTITAP_PLACES = 3;
 
+// Jeux PS1 sur plusieurs disques (décision de l'utilisateur, 2026-12-08 ; recherche sur les vrais
+// boîtiers : docs/boitiers-speciaux-ps1-pal.md). Le boîtier double (« fatbox », 142 × 125 × 24 mm,
+// un plateau central à deux faces) dès 3 disques en Europe ; en Amérique du Nord et au Japon dès
+// 2 disques (aucun jeu d'origine en boîtier fin à 2 disques). Un jeu européen à 2 disques est dans
+// le boîtier PAL normal, un second plateau noir clipsé dans le couvercle. release.case_format note
+// les exceptions : 'double' pour un jeu vendu en boîtier double avec moins de disques (premiers jeux
+// PAL, Metal Gear Solid en Europe…), 'normal' pour un jeu vendu dans le boîtier normal malgré ses
+// disques. Zone inconnue : la règle européenne (le site range ses boîtiers au format européen)
+export function isDoubleCase(platform?: string | null, zone?: string | null, mediaCount?: number | null, caseFormat?: string | null): boolean {
+  if (platform !== 'PS1' || caseFormat === 'normal') return false;
+  return caseFormat === 'double' || (mediaCount ?? 1) >= (zone === 'NTSC-U' || zone === 'NTSC-J' ? 2 : 3);
+}
+// Sur l'étagère, un boîtier double prend la place de 24 / 17 boîtiers PAL (ses 24 mm d'épaisseur)
+export const DOUBLE_CASE_PLACES = 24 / 17;
+
 // La boîte telle qu'elle est posée, de face et dans le sens de lecture, dans l'exposition de Ma
 // collection : ses vraies dimensions (en mm). Collector, bundle ou console inconnue (`format`
 // null) : la boîte n'est pas connue, elle a la largeur du boîtier habituel de la console et la

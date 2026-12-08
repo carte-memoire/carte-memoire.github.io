@@ -2311,4 +2311,9 @@ export const EN: Record<string, string> = {
   "Remettre les plis aux mesures standard du verso": "Put the folds back at the standard back-cover measurements",
   "Plis aux mesures standard": "Standard folds",
   "Si les pointillés verts ne tombent pas sur les plis de la feuille, fais glisser leurs poignées jusqu’aux vrais plis.": "If the green dotted lines don’t fall on the sheet’s folds, drag their handles to the real folds.",
+  "Boîtier": "Case",
+  "Habituel (double dès 3 disques, dès 2 hors Europe)": "Usual (double from 3 discs, from 2 outside Europe)",
+  "Boîtier normal": "Standard case",
+  "Boîtier double": "Double case",
+  "Seulement pour une exception : un jeu vendu en boîtier double avec moins de disques (Ridge Racer, Metal Gear Solid en Europe), ou en boîtier normal malgré ses disques.": "Only for an exception: a game sold in a double case with fewer discs (Ridge Racer, Metal Gear Solid in Europe), or in a standard case despite its discs.",
 };

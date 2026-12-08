@@ -853,6 +853,11 @@ await ko('…ni les notes', en(null, `select notes from public.public_collection
 await egal('…pseudo trouvé quelle que soit la casse', lignes(en(null, `select count(*)::int as n from public.public_collection($1)`, [pseudo.toUpperCase()])).then((r) => r[0].n > 0), true);
 await egal('…avec la jaquette et l\'état', lignes(en(null, `select local_title, zone, condition from public.public_collection($1) where release_id = $2 limit 1`, [pseudo, ff7fr])),
   [{ local_title: 'Final Fantasy VII', zone: 'PAL', condition: 'good' }]);
+await ok('un admin note le boîtier double de la version', en(ADMIN, `update public.release set case_format = 'double' where id = $1`, [ff7fr]));
+await ko('…format de boîtier inconnu : refusé', en(ADMIN, `update public.release set case_format = 'triple' where id = $1`, [ff7fr]), 'invalid input value');
+await egal('…la page publique dit le format du boîtier', lignes(en(null, `select case_format from public.public_collection($1) where release_id = $2 limit 1`, [pseudo, ff7fr])),
+  [{ case_format: 'double' }]);
+await ok('…remis au boîtier habituel', en(ADMIN, `update public.release set case_format = null where id = $1`, [ff7fr]));
 await egal('profil public : ses chiffres', lignes(en(null, `select is_public, is_me, owned_games >= 1 as a, owned_copies >= 2 as b from public.public_profile($1)`, [pseudo])),
   [{ is_public: true, is_me: false, a: true, b: true }]);
 await egal('…« c\'est moi » pour le propriétaire', lignes(en(MEMBRE, `select is_me from public.public_profile($1)`, [pseudo])), [{ is_me: true }]);

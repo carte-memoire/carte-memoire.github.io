@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { DiscFace, discMedia, type DiscLabel } from './Disc';
 import { CASE_MM, PS1_PAL_FACE, PS1_PAL_FACE_VARS } from './CaseViewer';
 import { obiColors, SpineFace } from './Spine';
+import { isDoubleCase } from '../lib/cases';
 import { collectionTarget, receiveInCollection } from '../lib/fly';
 import { prefersReducedMotion } from '../lib/motion';
 
@@ -19,12 +20,23 @@ import { prefersReducedMotion } from '../lib/motion';
 //   PS1 Amérique du Nord et Japon : boîtier CD classique ; le couvercle pivote sur son bord
 //     gauche, la bande de la charnière (alvéoles, nervures) reste sur la base. Au Japon, l'obi
 //     glisse vers la gauche avant l'ouverture et revient après la fermeture ;
+//   PS1 sur plusieurs disques (lib/cases.ts, isDoubleCase) : en Europe, un jeu à 2 disques garde le
+//     boîtier PAL, un second plateau noir clipsé dans le couvercle (disque 1 dans le couvercle,
+//     disque 2 dans la base) ; sinon le boîtier double (« fatbox », mêmes formes dans les trois
+//     régions) : coque avant, plateau central noir à deux faces, coque arrière, sur la même charnière.
+//     Ouvert, disque 1 dans la coque avant, disque 2 sur le plateau ; le plateau bascule sur la coque
+//     avant : disque 3 sur son autre face, disque 4 dans la coque arrière (photos de Final Fantasy VIII,
+//     PAL et américain). Avec 2 disques, le second sur le plateau en Europe, dans la coque arrière aux
+//     États-Unis (placesOf) ;
 //   PS2 : boîtier DVD (bleu en Europe, noir ailleurs), le couvercle pivote sur la tranche.
 // (Sans le logo PlayStation moulé : c'est une marque.)
-type Format = 'ps1-pal' | 'ps1-us' | 'ps1-jp' | 'ps2' | 'ps2-us' | 'ps2-jp';
+type Format = 'ps1-pal' | 'ps1-us' | 'ps1-jp' | 'ps1-double' | 'ps2' | 'ps2-us' | 'ps2-jp';
 
-function formatOf(platform: string, zone: string | null | undefined): Format | null {
-  if (platform === 'PS1') return zone === 'NTSC-U' ? 'ps1-us' : zone === 'NTSC-J' ? 'ps1-jp' : 'ps1-pal';
+function formatOf(platform: string, zone: string | null | undefined, release?: { media_count?: number | null; case_format?: string | null }): Format | null {
+  if (platform === 'PS1') {
+    if (release && isDoubleCase(platform, zone, release.media_count, release.case_format)) return 'ps1-double';
+    return zone === 'NTSC-U' ? 'ps1-us' : zone === 'NTSC-J' ? 'ps1-jp' : 'ps1-pal';
+  }
   if (platform === 'PS2') return zone === 'NTSC-U' ? 'ps2-us' : zone === 'NTSC-J' ? 'ps2-jp' : 'ps2';
   return null;
 }
@@ -50,6 +62,10 @@ const FACE: Record<Format, Face> = {
   'ps1-pal': JEWEL_PAL,
   'ps1-us': { hinge: 0.085, lid: 0, inlay: [0.085, 0.02, 0.02], pivot: 0, lidDepth: 0.33, baseDepth: 0.67, inset: 0 },
   'ps1-jp': { hinge: 0.095, lid: 0, inlay: [0.12, 0.022, 0.038], pivot: 0, lidDepth: 0.33, baseDepth: 0.67, inset: 0 },
+  // Boîtier double : pas de bande de charnière sur la face (ses charnières sont aux coins, côté
+  // tranche), la jaquette sous toute la face ; deux coques peu profondes (28 % de l'épaisseur chacune),
+  // le plateau central entre les deux (le reste)
+  'ps1-double': { hinge: 0, lid: 0, inlay: [0.016, 0.016, 0.016], pivot: 0, lidDepth: 0.28, baseDepth: 0.28, inset: 0 },
   ps2: DVD, 'ps2-us': DVD, 'ps2-jp': DVD,
 };
 // L'obi japonais : son rabat couvre 13 % de la face (styles.css, .cv-obi)
@@ -57,6 +73,19 @@ const OBI_W = 0.13;
 const TILT = 22;
 // Le téton de la charnière (PS1 Europe) : rayon du bout arrondi des bras du couvercle, en mm
 const PIN = 1.8;
+// Découpes en quart de cercle aux coins du plateau central du boîtier double (rayon, en mm)
+const TRAY_CUT = 14;
+
+// La place de chaque disque : la base, le couvercle (son plateau), le dessus ou le dessous du plateau
+// central (boîtier double). Plus de disques que de places : les derniers s'empilent sur la dernière
+type Place = 'base' | 'lid' | 'front' | 'back';
+// Boîtier double à 2 disques : le second sur la plateforme du plateau central en Europe (psxpaldb), dans
+// la coque arrière aux États-Unis (photo de Metal Gear Solid américain)
+function placesOf(format: Format, count: number, zone?: string | null): Place[] {
+  if (!format.startsWith('ps1')) return ['base'];
+  if (format === 'ps1-double') return count <= 1 ? ['lid'] : count === 2 ? ['lid', zone === 'NTSC-U' ? 'base' : 'front'] : count === 3 ? ['lid', 'front', 'back'] : ['lid', 'front', 'back', 'base'];
+  return count <= 1 ? ['base'] : ['lid', 'base'];
+}
 
 export function hasCase(platform: string | undefined): boolean {
   return Boolean(platform && formatOf(platform, null) && discMedia(platform));
@@ -72,7 +101,7 @@ export interface Opening {
   release: Parameters<typeof SpineFace>[0]['release'];
   // PS1 japonaise : l'exemplaire a-t-il son obi ? Sans réponse : oui, comme vendu
   spineCard?: boolean | null;
-  // Les disques de la version, dans l'ordre (aujourd'hui le CD 1 seulement ; plusieurs : à venir)
+  // Les disques de la version, dans l'ordre : chacun à sa place dans le boîtier (placesOf)
   discs: DiscLabel[];
 }
 
@@ -81,8 +110,8 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
   const finish = useEffectEvent(() => onDone());
 
   // Les mesures, une fois pour toutes au lancement (un nouveau rendu de la page ne relance rien)
-  const { format, kind, face, obi, k, w, h, d, pivot, lidLeft, size, disc } = useMemo(() => {
-    const format = formatOf(opening.platform, opening.zone) ?? 'ps1-pal';
+  const { format, kind, face, obi, japan, k, w, h, d, pivot, lidLeft, size, disc, places } = useMemo(() => {
+    const format = formatOf(opening.platform, opening.zone, opening.release) ?? 'ps1-pal';
     const kind = format.startsWith('ps1') ? 'jewel' : 'dvd';
     const face = FACE[format];
     const mm = CASE_MM[format];
@@ -92,13 +121,26 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
     // Le disque (12 cm) : au centre de la jaquette (PS1), en bas du boîtier DVD (PS2)
     const size = 120 * k;
     const [inL, inR] = face.inlay;
+    const places = placesOf(format, opening.discs.length, opening.zone);
+    const japan = format === 'ps1-jp' || (format === 'ps1-double' && opening.zone === 'NTSC-J');
     return {
-      format, kind, face, k, w, h, d: Math.max(6, mm.d * k), pivot: face.pivot * k, lidLeft: face.lid * w, size,
-      obi: format === 'ps1-jp' && opening.spineCard !== false,
+      format, kind, face, k, w, h, d: Math.max(6, mm.d * k), pivot: face.pivot * k, lidLeft: face.lid * w, size, japan,
+      // Chaque disque : sa place, et combien de disques sont déjà dessous (pile)
+      places: opening.discs.map((_, i) => ({ place: places[Math.min(i, places.length - 1)], stack: Math.max(0, i - places.length + 1) })),
+      obi: japan && opening.spineCard !== false,
       disc: kind === 'jewel' ? { x: ((inL + 1 - inR) / 2) * w, y: h / 2 } : { x: w / 2, y: h * 0.935 - size / 2 },
     };
   }, [opening]);
   const [inL, inR, inTB] = face.inlay;
+  // Boîtier double : les épaisseurs de la coque avant, de la coque arrière et du plateau central, et
+  // le bord gauche du plateau (au bord du boîtier : pas de bande de charnière)
+  const double = format === 'ps1-double';
+  const lidD = d * face.lidDepth;
+  const baseD = d * face.baseDepth;
+  const trayD = d - lidD - baseD;
+  const trayLeft = face.hinge * w;
+  // Un plateau dans le couvercle (2 disques ou plus) : il cache le dos du livret
+  const lidTray = places.some((p) => p.place === 'lid');
 
   useLayoutEffect(() => {
     const scene = root.current;
@@ -114,8 +156,19 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
     const arrive = 520;
     const open = obi ? arrive + 260 : arrive - 40;
     const discIn = open + 360;
-    const landed = discIn + 700 + (opening.discs.length - 1) * 160;
-    const close = landed + 200;
+    // Les disques des places visibles à l'ouverture arrivent d'abord, l'un après l'autre ; ceux du
+    // dessous du plateau central et de la coque arrière attendent qu'il ait basculé sur le couvercle
+    const late = (place: Place) => place === 'back' || (double && place === 'base');
+    const starts: number[] = [];
+    const early = places.flatMap((p, i) => (late(p.place) ? [] : [i]));
+    const after = places.flatMap((p, i) => (late(p.place) ? [i] : []));
+    early.forEach((i, j) => { starts[i] = discIn + j * 160; });
+    const flip = after.length ? (early.length ? discIn + (early.length - 1) * 160 + 820 : discIn) : null;
+    after.forEach((i, j) => { starts[i] = flip! + 500 + j * 160; });
+    const landed = Math.max(...starts.map((t) => t + 700));
+    // Le plateau revient sur la coque arrière avant que le couvercle se referme
+    const unflip = flip === null ? null : landed + 180;
+    const close = unflip === null ? landed + 200 : unflip + 500;
     const shut = close + 340;
     const depart = obi ? shut + 300 : shut + 60;
     const total = depart + 640;
@@ -133,8 +186,15 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
     const end = Math.max(0.05, (to.height * 1.5) / h);
     const lift = -(50 + Math.abs(dx) * 0.08);
     const enter = window.innerWidth / 2 + w;
-    // La place de chaque disque dans le boîtier, mesurée avant que le boîtier ne parte à droite
-    const slots = [...scene.querySelectorAll<HTMLElement>('.case-disc-x')].map((slot) => ({ slot, rest: slot.getBoundingClientRect() }));
+    // La place de chaque disque dans le boîtier, mesurée avant que le boîtier ne parte à droite ; celle
+    // du couvercle et du dessous du plateau, mesurée fermée, sera de l'autre côté de la charnière
+    const edge = box.getBoundingClientRect().left + pivot;
+    const slots = [...scene.querySelectorAll<HTMLElement>('.case-disc-x')].map((slot) => {
+      const rest = slot.getBoundingClientRect();
+      const i = Number(slot.dataset.disc);
+      const center = rest.left + rest.width / 2;
+      return { slot, rest, i, x: slot.dataset.flip ? 2 * edge - center : center };
+    });
 
     const animations = [
       travel.animate([
@@ -189,15 +249,17 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
     // fait à plat), glissent en courbe jusqu'au-dessus de leur place, en tournant, puis descendent
     // presque à la verticale dans la cuvette et s'y posent (un léger tassement)
     const high = d + w * 0.25 + 24;
-    slots.forEach(({ slot, rest }, i) => {
+    slots.forEach(({ slot, rest, i, x }) => {
       const lane = slot.querySelector<HTMLElement>('.case-disc-y');
       const height = slot.querySelector<HTMLElement>('.case-disc-z');
       const spin = slot.querySelector<HTMLElement>('.case-disc');
-      if (!lane || !height || !spin) return;
-      const start = discIn + i * 160;
+      if (!lane || !height || !spin || starts[i] === undefined) return;
+      const start = starts[i];
       const over = start + 560;
       const land = start + 700;
-      const fromX = -rest.width * 0.7 - (rest.left + rest.width / 2 + shift);
+      // Empilé sur un autre disque (plus de disques que de places) : un peu plus haut
+      const rise = 2 + places[i].stack * 3;
+      const fromX = -rest.width * 0.7 - (x + shift);
       const fromY = (window.innerHeight + rest.height * 0.4 - (rest.top + rest.height / 2)) / Math.cos((TILT * Math.PI) / 180);
       animations.push(
         slot.animate([
@@ -215,10 +277,13 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
         height.animate([
           { transform: `translateZ(${high}px)`, offset: 0 },
           { transform: `translateZ(${high}px)`, offset: at(start + 480), easing: 'cubic-bezier(0.45, 0, 0.35, 1)' },
-          { transform: 'translateZ(10px)', offset: at(land), easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
-          { transform: 'translateZ(2px)', offset: at(land + 110) },
-          { transform: 'translateZ(2px)' },
+          { transform: `translateZ(${rise + 8}px)`, offset: at(land), easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
+          { transform: `translateZ(${rise}px)`, offset: at(land + 110) },
+          { transform: `translateZ(${rise}px)` },
         ], options),
+        // Invisible jusqu'à son départ : posé dans le couvercle ou sur le plateau, il tourne avec eux
+        // pendant qu'ils s'ouvrent ou basculent, et passerait devant l'écran
+        spin.animate([{ opacity: 0 }, { opacity: 0, offset: at(start) }, { opacity: 1, offset: Math.min(1, at(start + 30)) }, { opacity: 1 }], options),
         spin.animate([
           { transform: 'rotate(-420deg) scale(1)', offset: 0 },
           { transform: 'rotate(-420deg) scale(1)', offset: at(start), easing: 'cubic-bezier(0.25, 0.6, 0.3, 1)' },
@@ -229,6 +294,22 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
         ], options),
       );
     });
+
+    // Boîtier double : le plateau central bascule sur le couvercle ouvert (même charnière, à
+    // mi-épaisseur), puis revient avant la fermeture
+    const tray = scene.querySelector<HTMLElement>('.case-tray');
+    if (tray && flip !== null && unflip !== null) {
+      const down = `translateZ(${baseD}px) rotateY(0deg)`;
+      const over = `translateZ(${baseD}px) rotateY(-180deg)`;
+      animations.push(tray.animate([
+        { transform: down, offset: 0 },
+        { transform: down, offset: at(flip), easing: 'cubic-bezier(0.45, 0, 0.25, 1)' },
+        { transform: over, offset: at(flip + 460) },
+        { transform: over, offset: at(unflip), easing: 'cubic-bezier(0.45, 0, 0.25, 1)' },
+        { transform: down, offset: at(unflip + 420) },
+        { transform: down },
+      ], options));
+    }
 
     // Interrompu (clic, touche, molette, glissé du doigt) : tout s'arrête là et s'efface en
     // 0,15 s ; le geste agit normalement sur la page, et l'onglet s'éclaire quand même
@@ -271,27 +352,45 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
       state = 'done';
       for (const a of animations) a.cancel();
     };
-  }, [opening, w, h, d, pivot, obi]);
+  }, [opening, w, h, d, pivot, obi, places, double, baseD]);
 
   const blackDvd = kind === 'dvd' && format !== 'ps2';
   const media = discMedia(opening.platform)!;
-  const region = format.endsWith('-us') ? 'us' : format.endsWith('-jp') ? 'jp' : undefined;
+  const region = opening.zone === 'NTSC-U' ? 'us' : opening.zone === 'NTSC-J' ? 'jp' : undefined;
   // Au Japon, la vraie tranche est celle de l'obi : sans obi, la tranche dessinée
-  const spineSrc = format === 'ps1-jp' && !obi ? null : opening.spineSrc;
+  const spineSrc = japan && !obi ? null : opening.spineSrc;
   const vars = {
-    ['--depth' as string]: `${d}px`, ['--lid-depth' as string]: `${d * face.lidDepth}px`, ['--base-depth' as string]: `${d * face.baseDepth}px`, ['--wall-inset' as string]: `${face.inset * k}px`,
-    ['--hinge-z' as string]: `${format === 'ps1-pal' ? d : d * face.baseDepth}px`, ['--case-w' as string]: `${w}px`, ['--case-h' as string]: `${h}px`,
+    ['--depth' as string]: `${d}px`, ['--lid-depth' as string]: `${lidD}px`, ['--base-depth' as string]: `${baseD}px`, ['--wall-inset' as string]: `${face.inset * k}px`,
+    ['--tray-depth' as string]: `${trayD}px`, ['--cut' as string]: `${TRAY_CUT * k}px`,
+    ['--hinge-z' as string]: `${format === 'ps1-pal' ? d : double ? d - lidD : baseD}px`, ['--case-w' as string]: `${w}px`, ['--case-h' as string]: `${h}px`,
     ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${1.5 * k}px`, ...PS1_PAL_FACE_VARS,
   } as CSSProperties;
+  // La cuvette d'un disque (sa rosace au centre), à `x` du bord gauche de la pièce qui la porte
+  const well = (x: number) => (
+    <span className="case-well" style={{ left: x - size * 0.52, top: disc.y - size * 0.52, width: size * 1.04, height: size * 1.04, margin: 0 }}>
+      <span className="case-hub" />
+    </span>
+  );
+  // Les disques d'une place, posés dans la pièce qui les porte (`left` : son bord gauche dans le
+  // boîtier). Couvercle et dessous du plateau : retournés avec eux, leur repère est retourné une
+  // seconde fois (rotateY), et les disques y volent comme dans la base
+  const discsIn = (place: Place, left: number) => opening.discs.map((label, i) => (places[i].place !== place ? null : (
+    <div key={i} className="case-slot" style={{ left: disc.x - left - size / 2, top: disc.y - size / 2, width: size, height: size,
+      transform: place === 'lid' || place === 'back' ? 'rotateY(180deg)' : place === 'front' ? `translateZ(${trayD}px)` : undefined }}>
+      <div className="case-disc-x" data-disc={i} data-flip={place === 'lid' || place === 'back' ? '1' : undefined}>
+        <div className="case-disc-y"><div className="case-disc-z">
+          <div className={`case-disc media-disc-${media}`}><DiscFace media={media} label={label} /></div></div>
+        </div>
+      </div>
+    </div>
+  )));
   return createPortal(
     <div ref={root} className="case-fly" aria-hidden="true">
       <div className="case-travel" style={{ left: (window.innerWidth - w) / 2, top: (window.innerHeight - h) / 2, width: w, height: h }}>
-        <div className={`case-box case-${kind} case-${format}${blackDvd ? ' case-dvd-black' : ''}`} style={vars}>
+        <div className={`case-box case-${kind} case-${format}${blackDvd ? ' case-dvd-black' : ''}${double && region ? ` case-double-${region}` : ''}`} style={vars}>
           <div className="case-base">
             {kind === 'dvd' && !blackDvd && <span className="case-memory"><span className="case-memory-slot" /><span>MEMORY CARD<br />HOLDER</span></span>}
-            <span className="case-well" style={kind === 'jewel' ? { left: disc.x - size * 0.52, top: disc.y - size * 0.52, width: size * 1.04, height: size * 1.04, margin: 0 } : undefined}>
-              <span className="case-hub" />
-            </span>
+            {kind === 'jewel' ? well(disc.x) : <span className="case-well"><span className="case-hub" /></span>}
             {/* Les parois : la base a une épaisseur, le couvercle repose dessus ; à gauche, la tranche */}
             <span className="case-wall case-wall-top" />
             <span className="case-wall case-wall-bottom" />
@@ -308,13 +407,21 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
               {format === 'ps1-pal' && <><span className="case-hinge-wall case-hinge-wall-top" /><span className="case-hinge-wall case-hinge-wall-bottom" /></>}
             </div>
           )}
-          {opening.discs.map((label, i) => (
-            <div key={i} className="case-disc-x" style={{ left: disc.x - size / 2, top: disc.y - size / 2, width: size, height: size }}>
-              <div className="case-disc-y"><div className="case-disc-z">
-                <div className={`case-disc media-disc-${media}`}><DiscFace media={media} label={label} /></div></div>
-              </div>
+          {discsIn('base', 0)}
+          {/* Boîtier double : le plateau central, noir, deux faces (un disque sur chacune), ses parois
+              striées et ses découpes en quart de cercle aux coins ; posé sur la coque arrière, il
+              bascule sur la même charnière que le couvercle (axe à mi-épaisseur) */}
+          {double && (
+            <div className="case-tray" style={{ left: trayLeft, width: w - trayLeft, transformOrigin: `${pivot - trayLeft}px 50% ${d / 2 - baseD}px` }}>
+              <div className="case-tray-face case-tray-front">{well(disc.x - trayLeft)}</div>
+              <div className="case-tray-face case-tray-back">{well(w - disc.x)}</div>
+              <span className="case-tray-wall case-tray-wall-top" />
+              <span className="case-tray-wall case-tray-wall-bottom" />
+              <span className="case-tray-wall case-tray-wall-right" />
+              {discsIn('front', trayLeft)}
+              {discsIn('back', trayLeft)}
             </div>
-          ))}
+          )}
           <div className="case-lid" style={{ left: lidLeft, width: w - lidLeft, ['--pin-r' as string]: `${PIN * k}px`, transformOrigin: `${pivot - lidLeft}px 50% ${-d / 2}px` }}>
             <div className="case-lid-front">
               {/* PS1 Europe : la languette d'acrylique du couvercle passe aussi, en haut et en bas, sur
@@ -328,9 +435,13 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
             <div className="case-lid-back">
               {/* Le livret reste pris dans le couvercle : vu de l'intérieur, son dos (une feuille blanche),
                   à la même place que la jaquette, de l'autre côté (le couvercle est retourné) */}
-              {kind === 'jewel' && <span className="case-booklet" style={{ left: inR * w, top: inTB * h, width: (1 - inL - inR) * w, height: (1 - 2 * inTB) * h }} />}
+              {kind === 'jewel' && !lidTray && <span className="case-booklet" style={{ left: inR * w, top: inTB * h, width: (1 - inL - inR) * w, height: (1 - 2 * inTB) * h }} />}
+              {/* Un disque dans le couvercle : le plateau noir clipsé par-dessus le livret (boîtier PAL à
+                  2 disques), ou celui de la coque avant (boîtier double) */}
+              {lidTray && <span className="case-lid-tray">{well(w - disc.x)}</span>}
               <span className="case-clip case-clip-top" /><span className="case-clip case-clip-bottom" />
             </div>
+            {discsIn('lid', lidLeft)}
             {/* La tranche du couvercle, côté ouverture : visible quand il pivote */}
             <span className="case-lid-edge" />
             {/* PS1 Europe : « PlayStation » moulé au milieu des bords du dessus et du dessous (centré sur

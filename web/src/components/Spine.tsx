@@ -10,7 +10,7 @@
 // Les dimensions suivent les boîtiers PAL (styles.css) : PS1 17 × 130 mm, PS2 14 × 190 mm.
 
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { isMultitapPack } from '../lib/cases';
+import { isDoubleCase, isMultitapPack } from '../lib/cases';
 
 interface SpineRelease {
   local_title: string;
@@ -18,6 +18,9 @@ interface SpineRelease {
   edition_type: string;
   edition_name?: string | null;
   zone?: string | null;
+  // Nombre de disques et format du boîtier (boîtier double PS1 : lib/cases.ts, isDoubleCase)
+  media_count?: number | null;
+  case_format?: string | null;
   platform: { short_name: string };
 }
 
@@ -194,6 +197,8 @@ export function SpineFace({ release, region, src }: { release: SpineRelease; reg
   const code = splitCode(release.product_code);
   const reissue = release.edition_type === 'reissue';
   const pack = isMultitapPack(release.platform.short_name, release.edition_type, release.edition_name);
+  // Boîtier double (24 mm) : plus large sur l'étagère (styles.css, .is-double)
+  const double = isDoubleCase(release.platform.short_name, release.zone, release.media_count, release.case_format);
   const { fit, twoLines } = titleFit(kind, release.local_title);
   const titleRef = useFittedTitle(release.local_title, fit, twoLines);
   const [failed, setFailed] = useState<string | null>(null);
@@ -205,13 +210,13 @@ export function SpineFace({ release, region, src }: { release: SpineRelease; reg
     // PS1 européenne : sur l'étagère, toujours l'épaisseur du boîtier mesuré (styles.css, .is-pal)
     const pal = kind === 'ps1' && release.zone !== 'NTSC-J' && release.zone !== 'NTSC-U';
     return (
-      <span className={`spine-face spine-${kind} has-image${obiPaper ? ' is-obi' : ''}${pal ? ' is-pal' : ''}${region ? ` spine-region-${region}` : ''}`} aria-hidden="true">
+      <span className={`spine-face spine-${kind} has-image${obiPaper ? ' is-obi' : ''}${pal ? ' is-pal' : ''}${double ? ' is-double' : ''}${region ? ` spine-region-${region}` : ''}`} aria-hidden="true">
         <img className="spine-image" src={src} alt="" draggable={false} loading="lazy" decoding="async" onError={() => setFailed(src)} />
       </span>
     );
   }
   return (
-    <span className={`spine-face spine-${kind}${release.platform.short_name === 'GBC' ? ' is-gbc' : ''}${release.platform.short_name === 'GBA' ? ' is-gba' : ''}${reissue ? ' is-reissue' : ''}${pack ? ' is-multitap' : ''}${region ? ` spine-region-${region}` : ''}`} aria-hidden="true"
+    <span className={`spine-face spine-${kind}${release.platform.short_name === 'GBC' ? ' is-gbc' : ''}${release.platform.short_name === 'GBA' ? ' is-gba' : ''}${reissue ? ' is-reissue' : ''}${pack ? ' is-multitap' : ''}${double ? ' is-double' : ''}${region ? ` spine-region-${region}` : ''}`} aria-hidden="true"
       style={pack ? packSpine(release.local_title) : kind === 'gb' ? gbSpine(release.local_title) : kind === 'md' ? mdSpine(release.local_title) : kind === 'n64' ? n64Spine(release.local_title)
         : kind === 'gc' ? gcSpine(release.local_title)
         : kind === 'nes' || kind === 'snes' ? ({ ['--ink' as string]: nesInk(release.local_title) } as CSSProperties)

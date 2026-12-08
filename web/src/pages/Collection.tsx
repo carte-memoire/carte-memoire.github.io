@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { coverThumbUrl, coverUrl, supabase } from '../lib/supabase';
 import { COLLECTION_FIELDS } from '../lib/queries';
 import { onImagesChanged, standInFor, type CoverSource, type StandIn } from '../lib/images';
-import { exhibitBox, exhibitSpan, isMultitapPack, mediaName, MULTITAP_PLACES } from '../lib/cases';
+import { DOUBLE_CASE_PLACES, exhibitBox, exhibitSpan, isDoubleCase, isMultitapPack, mediaName, MULTITAP_PLACES } from '../lib/cases';
 import {
   acquisitionLabel, CATALOG_ZONES, CONDITIONS, conditionLabel, editionClass, editionLabel, formatNumber, formatPrice, gamePath, languagesLong, languagesShort, searchKey, TRADE_STATUSES, tradeStatusLabel, zoneLabel, boxRegionName, extrasLabel, playStatusLabel, priorityLabel,
 } from '../lib/format';
@@ -481,7 +481,8 @@ export function Collection() {
   const [perRows, setPerRows] = useState<Record<string, number>>({});
   const onPerRow = useCallback((id: string, n: number) => setPerRows((p) => (p[id] === n ? p : { ...p, [id]: n })), []);
   const layout = useMemo(() => distribute(ordered, consoleOf, room.meubles, (m) => perRows[m.id] ?? 20,
-    (item) => (isMultitapPack(item.release.platform.short_name, item.release.edition_type, item.release.edition_name) ? MULTITAP_PLACES : 1)), [ordered, room.meubles, perRows]);
+    (item) => (isMultitapPack(item.release.platform.short_name, item.release.edition_type, item.release.edition_name) ? MULTITAP_PLACES
+      : isDoubleCase(item.release.platform.short_name, item.release.zone, item.release.media_count, item.release.case_format) ? DOUBLE_CASE_PLACES : 1)), [ordered, room.meubles, perRows]);
 
   function changeMeuble(id: string, changes: Partial<Meuble>) {
     saveRoom(updateMeuble(room, id, changes));

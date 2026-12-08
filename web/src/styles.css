@@ -1352,6 +1352,10 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 /* Pack avec Multitap (378 × 234 × 45 mm) : rangé debout, plus haut que large, sa grande tranche
    devant (45 × 378 mm) ; sorti de l'étagère, il se tourne dans le sens de lecture (CaseViewer.tsx) */
 .shelf .spine-ps1.is-multitap { --spine-w: 81px; height: 680px; border-block: 2px solid rgba(0, 0, 0, 0.4); }
+/* Boîtier double des jeux PS1 sur plusieurs disques (lib/cases.ts, isDoubleCase) : 24 × 125 mm sur la
+   tranche, plus épais et un peu moins haut que le boîtier PAL ; sur ses bouts, la paroi noire du
+   plateau central entre les deux coques transparentes */
+.shelf .spine-ps1.is-double { --spine-w: 44px; height: 225px; border-block-color: #121215; }
 @media (max-width: 640px) {
   .shelf > li { padding-right: 4px; }
   .shelf .spine-ps1 { --spine-w: 25px; height: 190px; border-block-width: 3px; }
@@ -1366,6 +1370,7 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
   .shelf .spine-gc { --spine-w: 20px; height: 272px; }
   .shelf .spine-dc { --spine-w: 31px; height: 184px; }
   .shelf .spine-ps1.is-multitap { --spine-w: 66px; height: 555px; }
+  .shelf .spine-ps1.is-double { --spine-w: 35px; height: 183px; }
 }
 .shelf-spine.is-wanted .spine-face { opacity: 0.5; outline: 1px dashed rgba(255, 255, 255, 0.55); outline-offset: -1px; }
 
@@ -1408,6 +1413,10 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 .shelf .spine-face.spine-ps1.has-image.is-pal { width: var(--spine-w); --spine-wall: 3.6px; }
 .shelf .spine-face.spine-ps1.has-image.is-pal .spine-image { width: 100%; aspect-ratio: auto; object-fit: fill; }
 @media (max-width: 640px) { .shelf .spine-face.spine-ps1.has-image.is-pal { --spine-wall: 2.9px; } }
+/* Boîtier double : la tranche imprimée remplit aussi toute sa largeur (les scans ont la largeur d'un
+   boîtier simple) */
+.shelf .spine-face.spine-ps1.has-image.is-double { width: var(--spine-w); }
+.shelf .spine-face.spine-ps1.has-image.is-double .spine-image { width: 100%; aspect-ratio: auto; object-fit: fill; }
 .spine-face.has-image::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.14), inset -1px 0 0 rgba(0, 0, 0, 0.55);
@@ -2212,6 +2221,21 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .cv-ps1-jp .cv-hinge { width: 9.5%; }
 .cv-ps1-jp .cv-front .cv-inlay { left: 12%; right: 2.2%; top: 3.8%; bottom: 3.8%; }
 .cv-ps1-jp .cv-back-inlay { inset: 3.8% 2.2%; }
+/* PS1, boîtier double (« fatbox », 142 × 125 × 24 mm ; lib/cases.ts, isDoubleCase), d'après des photos
+   de Final Fantasy VII, VIII et Metal Gear Solid : ses charnières sont aux coins, côté tranche, et pas
+   sur la face ; la jaquette prend toute la face, sous un fin bord transparent (photo de l'utilisateur,
+   Final Fantasy VIII PAL, 2026-12-08). Arêtes vives ; sur les bords du dessus et du dessous, la paroi
+   noire et striée du plateau central, épaisse, entre les deux fines coques transparentes ; la tranche
+   imprimée sur toute l'épaisseur */
+.cv-ps1-double .cv-hinge { display: none; }
+.cv-ps1-double .cv-front .cv-inlay { left: 1.6%; right: 1.6%; top: 1.6%; bottom: 1.6%; }
+.cv-ps1-double .cv-edge {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 4px) center / 100% 70% no-repeat,
+    linear-gradient(180deg, rgba(230, 234, 245, 0.55) 0 15%, #0e0e11 15% 85%, rgba(230, 234, 245, 0.55) 85%);
+}
+.cv-ps1-double .cv-spine .spine-image, .cv-ps1-double .cv-side .spine-image { width: calc(100% - 2 * var(--spine-wall)); object-fit: fill; }
+.cv-ps1-double .cv-back-inlay.has-image { inset: 1.1% 2%; }
 /* PS1 Europe (PAL) : la face, commune au boîtier 3D (.cv-ps1-pal) et à son ouverture (.case-ps1-pal).
    Les mesures arrivent en variables (--pal-band-w, --pal-inlay-l, --pal-inlay-r, --pal-rim : parts
    de la largeur ou de la hauteur, PS1_PAL_FACE dans CaseViewer.tsx) ; les teintes sont ici */
@@ -3510,6 +3534,9 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
    trajet courbe ; la hauteur le garde au-dessus de tout le boîtier ouvert jusqu'à sa place, puis
    il descend dans la cuvette ; il tourne sur lui-même */
 .case-disc-x, .case-disc-y, .case-disc-z { position: absolute; transform-style: preserve-3d; }
+/* La place d'un disque, dans la pièce du boîtier qui le porte (CaseOpening.tsx, discsIn) */
+.case-slot { position: absolute; transform-style: preserve-3d; }
+.case-slot > .case-disc-x { inset: 0; }
 .case-disc-y, .case-disc-z { inset: 0; }
 .case-disc { position: absolute; inset: 0; border-radius: 50%; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); }
 .case-disc .media-disc-face { display: block; width: 100%; height: 100%; }
@@ -3571,6 +3598,42 @@ button.proposed-cover-image { padding: 0; font: inherit; color: inherit; cursor:
 .case-lid-tab-top { top: 0; border-radius: 3px 0 0 0; }
 .case-lid-tab-bottom { bottom: 0; border-radius: 0 0 0 3px; background-position: 0 100%; }
 /* Le dos du livret, vu de l'intérieur du couvercle ouvert : une feuille blanche sous l'acrylique */
+/* Plateau d'un disque dans le couvercle : le plateau noir clipsé sur le livret (boîtier PAL à 2
+   disques), la coque avant du boîtier double ; en Amérique du Nord, les coques du boîtier double sont
+   transparentes (le plateau central reste noir) */
+.case-lid-tray { position: absolute; inset: 1.5%; border-radius: 2px; background: linear-gradient(160deg, #18181c, #0b0b0e); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.case-double-us .case-lid-tray { background: linear-gradient(160deg, rgba(60, 62, 72, 0.55), rgba(24, 24, 30, 0.7)); }
+/* Boîtier double : le plateau central noir, épais, posé sur la coque arrière ; ses deux faces ont leur
+   cuvette, et des découpes en quart de cercle aux quatre coins (on y voit la pièce du dessous) ; ses
+   parois striées font la bande noire qu'on voit sur les bords du boîtier fermé */
+.case-tray { position: absolute; top: 0; bottom: 0; transform-style: preserve-3d; transform: translateZ(var(--base-depth)); }
+.case-tray-face {
+  --tray: #111114;
+  --cut-edge: rgba(255, 255, 255, 0.16);
+  position: absolute; inset: 0; backface-visibility: hidden;
+  background:
+    radial-gradient(circle at 0 0, transparent var(--cut), var(--cut-edge) var(--cut) calc(var(--cut) + 1px), var(--tray) calc(var(--cut) + 1.5px)) 0 0 / 50.5% 50.5% no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--cut), var(--cut-edge) var(--cut) calc(var(--cut) + 1px), var(--tray) calc(var(--cut) + 1.5px)) 100% 0 / 50.5% 50.5% no-repeat,
+    radial-gradient(circle at 0 100%, transparent var(--cut), var(--cut-edge) var(--cut) calc(var(--cut) + 1px), var(--tray) calc(var(--cut) + 1.5px)) 0 100% / 50.5% 50.5% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent var(--cut), var(--cut-edge) var(--cut) calc(var(--cut) + 1px), var(--tray) calc(var(--cut) + 1.5px)) 100% 100% / 50.5% 50.5% no-repeat;
+}
+/* Photos de boîtiers PAL à 4 disques vides (psxpaldb) : côté tranche, la barre noire de sa charnière,
+   sur toute la hauteur ; au milieu de chaque face, une plateforme ronde surélevée (pas une cuvette),
+   le moyeu en étoile au centre */
+.case-tray-face::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4%; background: linear-gradient(90deg, #202025, #0a0a0c 55%, #18181c); box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.12), 1px 0 2px rgba(0, 0, 0, 0.6); }
+.case-tray-face .case-well {
+  transform: scale(0.9);
+  background: radial-gradient(circle, #1c1c21 0 70%, #17171b 100%);
+  box-shadow: 0 0 0 1px #08080a, 0 3px 6px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.case-tray-front { transform: translateZ(var(--tray-depth)); }
+.case-tray-back { transform: rotateY(180deg); }
+/* (retournée, sa gauche est côté ouverture : la barre de la charnière passe à droite) */
+.case-tray-back::before { left: auto; right: 0; box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.12), -1px 0 2px rgba(0, 0, 0, 0.6); }
+.case-tray-wall { position: absolute; display: block; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 4px), #0e0e11; }
+.case-tray-wall-top { left: var(--cut); right: var(--cut); top: 0; height: var(--tray-depth); transform-origin: top; transform: rotateX(90deg); }
+.case-tray-wall-bottom { left: var(--cut); right: var(--cut); bottom: 0; height: var(--tray-depth); transform-origin: bottom; transform: rotateX(-90deg); }
+.case-tray-wall-right { top: var(--cut); bottom: var(--cut); right: 0; width: var(--tray-depth); transform-origin: right; transform: rotateY(90deg); }
 .case-booklet { position: absolute; background: linear-gradient(160deg, #f3f2ee, #e2e1dc); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18); }
 .case-ps1-pal .case-lid-wall .case-edge-label { right: 0; transform: rotate(180deg); }
 /* PS1 japonaise : l'obi, par-dessus le couvercle (même dessin que le boîtier 3D, .cv-obi) */

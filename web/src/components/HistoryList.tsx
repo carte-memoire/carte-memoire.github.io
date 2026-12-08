@@ -15,7 +15,7 @@ const FIELDS: Record<string, string> = {
   title: tr('Titre'), summary: tr('Résumé'), summary_source: tr('Source du résumé'), first_release_date: tr('Première sortie'),
   first_release_precision: tr('Précision de la date'), wikidata_id: tr('Wikidata'), genres_reviewed: tr('Genres revus'),
   local_title: tr('Titre sur la boîte'), zone: tr('Zone'), product_code: tr('Code produit'), edition_type: tr('Édition'),
-  edition_name: tr("Nom de l'édition"), media_count: tr('Disques'), languages: tr('Langues'), specs: tr('Caractéristiques'),
+  edition_name: tr("Nom de l'édition"), media_count: tr('Disques'), case_format: tr('Boîtier'), languages: tr('Langues'), specs: tr('Caractéristiques'),
   game_id: tr('Jeu (fusion ou déplacement)'), reissue_of: tr('Réédition de'), barcode: 'Code-barres', box_region_id: tr('Boîte vendue en'),
 };
 const TABLES: Record<CatalogChange['table_name'], string> = {

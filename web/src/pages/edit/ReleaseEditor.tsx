@@ -4,7 +4,7 @@ import { BOX_REGIONS, boxRegionName, EDITION_TYPES, LANGUAGES, slugify, ZONES, z
 import { errorMessage } from '../../lib/errors';
 import { ACCEPT_ATTRIBUTE, downloadCoverFile, imageFromClipboard, notifyImagesChanged, removeCoverFiles, uploadReleaseImage } from '../../lib/images';
 import { fetchWebImage, imageFromTransfer, imageUrlFromText, isImageDrag } from '../../lib/webImage';
-import type { EditionType, ImageType, Release, Zone } from '../../lib/types';
+import type { CaseStyle, EditionType, ImageType, Release, Zone } from '../../lib/types';
 import { useAuth } from '../../auth/AuthContext';
 import { useRegions } from '../../lib/useRegions';
 import { Cover } from '../../components/Cover';
@@ -48,6 +48,7 @@ export function ReleaseEditor({ release, siblings, onSaved, canDelete, possibleD
   const [editionType, setEditionType] = useState<EditionType>(release.edition_type);
   const [editionName, setEditionName] = useState(release.edition_name ?? '');
   const [mediaCount, setMediaCount] = useState(String(release.media_count ?? 1));
+  const [caseFormat, setCaseFormat] = useState<CaseStyle | ''>(release.case_format ?? '');
   const [languages, setLanguages] = useState<string[]>(release.languages);
   const [specs, setSpecs] = useState<Record<string, unknown>>(release.specs ?? {});
   const [imageType, setImageType] = useState<ImageType>('front');
@@ -71,6 +72,7 @@ export function ReleaseEditor({ release, siblings, onSaved, canDelete, possibleD
       edition_type: editionType,
       edition_name: editionName.trim() || null,
       media_count: Number.isInteger(count) && count > 0 ? count : null,
+      ...(release.platform.short_name === 'PS1' ? { case_format: caseFormat || null } : {}),
       languages,
       specs,
       box_region_id: regions.find((r) => r.code === boxRegion)?.id ?? null,
@@ -245,6 +247,19 @@ export function ReleaseEditor({ release, siblings, onSaved, canDelete, possibleD
             <input type="number" min={1} max={20} value={mediaCount} onChange={(e) => setMediaCount(e.target.value)} />
           </label>
         </div>
+        {/* PS1 : le boîtier double (« fatbox ») va de soi dès 3 disques, dès 2 hors d'Europe
+            (lib/cases.ts, isDoubleCase) ; on ne note que les exceptions */}
+        {release.platform.short_name === 'PS1' && (
+          <label className="field field-box-region">
+            <span className="field-label">{tr('Boîtier')}</span>
+            <select value={caseFormat} onChange={(e) => setCaseFormat(e.target.value as CaseStyle | '')}>
+              <option value="">{tr('Habituel (double dès 3 disques, dès 2 hors Europe)')}</option>
+              <option value="normal">{tr('Boîtier normal')}</option>
+              <option value="double">{tr('Boîtier double')}</option>
+            </select>
+            <span className="hint">{tr('Seulement pour une exception : un jeu vendu en boîtier double avec moins de disques (Ridge Racer, Metal Gear Solid en Europe), ou en boîtier normal malgré ses disques.')}</span>
+          </label>
+        )}
         {release.platform.spec_fields && release.platform.spec_fields.length > 0 && (
           <SpecsEditor fields={release.platform.spec_fields} value={specs} onChange={setSpecs} />
         )}
