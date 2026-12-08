@@ -179,9 +179,23 @@ jobs:
           check "$site/robots.txt"
           check "$site/sitemap.xml"
           curl -s "$site/sitemap.xml" -o sitemap.xml
-          n=$(grep -o '<loc>' sitemap.xml | wc -l)
+          locs() { grep -o '<loc>[^<]*</loc>' "$1" | sed -e 's#<loc>##' -e 's#</loc>##'; }
+          # Le plan du site est un index (un fichier par console, prerender.mjs) : on lit chacun
+          # de ses fichiers ; un plan d'un seul fichier est lu tel quel
+          if grep -q '<sitemapindex' sitemap.xml; then
+            : > adresses.txt
+            for part in $(locs sitemap.xml); do
+              check "$part"
+              curl -s "$part" -o partie.xml
+              locs partie.xml >> adresses.txt
+            done
+            echo "Plan du site : $(locs sitemap.xml | wc -l) fichiers"
+          else
+            locs sitemap.xml > adresses.txt
+          fi
+          n=$(wc -l < adresses.txt)
           echo "Plan du site : $n adresses"
           if [ "$n" -lt 1000 ]; then echo "::error::Le plan du site ne contient que $n adresses"; exit 1; fi
-          for url in $(grep -o '<loc>[^<]*/jeu/[^<]*</loc>' sitemap.xml | sed -e 's#<loc>##' -e 's#</loc>##' | shuf -n 3); do
+          for url in $(grep '/jeu/' adresses.txt | shuf -n 3); do
             check "$url"
           done
