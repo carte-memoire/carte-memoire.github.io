@@ -73,8 +73,8 @@ exemple cité dans [G] p. 4 : Blue's Big Musical (SLES-03570, Australie), en bo�
   (il cache l'envers du livret) ; **rien ne bascule**. Ouvert : disque 1 dans le couvercle, disque 2 dans la base
   (photo de Resident Evil 2 PAL ; confirmé par la photo d'une compilation « 2 jeux » Infogrames à 2 CD : face avec
   la bande « PlayStation » à gauche, plateau noir au dos de la jaquette avant). D'après [X], ce boîtier sert aux jeux à 2 disques depuis G-Police (octobre 1997) ;
-  avant, les 2 disques étaient en boîtier double (§3). Metal Gear Solid PAL est en boîtier double (« Multiway » à
-  3 places pour [X]), sa réédition Platinum dans ce boîtier à 2 disques.
+  avant, les 2 disques étaient en boîtier double (§3). Metal Gear Solid PAL est en boîtier double (liste du §3 sans
+  « \* » ; « Multiway » à 3 places pour [X]), sa réédition Platinum dans ce boîtier à 2 disques.
 - La tranche ScreenScraper d'un 2 CD a la même largeur (65 px pour 680) que celle d'un 1 CD.
 - **Fait (2026-12-08)** : l'animation d'ajout pose le disque 1 sur le plateau du couvercle, le disque 2 dans la base.
 - Cas fréquents : **le jeu + un CD de démo ou de musique** dans ce même boîtier (le deuxième disque n'est pas
@@ -139,10 +139,11 @@ Rayman (première édition 1995), Viewpoint, Bubble Bobble also featuring Rainbo
 - **Intérieur** (photos de boîtiers PAL vides [X], 2 et 4 disques : le même boîtier « Multiway » de 1 à 4 disques) :
   coque avant transparente avec un plateau CD classique noir (cuvette ronde, moyeu en étoile, encoches aux coins) ;
   au milieu, la barre noire de la charnière du plateau central sur toute la hauteur ; sur le plateau central, une
-  **plateforme ronde surélevée** avec son moyeu et les quatre logements d'angle ; parois noires épaisses. À 2 disques
-  pour [X] : disque 1 dans la coque avant, disque 2 sur la plateforme du plateau (le site suit [X] en Europe et au
-  Japon ; aux États-Unis, d'après la photo de MGS, disque 2 dans la coque arrière). [X] range aussi Ridge Racer, Twisted Metal et X2 (1 disque) dans ce
-  boîtier.
+  **plateforme ronde surélevée** avec son moyeu et les quatre logements d'angle ; parois noires épaisses. À 2 disques,
+  [X] met le disque 2 sur la plateforme du plateau ; **l'utilisateur (2026-12-08) : non**, un boîtier double à 2 disques
+  (Metal Gear Solid PAL et américain, sans doute japonais) n'a **pas de plateau central** : disque 1 dans la coque
+  avant (au dos de la jaquette), disque 2 à la place habituelle, dans la coque arrière (comme la photo de MGS
+  américain). [X] range aussi Ridge Racer, Twisted Metal et X2 (1 disque) dans ce boîtier.
 - **Couleurs** : en Europe et au Japon, coques et plateau noirs ; en Amérique du Nord, coques transparentes (on voit
   l'envers imprimé de la jaquette et du verso) et plateau central noir.
 - **Bords** : sur le dessus et le dessous, surtout la paroi noire striée du plateau central, entre les deux fines
@@ -152,7 +153,7 @@ Rayman (première édition 1995), Viewpoint, Bubble Bobble also featuring Rainbo
 - **Hors d'Europe** : aucun jeu PS1 d'origine trouvé en boîtier fin à 2 disques (le boîtier CD à plateau basculant
   n'existe qu'en remplacement) ; en Amérique du Nord et au Japon, **tous les jeux à 2 disques ou plus** sont en boîtier
   double (MGS, Resident Evil 2, Driver 2, Syphon Filter 2 aux États-Unis ; MGS, Biohazard 2 au Japon), l'obi japonais
-  autour de la tranche.
+  autour de la tranche ; à 2 disques, sans plateau central (ci-dessus).
   Plus solide que le boîtier PS1 normal [H].
 - Plateau(x) basculant(s) pour 2 à 4 disques ; un jeu d'un seul disque peut y laisser une place vide, ou la
   remplir d'un CD de démo (Loaded + démo d'Alien Trilogy, SLES-00288 ; Worms + démo) [G].
@@ -245,7 +246,8 @@ Décision de l'utilisateur : **la règle et ses exceptions**. Migration `2026112
   publique renvoie aussi `media_count` et `case_format`.
 Affichage : boîtier 3D de 24 mm (`ps1-double`, bords à paroi noire striée, tranche étirée), étagère plus large (44 px
 au lieu de 31, 1,41 place) et un peu moins haute, animation d'ajout disque par disque (plateau du couvercle, plateau
-central qui bascule).
+central qui bascule dès 3 disques ; à 1 ou 2 disques, pas de plateau central : disque 1 dans la coque avant, disque 2
+dans la coque arrière).
 
 ## Proposition de modèle
 

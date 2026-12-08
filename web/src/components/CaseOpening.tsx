@@ -21,13 +21,14 @@ import { prefersReducedMotion } from '../lib/motion';
 //     gauche, la bande de la charnière (alvéoles, nervures) reste sur la base. Au Japon, l'obi
 //     glisse vers la gauche avant l'ouverture et revient après la fermeture ;
 //   PS1 sur plusieurs disques (lib/cases.ts, isDoubleCase) : en Europe, un jeu à 2 disques garde le
-//     boîtier PAL, un second plateau noir clipsé dans le couvercle (disque 1 dans le couvercle,
-//     disque 2 dans la base) ; sinon le boîtier double (« fatbox », mêmes formes dans les trois
-//     régions) : coque avant, plateau central noir à deux faces, coque arrière, sur la même charnière.
-//     Ouvert, disque 1 dans la coque avant, disque 2 sur le plateau ; le plateau bascule sur la coque
-//     avant : disque 3 sur son autre face, disque 4 dans la coque arrière (photos de Final Fantasy VIII,
-//     PAL et américain). Avec 2 disques, le second sur le plateau en Europe, dans la coque arrière aux
-//     États-Unis (placesOf) ;
+//     boîtier PAL, un second plateau noir clipsé au dos de la jaquette avant (disque 1 dans le
+//     couvercle, disque 2 dans la base ; photos de l'utilisateur) ; sinon le boîtier double
+//     (« fatbox », mêmes formes dans les trois régions) : coque avant, plateau central noir à deux
+//     faces, coque arrière, sur la même charnière. Ouvert, disque 1 dans la coque avant, disque 2 sur
+//     le plateau ; le plateau bascule sur la coque avant : disque 3 sur son autre face, disque 4 dans
+//     la coque arrière (photos de Final Fantasy VIII, PAL et américain). Boîtier double à 1 ou 2
+//     disques (Metal Gear Solid, jeux américains et japonais à 2 disques) : pas de plateau central,
+//     disque 1 dans la coque avant, disque 2 dans la coque arrière (l'utilisateur ; placesOf) ;
 //   PS2 : boîtier DVD (bleu en Europe, noir ailleurs), le couvercle pivote sur la tranche.
 // (Sans le logo PlayStation moulé : c'est une marque.)
 type Format = 'ps1-pal' | 'ps1-us' | 'ps1-jp' | 'ps1-double' | 'ps2' | 'ps2-us' | 'ps2-jp';
@@ -79,11 +80,11 @@ const TRAY_CUT = 14;
 // La place de chaque disque : la base, le couvercle (son plateau), le dessus ou le dessous du plateau
 // central (boîtier double). Plus de disques que de places : les derniers s'empilent sur la dernière
 type Place = 'base' | 'lid' | 'front' | 'back';
-// Boîtier double à 2 disques : le second sur la plateforme du plateau central en Europe (psxpaldb), dans
-// la coque arrière aux États-Unis (photo de Metal Gear Solid américain)
-function placesOf(format: Format, count: number, zone?: string | null): Place[] {
+// Avec 1 ou 2 disques, pas de plateau central, même dans le boîtier double (l'utilisateur) : le disque 1
+// dans le couvercle, le dernier à la place habituelle, dans la base
+function placesOf(format: Format, count: number): Place[] {
   if (!format.startsWith('ps1')) return ['base'];
-  if (format === 'ps1-double') return count <= 1 ? ['lid'] : count === 2 ? ['lid', zone === 'NTSC-U' ? 'base' : 'front'] : count === 3 ? ['lid', 'front', 'back'] : ['lid', 'front', 'back', 'base'];
+  if (format === 'ps1-double' && count >= 3) return count === 3 ? ['lid', 'front', 'back'] : ['lid', 'front', 'back', 'base'];
   return count <= 1 ? ['base'] : ['lid', 'base'];
 }
 
@@ -121,7 +122,7 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
     // Le disque (12 cm) : au centre de la jaquette (PS1), en bas du boîtier DVD (PS2)
     const size = 120 * k;
     const [inL, inR] = face.inlay;
-    const places = placesOf(format, opening.discs.length, opening.zone);
+    const places = placesOf(format, opening.discs.length);
     const japan = format === 'ps1-jp' || (format === 'ps1-double' && opening.zone === 'NTSC-J');
     return {
       format, kind, face, k, w, h, d: Math.max(6, mm.d * k), pivot: face.pivot * k, lidLeft: face.lid * w, size, japan,
@@ -133,10 +134,12 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
   }, [opening]);
   const [inL, inR, inTB] = face.inlay;
   // Boîtier double : les épaisseurs de la coque avant, de la coque arrière et du plateau central, et
-  // le bord gauche du plateau (au bord du boîtier : pas de bande de charnière)
+  // le bord gauche du plateau (au bord du boîtier : pas de bande de charnière). Sans disque sur le
+  // plateau central (1 ou 2 disques), pas de plateau : la coque arrière prend toute la place
   const double = format === 'ps1-double';
+  const centre = double && places.some((p) => p.place === 'front' || p.place === 'back');
   const lidD = d * face.lidDepth;
-  const baseD = d * face.baseDepth;
+  const baseD = double && !centre ? d - lidD : d * face.baseDepth;
   const trayD = d - lidD - baseD;
   const trayLeft = face.hinge * w;
   // Un plateau dans le couvercle (2 disques ou plus) : il cache le dos du livret
@@ -158,7 +161,7 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
     const discIn = open + 360;
     // Les disques des places visibles à l'ouverture arrivent d'abord, l'un après l'autre ; ceux du
     // dessous du plateau central et de la coque arrière attendent qu'il ait basculé sur le couvercle
-    const late = (place: Place) => place === 'back' || (double && place === 'base');
+    const late = (place: Place) => place === 'back' || (centre && place === 'base');
     const starts: number[] = [];
     const early = places.flatMap((p, i) => (late(p.place) ? [] : [i]));
     const after = places.flatMap((p, i) => (late(p.place) ? [i] : []));
@@ -352,7 +355,7 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
       state = 'done';
       for (const a of animations) a.cancel();
     };
-  }, [opening, w, h, d, pivot, obi, places, double, baseD]);
+  }, [opening, w, h, d, pivot, obi, places, centre, baseD]);
 
   const blackDvd = kind === 'dvd' && format !== 'ps2';
   const media = discMedia(opening.platform)!;
@@ -411,7 +414,7 @@ export function CaseOpening({ opening, onDone }: { opening: Opening; onDone: () 
           {/* Boîtier double : le plateau central, noir, deux faces (un disque sur chacune), ses parois
               striées et ses découpes en quart de cercle aux coins ; posé sur la coque arrière, il
               bascule sur la même charnière que le couvercle (axe à mi-épaisseur) */}
-          {double && (
+          {centre && (
             <div className="case-tray" style={{ left: trayLeft, width: w - trayLeft, transformOrigin: `${pivot - trayLeft}px 50% ${d / 2 - baseD}px` }}>
               <div className="case-tray-face case-tray-front">{well(disc.x - trayLeft)}</div>
               <div className="case-tray-face case-tray-back">{well(w - disc.x)}</div>
