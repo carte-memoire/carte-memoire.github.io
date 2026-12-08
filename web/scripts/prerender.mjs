@@ -304,11 +304,29 @@ write('en/index.html', page({
   lang: 'en',
 }));
 
+// Plan du site : un index (sitemap.xml) et un fichier par console, plus un pour les pages
+// générales. Un seul fichier est limité à 50 000 adresses, et le catalogue en double (français
+// et anglais) en approchait ; la Search Console montre en plus l'indexation console par console.
+// Les fichiers restent à la racine : un plan ne peut lister que les adresses de son dossier.
 const publicRoutes = ROUTES.filter((r) => !r.noindex).map((r) => r.path);
-const indexed = ['/', '/en/', ...publicRoutes, ...publicRoutes.map((p) => inLang('en', p)), ...pages.map((p) => p.path)];
-write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexed.map((p) => `  <url><loc>${escape(`${SITE}${p}`)}</loc></url>`).join('\n')}\n</urlset>\n`);
+const sitemaps = new Map([['pages', ['/', '/en/', ...publicRoutes, ...publicRoutes.map((p) => inLang('en', p))]]]);
+for (const p of pages) {
+  // Console de l'adresse (/jeu/ps1/…, /en/jeu/ps1/…) ; « autres » pour l'ancienne forme
+  const platform = /^(?:\/en)?\/jeu\/([a-z0-9-]+)\//.exec(p.path)?.[1] ?? 'autres';
+  if (!sitemaps.has(platform)) sitemaps.set(platform, []);
+  sitemaps.get(platform).push(p.path);
+}
+const urlset = (paths) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${escape(`${SITE}${p}`)}</loc></url>`).join('\n')}\n</urlset>\n`;
+for (const [name, paths] of sitemaps) {
+  if (paths.length > 50_000) throw new Error(`sitemap-${name}.xml dépasserait 50 000 adresses (${paths.length}) : le découper`);
+  write(`sitemap-${name}.xml`, urlset(paths));
+}
+// Les pages générales, puis les consoles par ordre alphabétique
+const names = ['pages', ...[...sitemaps.keys()].filter((n) => n !== 'pages').sort()];
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${names.map((name) => `  <sitemap><loc>${escape(`${SITE}/sitemap-${name}.xml`)}</loc></sitemap>`).join('\n')}\n</sitemapindex>\n`);
+const indexed = [...sitemaps.values()].flat();
 const hidden = ROUTES.filter((r) => r.noindex).map((r) => r.path);
 write('robots.txt', ['User-agent: *', ...hidden.map((p) => `Disallow: ${p}`), ...hidden.map((p) => `Disallow: /en${p}`), 'Disallow: /membre/', 'Disallow: /en/membre/', '', `Sitemap: ${SITE}/sitemap.xml`, ''].join('\n'));
 
 const size = pages.reduce((n, p) => n + Buffer.byteLength(p.html), 0);
-console.log(`Référencement : ${pages.length} fiches de jeux (français et anglais) (${(size / 1e6).toFixed(1)} Mo), ${redirects.size} anciennes adresses renvoyées, ${ROUTES.length} pages, sitemap.xml (${indexed.length} adresses), robots.txt — ${((Date.now() - started) / 1000).toFixed(1)} s`);
+console.log(`Référencement : ${pages.length} fiches de jeux (français et anglais) (${(size / 1e6).toFixed(1)} Mo), ${redirects.size} anciennes adresses renvoyées, ${ROUTES.length} pages, sitemap.xml (${indexed.length} adresses en ${sitemaps.size} fichiers), robots.txt — ${((Date.now() - started) / 1000).toFixed(1)} s`);
