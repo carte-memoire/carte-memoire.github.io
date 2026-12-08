@@ -6,7 +6,7 @@ import { errorMessage } from '../lib/errors';
 import { cameraAvailable, isTouchDevice } from '../lib/barcode';
 import { backFormats, caseFormatFor, guessBackFormat, spineFormats, type BackFormat, type CaseFormat, type Quad, type SpineFormat } from '../lib/coverPhoto';
 import { hasFoldedBack } from '../lib/cases';
-import { extensionOf, imageFromClipboard, loadPhoto, removeCoverFiles } from '../lib/images';
+import { extensionOf, imageFromClipboard, loadPhoto, notifyImagesChanged, removeCoverFiles } from '../lib/images';
 import { fetchWebImage, imageFromTransfer, imageUrlFromText, isImageDrag } from '../lib/webImage';
 import { usePhotoReceiver } from '../lib/photoLink';
 import { editionLabel, zoneLabel } from '../lib/format';
@@ -256,6 +256,7 @@ function ProposalBody({ release, gameTitle, hasCover, side, onClose, onApplied }
       const replaced = (data as { replaced?: string[] }).replaced ?? [];
       if (replaced.length) await removeCoverFiles(replaced);
       await supabase.storage.from('submission-images').remove([path]);
+      notifyImagesChanged();
       onApplied?.();
       return true;
     } catch {

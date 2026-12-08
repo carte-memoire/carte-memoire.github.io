@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
 import { EDITION_TYPES, editionLabel, formatDate, formatNumber, gamePath, LANGUAGES, yearOf, zoneLabel, zoneOrder } from '../lib/format';
 import { RELEASE_FIELDS } from '../lib/queries';
-import { removeCoverFiles } from '../lib/images';
+import { notifyImagesChanged, removeCoverFiles } from '../lib/images';
 import { ALL_PLATFORMS, rememberModerationPlatform, rememberedModerationPlatform } from '../lib/preferences';
 import { useKnownPlatform, usePlatforms } from '../lib/usePlatforms';
 import type { Release, ReleaseImage, Submission, Zone } from '../lib/types';
@@ -216,7 +216,10 @@ function SubmissionCard({ submission: s, onDone }: { submission: Submission; onD
       });
       if (error) throw error;
       if (studios.publisher === 'create' || studios.developer === 'create') forgetCompanies();
-      if (s.data.cover_path) await supabase.storage.from('submission-images').remove([s.data.cover_path]);
+      if (s.data.cover_path) {
+        await supabase.storage.from('submission-images').remove([s.data.cover_path]);
+        notifyImagesChanged();
+      }
       onDone({ approved: true, gameId: (data as { game_id: number }).game_id });
     } catch (err) {
       if (publicCover) await removeCoverFiles([publicCover]);
@@ -411,6 +414,7 @@ function CoverSubmissionCard({ submission: s, onDone }: { submission: Submission
       // L'ancienne jaquette n'est plus utilisée ; l'image proposée non plus
       if (result.replaced?.length) await removeCoverFiles(result.replaced);
       await supabase.storage.from('submission-images').remove([coverPath]);
+      notifyImagesChanged();
       onDone({ approved: true, gameId: result.game_id });
     } catch (err) {
       setError(errorMessage(err));

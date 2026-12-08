@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { coverThumbUrl, coverUrl, supabase } from '../lib/supabase';
 import { COLLECTION_FIELDS } from '../lib/queries';
-import { standInFor, type CoverSource, type StandIn } from '../lib/images';
+import { onImagesChanged, standInFor, type CoverSource, type StandIn } from '../lib/images';
 import { exhibitBox, exhibitSpan, isMultitapPack, mediaName, MULTITAP_PLACES } from '../lib/cases';
 import {
   acquisitionLabel, CATALOG_ZONES, CONDITIONS, conditionLabel, editionClass, editionLabel, formatNumber, formatPrice, gamePath, languagesLong, languagesShort, searchKey, TRADE_STATUSES, tradeStatusLabel, zoneLabel, boxRegionName, extrasLabel, playStatusLabel, priorityLabel,
@@ -316,6 +316,10 @@ export function Collection() {
   }, [session]);
 
   useEffect(() => { load(); }, [load]);
+  // Une jaquette, un verso ou une tranche changés ailleurs (fiche du jeu, modération, éditeur de
+  // version, autre onglet) ou ici (« Proposer ma photo » d'un modérateur, publiée tout de suite) :
+  // la collection se recharge, vitrines et étagères comprises, sans attendre de revenir sur la page
+  useEffect(() => onImagesChanged(() => { load(); }), [load]);
 
   useEffect(() => {
     if (!loaded) return;

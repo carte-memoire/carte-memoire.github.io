@@ -39,6 +39,27 @@ function tooSmall(width: number, height: number, type: ImageType): string | null
 
 export const ACCEPT_ATTRIBUTE = ACCEPTED.join(',');
 
+// Une image de version a changé (jaquette, verso, tranche… ajoutée, remplacée ou retirée) : les
+// pages qui gardent leurs images depuis leur chargement (Ma collection, ses vitrines) se
+// rechargent, dans cet onglet comme dans les autres onglets du site ouverts à côté
+// (BroadcastChannel, ouvert au premier usage)
+const IMAGES_EVENT = 'carte-memoire:images';
+let channel: BroadcastChannel | null | undefined;
+const imagesChannel = () => (channel === undefined ? (channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('carte-memoire-images')) : channel);
+export function notifyImagesChanged() {
+  window.dispatchEvent(new Event(IMAGES_EVENT));
+  imagesChannel()?.postMessage('changed');
+}
+export function onImagesChanged(callback: () => void): () => void {
+  const listener = () => callback();
+  window.addEventListener(IMAGES_EVENT, listener);
+  imagesChannel()?.addEventListener('message', listener);
+  return () => {
+    window.removeEventListener(IMAGES_EVENT, listener);
+    imagesChannel()?.removeEventListener('message', listener);
+  };
+}
+
 // Extension du fichier envoyé, selon le format produit (WebP, ou JPEG en secours)
 export const extensionOf = (blob: Blob) => (blob.type === 'image/webp' ? 'webp' : 'jpg');
 

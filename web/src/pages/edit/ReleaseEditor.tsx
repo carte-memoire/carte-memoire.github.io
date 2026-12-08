@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { supabase } from '../../lib/supabase';
 import { BOX_REGIONS, boxRegionName, EDITION_TYPES, LANGUAGES, slugify, ZONES, zoneLabel } from '../../lib/format';
 import { errorMessage } from '../../lib/errors';
-import { ACCEPT_ATTRIBUTE, downloadCoverFile, imageFromClipboard, removeCoverFiles, uploadReleaseImage } from '../../lib/images';
+import { ACCEPT_ATTRIBUTE, downloadCoverFile, imageFromClipboard, notifyImagesChanged, removeCoverFiles, uploadReleaseImage } from '../../lib/images';
 import { fetchWebImage, imageFromTransfer, imageUrlFromText, isImageDrag } from '../../lib/webImage';
 import type { EditionType, ImageType, Release, Zone } from '../../lib/types';
 import { useAuth } from '../../auth/AuthContext';
@@ -90,6 +90,7 @@ export function ReleaseEditor({ release, siblings, onSaved, canDelete, possibleD
     try {
       await uploadReleaseImage(release.id, imageType, await file, session!.user.id);
       setMessage(tr('Image ajoutée ({0}).', IMAGE_TYPES.find((t) => t.value === imageType)?.label.toLowerCase()));
+      notifyImagesChanged();
       onSaved();
     } catch (err) {
       setError(errorMessage(err));
@@ -139,6 +140,7 @@ export function ReleaseEditor({ release, siblings, onSaved, canDelete, possibleD
     const { error } = await supabase.from('image').delete().eq('id', imageId);
     if (error) return setError(errorMessage(error));
     await removeCoverFiles([path]);
+    notifyImagesChanged();
     onSaved();
   }
 
