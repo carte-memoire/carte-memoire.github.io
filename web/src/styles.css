@@ -2362,6 +2362,9 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .cv-ps1-pal .cv-spine .spine-face::after, .cv-ps2 .cv-spine .spine-face::after {
   content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 16%; pointer-events: none;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1) 60%, rgba(255, 255, 255, 0.2));
+  /* (sans le liseré du relief d'une tranche scannée, .spine-face.has-image::after : sur cette bande
+     étroite, il traçait une ligne noire au milieu de la tranche PS2) */
+  box-shadow: none;
 }
 /* Même arrondi sur l'arête de l'autre côté (l'ouverture), entre la face et le côté droit : le
    reflet longe le bord droit de la face et repart sur le côté */
