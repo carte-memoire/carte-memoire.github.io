@@ -2444,12 +2444,12 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
     linear-gradient(90deg, var(--plastic-1), var(--plastic-2) 30%, var(--plastic-3) 70%, var(--plastic-4));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
 }
-/* La rainure d'ouverture (photos d'un vrai boîtier, 135 × 191 × 14 mm) : un long creux au milieu
-   du côté d'ouverture, long d'un peu plus de la moitié de la hauteur, centré ; au milieu de
-   l'épaisseur, à cheval sur la jonction du couvercle et de la base, pour y glisser les doigts
-   et soulever le couvercle. */
+/* La rainure d'ouverture : un long creux au milieu du côté d'ouverture, centré, à cheval sur la
+   jonction du couvercle et de la base, pour y glisser les doigts et soulever le couvercle. Mesurée
+   par l'utilisateur (2026-12-10) : 88 × 8 mm, sur un côté de 187 mm (190 moins les coins
+   arrondis) et 13,5 d'épaisseur */
 .cv-notch {
-  left: 16%; width: 68%; top: 22%; height: 56%;
+  left: 20.4%; width: 59.3%; top: 26.5%; height: 47%;
   /* Bouts à peine arrondis (pas en demi-cercle) */
   border-radius: calc(var(--spine-w) * 0.2);
   background:
