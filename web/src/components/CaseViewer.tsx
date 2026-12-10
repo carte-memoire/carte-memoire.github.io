@@ -176,7 +176,6 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // Le pack avec Multitap est rangé debout sur l'étagère (plus haut que large, sa grande tranche
   // devant : styles.css, .spine-ps1.is-multitap) : sorti, il se tourne dans le sens de lecture ;
   // rangé, il se remet debout
-  const upright = pack && !pulled.fromCover;
   const zone = pulled.release.zone;
   const double = isDoubleCase(pulled.release.platform.short_name, zone, pulled.release.media_count, pulled.release.case_format);
   const format = pack ? 'ps1-multitap' : kind === 'ps1' ? (double ? 'ps1-double' : zone === 'NTSC-U' ? 'ps1-us' : zone === 'NTSC-J' ? 'ps1-jp' : 'ps1-pal')
@@ -197,6 +196,12 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // Vraie tranche : celle d'une version japonaise est l'obi, qu'on ne montre pas sur un
   // exemplaire qui ne l'a plus (la tranche dessinée, sans obi, la remplace)
   const spineSrc = pack || (japan && !obi) ? null : pulled.spineSrc;
+  // Nintendo 64 européenne ou américaine (boîte en paysage) : la vraie tranche est le grand côté du
+  // dessus (scan ScreenScraper, redressé à l'import pour l'étagère) ; elle y retourne, à
+  // l'endroit (le logo à droite, au-dessus de celui du recto), et les petits côtés gardent la
+  // tranche dessinée. Rangée debout sur l'étagère, comme le pack avec Multitap
+  const longSpine = (format === 'n64' || format === 'n64-us') && Boolean(spineSrc);
+  const upright = (pack || longSpine) && !pulled.fromCover;
   // Proportions de la vraie tranche (largeur / hauteur) : l'épaisseur du boîtier les suit, pour que
   // le scan couvre la tranche exactement. Lues sur la tranche de l'étagère d'où sort le boîtier
   // (déjà chargée), sinon en chargeant le scan ; en attendant, l'épaisseur habituelle
@@ -276,7 +281,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // PS1 PAL : toujours 17 mm (mesures de l'utilisateur), donc un logement de 13 mm pile entre les
   // deux faces de 2 mm ; la tranche (scan ou feuille du verso) y est mise à la largeur
   const d = format === 'ps1-pal' || format === 'ps1-double' ? mm.d * k
-    : stripRatio ? Math.min(Math.max((h - 2 * round) * stripRatio + 2 * wall, mm.d * k * 0.5), mm.d * k * 1.6) : mm.d * k;
+    : stripRatio ? Math.min(Math.max((longSpine ? w - 2 * round : h - 2 * round) * stripRatio + 2 * wall, mm.d * k * 0.5), mm.d * k * 1.6) : mm.d * k;
 
   // Trajet entre la tranche sur l'étagère et le centre de la scène
   function keyframes(): Keyframe[] {
@@ -303,7 +308,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
       // Debout : le dessus de la boîte (sa grande tranche) face à soi, en hauteur (rotateX, rotateZ),
       // qui se redresse en chemin jusqu'au sens de lecture
       const stand = upright ? 1 - smooth(0.12, 0.85, t) : 0;
-      const tumble = upright ? ` rotateZ(${(90 * stand).toFixed(2)}deg) rotateX(${(-90 * stand).toFixed(2)}deg)` : '';
+      const tumble = upright ? ` rotateZ(${((longSpine ? -90 : 90) * stand).toFixed(2)}deg) rotateX(${(-90 * stand).toFixed(2)}deg)` : '';
       frames.push({ transform: `translate(${(dx * (1 - travel)).toFixed(1)}px, ${(dy * (1 - travel) - lift).toFixed(1)}px) scale(${scale.toFixed(4)}) rotateY(${angle.toFixed(2)}deg)${tumble}`, offset: t });
     }
     return frames;
@@ -502,7 +507,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
             ) : (
               <div className="cv-face cv-spine" style={face({ width: d, height: h - 2 * round, top: round, left: (w - d) / 2, transform: `rotateY(-90deg) translateZ(${w / 2}px)`, ['--spine-w' as string]: `${d}px`, ['--spine-wall' as string]: `${wall}px` })}>
                 {/* Japon avec son obi : l'obi couvre la tranche de la feuille */}
-                {share > 0 && !obi ? sheetSpine(1) : <SpineFace release={pulled.release} region={region} src={spineSrc} />}
+                {share > 0 && !obi ? sheetSpine(1) : <SpineFace release={pulled.release} region={region} src={longSpine ? null : spineSrc} />}
                 <span className="cv-gloss" />
               </div>
             )}
@@ -511,7 +516,7 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
               {/* Boîte en carton : le titre aussi sur l'autre tranche */}
               {/* (Japon : la vraie tranche est celle de l'obi, qui n'entoure que le côté charnière) */}
               {share > 0 ? sheetSpine(0)
-                : (kind === 'ps1' || kind === 'dc' || kind === 'nes' || kind === 'snes' || kind === 'n64' || kind === 'gb') && <SpineFace release={pulled.release} region={region} src={japan ? null : spineSrc} />}
+                : (kind === 'ps1' || kind === 'dc' || kind === 'nes' || kind === 'snes' || kind === 'n64' || kind === 'gb') && <SpineFace release={pulled.release} region={region} src={japan || longSpine ? null : spineSrc} />}
               {/* PS2 : la rainure où l'on glisse les doigts pour ouvrir le boîtier */}
               {kind === 'ps2' && <span className="cv-notch" />}
               <span className="cv-gloss" />
@@ -519,7 +524,12 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
             <div className="cv-face cv-edge cv-top" style={face({ width: w - 2 * round, left: round, height: d, top: (h - d) / 2, transform: `rotateX(90deg) translateZ(${h / 2}px)` })}>
               {/* Nintendo 64 (Europe, Amérique) : le nom de la console en grand, en blanc, sur le long
                   côté du dessus (texte simple, à la place du logo) */}
-              {(format === 'n64' || format === 'n64-us') && <span className="cv-edge-label">NINTENDO 64</span>}
+              {(format === 'n64' || format === 'n64-us') && !longSpine && <span className="cv-edge-label">NINTENDO 64</span>}
+              {longSpine && (
+                <span className="cv-long-spine is-turned" style={{ width: d, height: w - 2 * round, ['--spine-w' as string]: `${d}px` } as CSSProperties}>
+                  <SpineFace release={pulled.release} src={spineSrc} />
+                </span>
+              )}
               {/* PS1 Europe : « PlayStation » moulé dans l'acrylique, au dessus et au dessous */}
               {format === 'ps1-pal' && <span className="cv-edge-label">PlayStation</span>}
               {/* Pack avec Multitap : sa grande tranche, celle qu'on voit quand il est rangé debout sur

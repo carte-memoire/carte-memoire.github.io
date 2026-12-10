@@ -2539,8 +2539,10 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .cv-pack .cv-gloss { opacity: 0.5; }
 .cv-pack .cv-front, .cv-pack .cv-spine, .cv-pack .cv-side { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 0 0 2px rgba(0, 0, 0, 0.35); }
 /* La grande tranche (sur le dessus) : celle de l'étagère, tournée d'un quart de tour */
-.cv-pack .cv-long-spine { position: absolute; left: 50%; top: 50%; z-index: 1; transform: translate(-50%, -50%) rotate(-90deg); }
-.cv-pack .cv-long-spine .spine-face { height: 100%; }
+.cv-long-spine { position: absolute; left: 50%; top: 50%; z-index: 1; transform: translate(-50%, -50%) rotate(-90deg); }
+.cv-long-spine .spine-face { height: 100%; }
+/* Nintendo 64 (Europe, Amérique) : le scan du dessus, redressé pour l'étagère, remis à l'endroit */
+.cv-long-spine.is-turned { transform: translate(-50%, -50%) rotate(90deg); }
 .cv-pack .cv-edge-label {
   position: absolute; inset: 0; display: flex; align-items: center; padding-left: 4%; pointer-events: none;
   color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); text-transform: uppercase;

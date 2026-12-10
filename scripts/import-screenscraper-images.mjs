@@ -43,7 +43,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join, relative } from 'node:path';
 import sharp from 'sharp';
 import { consoleFromArgs, nextMigrationStamp, redumpDatUrl } from './lib/consoles.mjs';
-import { normalize, publicApi, readEnv } from './lib/redump.mjs';
+import { bestMatch, buildIndex, normalize, parseName, publicApi, readEnv } from './lib/redump.mjs';
 import { createR2, loadR2Config } from './lib/r2.mjs';
 import { CACHE_DIR, QuotaError, ROOT, SYSTEM_ID, ScreenScraperError, createClient, loadCredentials, readGame } from './lib/screenscraper.mjs';
 import { IMAGE_KINDS, R2_PATH_PREFIX, namesMatch, pickMedia, r2Key, releaseRegions, romRegions } from './lib/screenscraper-images.mjs';
@@ -61,6 +61,11 @@ const KEEP_ORIGINALS = process.argv.includes('--garder-originaux');
 const SAMPLE = Number(arg('--versions', 0));
 const SEED = Number(arg('--graine', 2026));
 const SYSTEM = SYSTEM_ID[CONSOLE.code];
+// Consoles à cartouches (fichiers No-Intro) : pas de code produit, la cartouche se retrouve par
+// son fichier (titre et région, puis nom et empreintes chez ScreenScraper) ; pas encore d'image
+// de cartouche (le site n'affiche que des CD dans le type « disc »)
+const CARTRIDGE = CONSOLE.datFolder === 'no-intro';
+const KINDS = CARTRIDGE ? IMAGE_KINDS.filter((k) => k.type !== 'disc') : IMAGE_KINDS;
 if (!SYSTEM) throw new Error(`Pas d'identifiant ScreenScraper connu pour ${CONSOLE.code}`);
 
 // Images ScreenScraper à ne jamais importer, repérées à la relecture des planches : les
@@ -129,6 +134,33 @@ for (const r of all) releasesOfGame.set(r.game_id, [...(releasesOfGame.get(r.gam
 const eligible = all.filter((r) => r.edition_type === 'standard' && r.format === 'physical' && releaseRegions(r).length > 0);
 console.log(`  ${all.length} versions, dont ${eligible.length} éditions standard en boîte avec une région sûre.`);
 
+// Cartouches : la version → son fichier No-Intro (même rapprochement titre + région que les
+// jaquettes libretro, scripts/import-covers.mjs), dont le nom et les empreintes servent à
+// retrouver le jeu chez ScreenScraper
+const cartOf = new Map();
+if (CARTRIDGE) {
+  const keysOfGame = new Map();
+  for (const r of all) {
+    if (!keysOfGame.has(r.game_id)) keysOfGame.set(r.game_id, new Set([normalize(r.game.title)]));
+    keysOfGame.get(r.game_id).add(normalize(r.local_title));
+  }
+  const entries = [];
+  for (const block of (await datText()).split(/\ngame \(/).slice(1)) {
+    const name = /\n\tname "([^"]+)"/.exec(block)?.[1];
+    const rom = /rom \( name "([^"]+)" size (\d+) crc ([0-9A-F]+) md5 ([0-9A-F]+) sha1 ([0-9A-F]+)/i.exec(block);
+    const info = name && rom ? parseName(name, { unlicensed: CONSOLE.unlicensed }) : null;
+    if (info) entries.push({ ...info, name, rom: rom[1], size: Number(rom[2]), crc: rom[3], md5: rom[4], sha1: rom[5] });
+  }
+  const index = buildIndex(entries);
+  for (const r of all) {
+    const match = r.zone && bestMatch(r, keysOfGame, index);
+    if (match) cartOf.set(r.id, match.entry);
+  }
+  console.log(`  Cartouches No-Intro : ${cartOf.size} versions reliées à leur fichier (sur ${all.length}).`);
+}
+// La version a-t-elle de quoi être cherchée directement (code produit, ou fichier de cartouche) ?
+const hasKey = (r) => (CARTRIDGE ? cartOf.has(r.id) : Boolean(r.product_code));
+
 // Échantillon fixe (--versions N) : un peu de chaque région, dont des versions nationales
 function sample(list, n) {
   let a = SEED >>> 0;
@@ -144,7 +176,7 @@ function sample(list, n) {
   quota.autre = Math.max(0, n - Object.values(quota).reduce((s, v) => s + v, 0));
   const out = [];
   const seenGames = new Set();
-  for (const r of list.filter((x) => x.product_code).map((x) => ({ x, k: rand() })).sort((p, q) => p.k - q.k).map((p) => p.x)) {
+  for (const r of list.filter(hasKey).map((x) => ({ x, k: rand() })).sort((p, q) => p.k - q.k).map((p) => p.x)) {
     const g = quota[releaseRegions(r)[0]] !== undefined ? releaseRegions(r)[0] : 'autre';
     if (!quota[g] || seenGames.has(r.game_id)) continue;
     quota[g]--;
@@ -332,7 +364,7 @@ if (MIGRATION_ONLY) {
 // ---------------------------------------------------------------------
 // 3. Le .dat Redump : code produit → fichier de la piste 1 (nom, taille, empreintes)
 // ---------------------------------------------------------------------
-async function loadRedump() {
+async function datText() {
   const local = CONSOLE.code === 'PS1' ? join(ROOT, '.redump-import', 'redump.dat') : null;
   const cached = join(CACHE_DIR, 'redump', `${CONSOLE.code}.dat`);
   let text;
@@ -345,6 +377,10 @@ async function loadRedump() {
     mkdirSync(dirname(cached), { recursive: true });
     writeFileSync(cached, text);
   }
+  return text;
+}
+async function loadRedump() {
+  const text = await datText();
   const bySerial = new Map();
   for (const block of text.split(/\ngame \(/).slice(1)) {
     const serials = /^\s*serial "([^"]+)"/m.exec(block)?.[1];
@@ -357,7 +393,7 @@ async function loadRedump() {
   }
   return bySerial;
 }
-const redump = await loadRedump();
+const redump = CARTRIDGE ? new Map() : await loadRedump();
 
 // ---------------------------------------------------------------------
 // 4. ScreenScraper et R2
@@ -370,11 +406,14 @@ if (q0) console.log(`Quotas ScreenScraper : ${q0.today}/${q0.perDay} requêtes a
 // Un jeu ScreenScraper par code produit (cascade de l'essai) : { jeu, how } | null | undefined (à blanc)
 const lookups = new Map();
 async function lookup(release) {
-  const code = release.product_code;
+  const cart = CARTRIDGE ? cartOf.get(release.id) : null;
+  const code = CARTRIDGE ? cart?.rom : release.product_code;
   if (!code) return null;
   if (lookups.has(codeKey(code))) return lookups.get(codeKey(code));
-  const tries = [['code produit', { systemeid: SYSTEM, romtype: 'iso', serialnum: code }]];
-  const disc = redump.get(codeKey(code));
+  const tries = CARTRIDGE
+    ? [['fichier No-Intro + empreintes', { systemeid: SYSTEM, romtype: 'rom', romnom: cart.rom, romtaille: cart.size, crc: cart.crc, md5: cart.md5, sha1: cart.sha1 }]]
+    : [['code produit', { systemeid: SYSTEM, romtype: 'iso', serialnum: code }]];
+  const disc = CARTRIDGE ? null : redump.get(codeKey(code));
   if (disc) tries.push(['nom Redump + empreintes', { systemeid: SYSTEM, romtype: 'iso', romnom: disc.rom, romtaille: disc.size, crc: disc.crc, md5: disc.md5, sha1: disc.sha1, serialnum: code }]);
   let result = null;
   for (const [how, params] of tries) {
@@ -396,8 +435,14 @@ async function lookup(release) {
 }
 
 // Conversion au format du site
+// Tranche couchée (le grand côté du dessus d'une boîte en paysage : Nintendo 64 européenne ou
+// américaine) : redressée d'un quart de tour vers la gauche, comme elle se tient sur l'étagère
+// (le bout droit, le logo de la console, en haut ; le titre se lit de bas en haut)
 async function convert(file, kind) {
+  const { width, height } = await sharp(file).metadata();
+  const lying = kind.type === 'spine' && width > height;
   const resized = sharp(file, { failOn: 'error' })
+    .rotate(lying ? -90 : 0)
     .resize({ width: kind.width, height: kind.height, fit: 'inside', withoutEnlargement: true });
   const encoded = kind.format === 'avif' ? resized.avif({ quality: kind.quality, effort: 4 }) : resized.webp({ quality: kind.quality, effort: 6 });
   const { data, info } = await encoded.toBuffer({ resolveWithObject: true });
@@ -659,7 +704,7 @@ try {
     const siblings = releasesOfGame.get(gameId);
     const titles = [...new Set([siblings[0].game.title, ...siblings.map((r) => r.local_title)].filter(Boolean))];
     // Fiche du jeu : par le code d'une de ses versions (standard d'abord, Europe et Amérique en tête)
-    const order = [...siblings].filter((r) => r.product_code).sort((a, b) =>
+    const order = [...siblings].filter(hasKey).sort((a, b) =>
       (b.edition_type === 'standard') - (a.edition_type === 'standard')
       || ['eu', 'us', 'jp'].indexOf(releaseRegions(a)[0] ?? '') - ['eu', 'us', 'jp'].indexOf(releaseRegions(b)[0] ?? ''));
     // Les versions de l'échantillon (ou à traiter) d'abord, pour ne pas payer une fiche inutile
@@ -701,11 +746,11 @@ try {
 
     for (const release of mine) {
       const regions = releaseRegions(release);
-      const hasRegion = (f) => f && IMAGE_KINDS.some((k) => pickMedia(f.game.medias, k.media, regions));
+      const hasRegion = (f) => f && KINDS.some((k) => pickMedia(f.game.medias, k.media, regions));
       let source = found;
       // La région manque à la fiche du jeu, et aucun disque de cette région n'y est rangé :
       // la version a peut-être sa propre fiche chez ScreenScraper
-      if (!hasRegion(source) && release.product_code && !(source && regions.some((x) => romRegions(source.roms).has(x)))) {
+      if (!hasRegion(source) && hasKey(release) && !(source && regions.some((x) => romRegions(source.roms).has(x)))) {
         const own = await lookup(release);
         if (own === undefined) { dryGames.versions++; continue; }
         if (hasRegion(own)) source = own;
@@ -718,7 +763,7 @@ try {
       } else if (!hasRegion(source)) entry.skipped = 'aucune image';
       else {
         entry.images = {};
-        for (const kind of IMAGE_KINDS) {
+        for (const kind of KINDS) {
           const m = pickMedia(source.game.medias, kind.media, regions);
           if (!m) continue;
           const img = await processImage(release, kind, m);
