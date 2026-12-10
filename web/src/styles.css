@@ -1330,13 +1330,15 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 .shelf-spine:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* PS1 : 17 mm d'épaisseur pour 130 de haut, mesurés sur un boîtier PAL (CaseViewer.tsx) */
 .shelf .spine-ps1 { --spine-w: 31px; height: 234px; }
-.shelf .spine-ps2 { --spine-w: 25px; height: 342px; }
+.shelf .spine-ps2 { --spine-w: 24px; height: 342px; }
 /* Sur l'étagère, les bouts du boîtier en haut et en bas de chaque tranche, comme sur le
    boîtier 3D : l'acrylique transparent d'un jeu PS1, le plastique bleu d'un jeu PS2
    (européen : l'étagère est toujours au format européen) */
 .shelf .spine-face { border-radius: 2px; }
 .shelf .spine-ps1 { border-block: 4px solid rgba(226, 231, 243, 0.42); }
-.shelf .spine-ps2 { border-block: calc(var(--spine-w) * 0.12) solid #3f44c2; }
+/* PS2 (mesures de l'utilisateur) : 13,5 × 190 mm, la feuille de 183 mm laisse 3,5 mm de plastique à
+   chaque bout */
+.shelf .spine-ps2 { border-block: calc(var(--spine-w) * 0.26) solid #3f44c2; }
 .shelf .spine-nes { --spine-w: 41px; height: 319px; border-block: 2px solid #1d1d21; }
 .shelf .spine-fds { --spine-w: 17px; height: 176px; }
 .shelf .spine-snes { --spine-w: 59px; height: 229px; border-block: 2px solid #1d1d21; }
@@ -1360,7 +1362,7 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
   .shelf > li { padding-right: 4px; }
   .shelf .spine-ps1 { --spine-w: 25px; height: 190px; border-block-width: 3px; }
   .shelf .spine-face:not(.spine-nes, .spine-snes, .spine-n64, .spine-gb, .is-multitap) { --spine-wall: 2.2px; }
-  .shelf .spine-ps2 { --spine-w: 20px; height: 272px; }
+  .shelf .spine-ps2 { --spine-w: 19px; height: 272px; }
   .shelf .spine-nes { --spine-w: 34px; height: 260px; }
   .shelf .spine-fds { --spine-w: 14px; height: 145px; }
   .shelf .spine-snes { --spine-w: 48px; height: 188px; }
@@ -1413,6 +1415,9 @@ button.release-chip:hover:not(:disabled) { border-color: var(--cross); }
 .shelf .spine-face.spine-ps1.has-image.is-pal { width: var(--spine-w); --spine-wall: 3.6px; }
 .shelf .spine-face.spine-ps1.has-image.is-pal .spine-image { width: 100%; aspect-ratio: auto; object-fit: fill; }
 @media (max-width: 640px) { .shelf .spine-face.spine-ps1.has-image.is-pal { --spine-wall: 2.9px; } }
+/* PS2 : toujours 13,5 mm ; la feuille fait le tour de la tranche, sans bord de plastique sur les côtés */
+.shelf .spine-face.spine-ps2.has-image { width: var(--spine-w); --spine-wall: 0px; }
+.shelf .spine-face.spine-ps2.has-image .spine-image { width: 100%; aspect-ratio: auto; object-fit: fill; }
 /* Boîtier double : la tranche imprimée remplit aussi toute sa largeur (les scans ont la largeur d'un
    boîtier simple) */
 .shelf .spine-face.spine-ps1.has-image.is-double { width: var(--spine-w); }
@@ -2421,9 +2426,14 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
 .cv-ps2-us, .cv-ps2-jp { --plastic-hi: #6b6e79; --plastic-0: #3b3d45; --plastic-1: #2d2f36; --plastic-2: #26282e; --plastic-3: #1c1d22; --plastic-4: #151619; --plastic-5: #0f1013; }
 .cv-ps2 .cv-front, .cv-ps2 .cv-back { background: linear-gradient(160deg, var(--plastic-1), var(--plastic-4)); border-radius: var(--round); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
 .cv-ps2 .cv-hinge { display: none; }
-.cv-ps2 .cv-front .cv-inlay, .cv-ps2 .cv-back-inlay { left: 1.2%; right: 1%; top: 0.8%; bottom: 0.8%; border-radius: 2px; }
-/* Côté tranche, la pochette passe directement de la tranche à la jaquette : pas de rebord bleu */
-.cv-ps2 .cv-front .cv-inlay { left: 0; border-radius: 0 2px 2px 0; }
+/* La jaquette sous le film (mesures de l'utilisateur, 2026-12-10) : une feuille de 273 × 183 mm,
+   verso + tranche + recto, sur un boîtier de 135 × 190 × 13,5. Recto et verso font 129,75 × 183 :
+   3,5 mm de plastique en haut et en bas (1,84 %), 5,25 côté ouverture (3,9 %) ; côté tranche, la
+   feuille passe directement de la tranche à la face : pas de rebord. Vu de dos, la tranche est à
+   droite */
+.cv-ps2 .cv-front .cv-inlay, .cv-ps2 .cv-back-inlay { top: 1.84%; bottom: 1.84%; }
+.cv-ps2 .cv-front .cv-inlay { left: 0; right: 3.9%; border-radius: 0 2px 2px 0; }
+.cv-ps2 .cv-back-inlay { left: 3.9%; right: 0; border-radius: 2px 0 0 2px; }
 .cv-ps2 .cv-back-inlay { background: linear-gradient(160deg, #1d1d23, #0e0e11); }
 .cv-ps2 .cv-edge { background: linear-gradient(180deg, var(--plastic-0), var(--plastic-3) 50%, var(--plastic-5)); }
 .cv-ps2 .cv-side {
@@ -2448,12 +2458,12 @@ body.is-shelf-dragging, body.is-shelf-dragging * { cursor: grabbing !important; 
   box-shadow: inset 0 3px 4px rgba(0, 0, 0, 0.5), inset 0 -2px 3px rgba(0, 0, 0, 0.35), inset -1px 0 0 rgba(255, 255, 255, 0.22), inset 1px 0 0 rgba(255, 255, 255, 0.12);
 }
 .cv-ps2 .cv-spine { box-shadow: none; }
-/* Comme sur le vrai boîtier : le plastique fait tout le tour, en haut et en bas de la tranche,
-   de la même épaisseur que le cadre autour de la jaquette. Ce sont les coins arrondis (leurs
-   facettes) qui le dessinent ; la tranche elle-même est couverte par son papier, d'un bout à
-   l'autre (un rebord peint en plus doublait l'épaisseur du bleu) */
+/* Comme sur le vrai boîtier : le plastique en haut et en bas de la tranche, 3,5 mm comme autour de
+   la jaquette (feuille de 183 mm sur 190) ; les coins arrondis (leurs facettes) en font 1,5, la
+   tranche le reste (2 mm sur ses 187). Le papier couvre toute la largeur, d'une face à l'autre */
 .cv-ps2 .cv-spine { background: var(--plastic-3); }
-.cv-ps2 .cv-spine .spine-face { top: 0; bottom: 0; height: auto; }
+.cv-ps2 .cv-spine .spine-face { top: 1.06%; bottom: 1.06%; height: auto; }
+.cv-ps2 .cv-spine .spine-image { width: 100%; object-fit: fill; }
 /* Coins arrondis, comme le boîtier PS1 européen : la face et le dos ont leurs coins arrondis
    (--round), la tranche et les bords du dessus et du dessous s'arrêtent avant le coin, et
    des facettes (CaseViewer.tsx, cornerFacets) en font le tour sur toute l'épaisseur, dans le

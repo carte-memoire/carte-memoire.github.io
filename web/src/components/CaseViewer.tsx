@@ -33,11 +33,13 @@ export const CASE_MM: Record<string, { w: number; h: number; d: number }> = {
   // normal. Trois pièces sur la même charnière : une coque avant et une coque arrière peu profondes,
   // un plateau central noir épais entre les deux (lib/cases.ts, isDoubleCase)
   'ps1-double': { w: 142, h: 125, d: 24 },
-  // PS2 : boîtier DVD (135 × 190 × 14 mm) dans toutes les régions ; seuls la matière et la
-  // tranche changent : bleu translucide en Europe, noir en Amérique du Nord et au Japon
-  ps2: { w: 135, h: 190, d: 14 },
-  'ps2-us': { w: 135, h: 190, d: 14 },
-  'ps2-jp': { w: 135, h: 190, d: 14 },
+  // PS2 : boîtier DVD dans toutes les régions, 135 × 190 × 13,5 mm (mesuré par l'utilisateur,
+  // 2026-12-10) ; seuls la matière et la tranche changent : bleu translucide en Europe, noir en
+  // Amérique du Nord et au Japon. La jaquette (verso + tranche + recto, une seule feuille) :
+  // 273 × 183 mm, soit un recto de 129,75 × 183 (PS2_SLEEVE, styles.css .cv-ps2)
+  ps2: { w: 135, h: 190, d: 13.5 },
+  'ps2-us': { w: 135, h: 190, d: 13.5 },
+  'ps2-jp': { w: 135, h: 190, d: 13.5 },
   // NES : boîte en carton, 126 × 177 × 23 mm en Europe, 130 × 180 × 24 mm en Amérique du Nord ;
   // Famicom (Japon) : boîte plus petite, à l'horizontale, 142 × 98 × 22 mm (mesures de l'utilisateur,
   // 2026-12-06 : les tailles les plus courantes, certaines éditions diffèrent)
@@ -273,14 +275,16 @@ export function CaseViewer({ pulled, onClose, onEdit, onPropose }: { pulled: Pul
   // Épaisseur : la largeur de la vraie tranche sur toute sa hauteur, plus les deux faces (bornée,
   // au cas où un scan serait mal recadré), sinon celle du format. La tranche scannée est posée
   // entre les deux faces (--spine-wall, Spine.tsx)
-  const wall = CARDBOARD.has(format) ? 0 : (format === 'ps1-pal' ? PAL_WALL_MM : CASE_WALL_MM) * k;
+  // PS2 : la feuille de la jaquette fait le tour de la tranche, d'une face à l'autre (pas de bord)
+  const wall = CARDBOARD.has(format) || kind === 'ps2' ? 0 : (format === 'ps1-pal' ? PAL_WALL_MM : CASE_WALL_MM) * k;
   // Boîtier double : ses 24 mm toujours ; les tranches de ScreenScraper n'en donnent pas l'épaisseur
   // (FF VIII PAL : 65 × 680 px, comme un boîtier simple), elles sont étirées sur toute la tranche
   // Verso avec ses tranches : la largeur d'une de ses tranches (prioritaire sur le scan de la tranche)
   const stripRatio = share > 0 && backRatio ? share * backRatio : spineSrc ? spineRatio : null;
   // PS1 PAL : toujours 17 mm (mesures de l'utilisateur), donc un logement de 13 mm pile entre les
   // deux faces de 2 mm ; la tranche (scan ou feuille du verso) y est mise à la largeur
-  const d = format === 'ps1-pal' || format === 'ps1-double' ? mm.d * k
+  // PS2 : toujours 13,5 mm (mesuré), la tranche scannée est mise à cette largeur
+  const d = format === 'ps1-pal' || format === 'ps1-double' || kind === 'ps2' ? mm.d * k
     : stripRatio ? Math.min(Math.max((longSpine ? w - 2 * round : h - 2 * round) * stripRatio + 2 * wall, mm.d * k * 0.5), mm.d * k * 1.6) : mm.d * k;
 
   // Trajet entre la tranche sur l'étagère et le centre de la scène

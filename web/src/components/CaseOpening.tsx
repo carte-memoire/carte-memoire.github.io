@@ -58,7 +58,9 @@ const JEWEL_PAL: Face = {
   hinge: PS1_PAL_FACE.band, lid: PS1_PAL_FACE.lid, inlay: [PS1_PAL_FACE.inlayLeft, PS1_PAL_FACE.inlayRight, PS1_PAL_FACE.rim],
   pivot: 5, lidDepth: 0.9, baseDepth: 0.12, inset: 1.2,
 };
-const DVD: Face = { hinge: 0, lid: 0, inlay: [0, 0, 0], pivot: 0, lidDepth: 0.12, baseDepth: 0.88, inset: 0 };
+// PS2 (mesures de l'utilisateur) : le recto de la jaquette, 129,75 × 183 mm sur la face de 135 × 190,
+// part du bord de la tranche et laisse 5,25 mm de plastique côté ouverture, 3,5 en haut et en bas
+const DVD: Face = { hinge: 0, lid: 0, inlay: [0, 0.039, 0.0184], pivot: 0, lidDepth: 0.12, baseDepth: 0.88, inset: 0 };
 const FACE: Record<Format, Face> = {
   'ps1-pal': JEWEL_PAL,
   'ps1-us': { hinge: 0.085, lid: 0, inlay: [0.085, 0.02, 0.02], pivot: 0, lidDepth: 0.33, baseDepth: 0.67, inset: 0 },
