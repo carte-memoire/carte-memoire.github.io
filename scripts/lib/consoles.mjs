@@ -440,6 +440,81 @@ export const CONSOLES = {
       'Advanced Daisenryaku: Europe no Arashi - Doitsu Dengeki Sakusen': 'Q136554385',
     },
   },
+  // Saturn : jeux sur CD-ROM. Un jeu sorti aussi sur PS1, PS2, Dreamcast… garde une seule fiche,
+  // avec ses versions des différentes consoles.
+  SAT: {
+    code: 'SAT',
+    name: 'Saturn',
+    slug: 'sat',
+    wikidata: 'Q200912',
+    // Liste Wikipédia : titre, studio(s), éditeur(s), puis une date par zone, dans l'ordre Amérique
+    // du Nord, PAL, Japon (pas de colonne « première sortie »). Le tableau des logiciels qui ne
+    // sont pas des jeux et des compilations (portraits, karaoké, disques d'option, packs de deux
+    // jeux déjà vendus seuls) n'est pas lu
+    wikipediaPages: ['List of Sega Saturn games'],
+    wikipediaFormat: 'dates-by-zone',
+    dateColumns: ['NTSC-U', 'PAL', 'NTSC-J'],
+    redump: 'Sega - Saturn',
+    thumbnails: 'libretro-thumbnails/Sega_-_Saturn',
+    jaWikipediaList: 'セガサターンのゲームタイトル一覧',
+    confirmWikidata: true,
+    // Écartés : les logiciels que la liste range hors des jeux (Aqua World, Lupin the 3rd:
+    // Chronicles et The Master File), le coffret The Blue Destiny (ses trois épisodes sont des
+    // lignes de la liste), la série Greatest Nine (chaque année est une ligne) et Capcom
+    // Generations, le coffret européen PS1 (la Saturn a les cinq volumes japonais, un par ligne)
+    wikidataExclude: ['Q132174174', 'Q3840839', 'Q3840842', 'Q1404859', 'Q11451733', 'Q2937218',
+      // Doublons d'un élément que la liste désigne (Gundam Gaiden II et III), et les jeux PC ou PS1
+      // dont la version Saturn a son propre élément (Warcraft II, NBA Fastbreak '98)
+      'Q3317613', 'Q3317611', 'Q741716', 'Q16955377'],
+    // Lignes de la liste reliées à une section, à la série, à l'article du jeu PS1 dont la
+    // version Saturn est un autre jeu (Toshinden URA ≠ Toshinden 2, Zero Divide: The Final
+    // Conflict ≠ Zero Divide, NBA Action 98 ≠ NBA Fastbreak '98, Bubble Bobble featuring Rainbow
+    // Islands ≠ Rainbow Islands, Actua Soccer Club Edition ≠ Actua Soccer), ou écrites sous un
+    // autre titre (transcription du japonais, titre américain) : l'élément propre au jeu
+    wikipediaQids: {
+      '3x3 Eyes: Kyūsei Kōshu S': 'Q2382341', 'Actua Soccer Club Edition': 'Q55316913',
+      'Angel Graffiti S: Anata e no Profile': 'Q113667327', 'Asuka 120% Limited: Burning Fest. Limited': 'Q136614015',
+      'Battle Arena Toshinden URA': 'Q2119699', 'Battle Athletes: Daiundoukai': 'Q141452580',
+      'Big Thanks Super Keirin: Dream With Keirin 50 Years': 'Q4906527',
+      'Bishōjo Hanafuda Kikō Michinoku Hitō Koi Monogatari Special': 'Q11609027',
+      'Bubble Bobble featuring Rainbow Islands': 'Q109383378',
+      'Capcom Generation: Dai 2 Shū - Makai to Kishi': 'Q2575360', 'Capcom Generation: Dai 5 Shū - Kakutôka-tati': 'Q6134505',
+      Casper: 'Q5049075', 'Chibi Maruko-Chan no Taisen Pazuru Dama': 'Q142309970', 'Christmas Nights': 'Q2966017',
+      'Cross Romance: Ai to Mahjong to Hanafuda to': 'Q10846828',
+      'Cross Tantei Monogatari: Motsureta Nanatsu no Labyrinth': 'Q11299792',
+      "Daibouken: St. Elmo's no Kiseki": 'Q11432584', 'Dark Legend': 'Q7112147', 'Digital Ange: Dennō Tenshi SS': 'Q11660574',
+      'Doraemon: Nobita to Fukkatsu no Hoshi': 'Q11322843', 'Dragon Force II: Kamisarishi Daichi ni': 'Q3038734',
+      Fantastep: 'Q120335945', 'Gekka no Kishi: Ouryuusen': 'Q130268072',
+      'Ginga Ojōsama Densetsu Yuna 3 Lightning Angel': 'Q116870693', 'Godzilla Rettoushinkan': 'Q11303564',
+      GranDread: 'Q11300357', 'Gussun Oyoyo-S': 'Q107358917', 'Himitsu Sentai Metamor V': 'Q11276567', 'Hissatsu!': 'Q11490652',
+      'Kidō Senkan Nadesico: The Blank of 3 Years': 'Q3859716', 'Kidō Senshi Gundam': 'Q3317621',
+      'Kidō Senshi Gundam Gaiden I: Senritsu no Blue': 'Q3317614', 'Kidō Senshi Gundam Gaiden II: Ao wo Uketsugu Mono': 'Q65073749',
+      'Kidō Senshi Gundam Gaiden III: Sabakareshi Mono': 'Q65080261', 'Kidō Senshi Gundam: Gihren no Yabō': 'Q3196417',
+      'Kidō Senshi Z Gundam: Kouhen Sora wo Kakeru': 'Q3196440', 'Kidō Senshi Z Gundam: Zenpen Zeta no Kodou': 'Q3196438',
+      'Koden Koureijutsu Hyaku Monogatari: Hontoni Atta Kowai Hanashi': 'Q11410927', Kyuutenkai: 'Q93124564',
+      'Lunar 2: Eternal Blue': 'Q1992025', 'Lupin the 3rd: Pyramid no Kenja': 'Q3942798',
+      'Marie no Atelier Ver. 1.3: Salburg no Renkinjutsushi': 'Q19315928', 'Mizuki Sigeru no Yôkai Zukan Sôsyûhen': 'Q11548747',
+      'Momotarou Douchuuki': 'Q11537000', 'Mujintō Monogatari R: Futari no Love Love Island': 'Q131674613',
+      'NBA Action 98': 'Q57171071', 'Ninja Jajamaru-kun: Onigiri Ninpouchou Gold': 'Q17213967',
+      'Nippon Daihyô Team no Kantoku ni Narô! Sekaihatu Soccer RPG': 'Q11507207', 'Ojousama Tokkyuu': 'Q11263056',
+      'Paneltia Story: Karen no Daibouken': 'Q86732298', 'Pia Carrot e Yôkoso!!': 'Q11239568', 'Pia Carrot e Yôkoso!! 2': 'Q11239571',
+      'Prisoner of Ice: Jashin Kourin': 'Q385812', 'Roommate: Ryōko Inoue': 'Q131631710',
+      'Sega Ages I Love Mickey Mouse: Fushigi no Oshiro Daibouken/I Love Donald Duck: Guruzia Ou no Hihou': 'Q16267147',
+      'Sega Saturn de Hakken': 'Q28692865', 'Senkutsu Katsuryuu Taisen Chaos Seed': 'Q11378191',
+      'Shin Kaitei Gunkan: Koutetsu no Kodoku': 'Q141509053', 'Shining Force III': 'Q90019396',
+      'Shining Force III Scenario 2: Nerewareta Miko': 'Q89322040', 'Shining Force III Scenario 3: Hyouheki no Jashinguu': 'Q89322146',
+      'Shinseiki Evangerion': 'Q6040838', 'Shinseiki Evangerion: 2nd Impression': 'Q11501098',
+      'Shinseiki Evangerion: Dejitaru Kaado Raiburari': 'Q11501107', 'Shinseiki Evangerion: Eva to Yukaina Nakama-tachi': 'Q11501102',
+      'Super Robot Taisen F': 'Q13400056', 'Tanjou S: Debut': 'Q11631483', 'Thunder Storm & Road Blaster': 'Q108002033',
+      'Tokimeki Memorial Drama Series Vol. 1: Nijiiro no Seishun': 'Q88476433',
+      'Tokimeki Memorial Drama Series Vol. 2: Irodori no Love Song': 'Q88476664',
+      'Tokimeki Memorial Drama Series Vol. 3: Tabidachi no Uta': 'Q88476873',
+      'Vampire Savior: The Lord of Vampire': 'Q3554366', 'Virtua Call S': 'Q11328529', 'Virtual Kyoutei': 'Q11328542',
+      'VR Virtua Racing': 'Q94946848', 'Warcraft II: The Dark Saga': 'Q2742840', 'Yumimi Mix Remix': 'Q3573219',
+      'Yuukyuu Gensoukyoku': 'Q11492489', 'Zero Divide: The Final Conflict': 'Q57019625',
+      'Zork I: The Great Underground Empire': 'Q2192105',
+    },
+  },
   // Famicom Disk System (Japon) : jeux sur disquette. Un jeu sorti aussi en cartouche garde une
   // seule fiche (même identifiant Wikidata), avec ses versions NES et FDS.
   FDS: {

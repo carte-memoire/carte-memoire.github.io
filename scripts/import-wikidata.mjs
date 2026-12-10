@@ -300,7 +300,8 @@ if (CONSOLE.confirmWikidata) {
     const text = (await wikipedia({ action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main', titles: page }, page))
       .query.pages[0].revisions[0].slots.main.content;
     // Le tableau principal : id="softwarelist", ou celui de CONSOLE.tableId (« id = "list" »)
-    const start = new RegExp(`id\\s*=\\s*"${CONSOLE.tableId ?? 'softwarelist'}"`).exec(text)?.index ?? -1;
+    // (sans identifiant, le premier tableau de la page, comme import-wikipedia : liste Saturn)
+    const start = new RegExp(`id\\s*=\\s*"${CONSOLE.tableId ?? 'softwarelist'}"`).exec(text)?.index ?? 0;
     const tables = [text.slice(start, text.indexOf('\n|}', start))];
     // Liste dont les titres sont des en-têtes de ligne (« !scope="row"|''Titre'' », Mega Drive) :
     // seule la cellule du titre confirme (pas un lien de la colonne Éditeur vers un jeu, ni d'une
