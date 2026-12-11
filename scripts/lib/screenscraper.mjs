@@ -283,34 +283,43 @@ export function createClient({
         return undefined; // « inconnu » : la requête n'a pas été faite
       }
       const url = buildUrl(endpoint, params);
-      const res = await send(endpoint, url);
-      if (res.status === 404) {
-        stats.notFound++;
-        if (quotas?.koToday !== null && quotas?.koToday !== undefined) quotas.koToday++;
-        await res.text().catch(() => '');
-        if (cache) writeJson(file, { endpoint, params: keyParams, status: 404, fetchedAt: new Date(now()).toISOString(), body: null });
-        return null;
-      }
-      if (!res.ok) await fail(endpoint, url, res);
-      // Les identifiants sont effacés AVANT tout : ni en mémoire au-delà d'ici, ni sur le disque
-      const text = mask(await res.text());
-      let body;
-      try {
-        body = JSON.parse(text);
-      } catch {
-        stats.failed++;
-        // Refus de CETTE requête en texte brut, avec un statut 200 (ex. recherche « X2 » trop courte) :
-        // comme un 400, le client continue (sinon la requête suivante arrêterait tout l'import)
-        if (/informations obligatoires manquantes/i.test(text)) {
-          throw new ScreenScraperError(`ScreenScraper : requête refusée pour ${mask(url)} — « ${text.slice(0, 200).trim()} »`, { status: 400, endpoint });
+      for (let attempt = 0; ; attempt++) {
+        const res = await send(endpoint, url);
+        if (res.status === 404) {
+          stats.notFound++;
+          if (quotas?.koToday !== null && quotas?.koToday !== undefined) quotas.koToday++;
+          await res.text().catch(() => '');
+          if (cache) writeJson(file, { endpoint, params: keyParams, status: 404, fetchedAt: new Date(now()).toISOString(), body: null });
+          return null;
         }
-        stopped = 'réponse illisible';
-        throw new ScreenScraperError(`ScreenScraper : réponse illisible (pas du JSON) pour ${mask(url)} — « ${text.slice(0, 200).trim()} »`, { status: res.status, endpoint, stop: true });
+        if (!res.ok) await fail(endpoint, url, res);
+        // Les identifiants sont effacés AVANT tout : ni en mémoire au-delà d'ici, ni sur le disque
+        const text = mask(await res.text());
+        let body;
+        try {
+          body = JSON.parse(text);
+        } catch {
+          stats.failed++;
+          // Refus de CETTE requête en texte brut, avec un statut 200 (ex. recherche « X2 » trop courte) :
+          // comme un 400, le client continue (sinon la requête suivante arrêterait tout l'import)
+          if (/informations obligatoires manquantes/i.test(text)) {
+            throw new ScreenScraperError(`ScreenScraper : requête refusée pour ${mask(url)} — « ${text.slice(0, 200).trim()} »`, { status: 400, endpoint });
+          }
+          // Panne passagère du serveur, renvoyée en page d'erreur PHP avec un statut 200
+          // (ex. « Fatal error: Uncaught RedisException: Connection timed out ») : comme un 5xx
+          if (/Fatal error|Exception/i.test(text) && attempt < retries) {
+            log(`  ScreenScraper : erreur du serveur (page PHP), nouvel essai dans ${retryWaitMs / 1000} s`);
+            await sleep(retryWaitMs);
+            continue;
+          }
+          stopped = 'réponse illisible';
+          throw new ScreenScraperError(`ScreenScraper : réponse illisible (pas du JSON) pour ${mask(url)} — « ${text.slice(0, 200).trim()} »`, { status: res.status, endpoint, stop: true });
+        }
+        const fresh = readQuotas(body?.response?.ssuser);
+        if (fresh && quotas) quotas = { ...quotas, ...Object.fromEntries(Object.entries(fresh).filter(([, v]) => v !== null)) };
+        if (cache) writeJson(file, { endpoint, params: keyParams, status: res.status, fetchedAt: new Date(now()).toISOString(), body });
+        return body;
       }
-      const fresh = readQuotas(body?.response?.ssuser);
-      if (fresh && quotas) quotas = { ...quotas, ...Object.fromEntries(Object.entries(fresh).filter(([, v]) => v !== null)) };
-      if (cache) writeJson(file, { endpoint, params: keyParams, status: res.status, fetchedAt: new Date(now()).toISOString(), body });
-      return body;
     });
   }
 

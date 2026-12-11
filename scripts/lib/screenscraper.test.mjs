@@ -214,6 +214,19 @@ describe('client', () => {
     assert.equal(net.calls.length, 2);
   });
 
+  test('page d\'erreur PHP (statut 200, « Fatal error ») : nouvel essai, comme un 5xx', async () => {
+    const php = () => new Response('<br />\n<b>Fatal error</b>:  Uncaught RedisException: Connection timed out in /var/www/x.php:112', { status: 200 });
+    const net = fakeNet([json(200, USER()), php(), json(200, JEU)]);
+    const client = createClient({ credentials: CREDS, cacheDir: tempDir(), ...net.options });
+    await client.start();
+    assert.equal((await client.gameInfos({ systemeid: 57, serialnum: 'X' })).id, '19066');
+    assert.equal(client.stopped, null);
+    const down = fakeNet([json(200, USER()), php(), php(), php(), php(), php()]);
+    const client2 = createClient({ credentials: CREDS, cacheDir: tempDir(), ...down.options });
+    await client2.start();
+    await assert.rejects(client2.gameInfos({ systemeid: 57, serialnum: 'X' }), (err) => err.stop && /illisible/.test(err.message));
+  });
+
   test('erreur du serveur : nouveaux essais, puis arrêt', async () => {
     const net = fakeNet([json(200, USER()), new Response('', { status: 503 }), json(200, JEU)]);
     const client = createClient({ credentials: CREDS, cacheDir: tempDir(), ...net.options });
